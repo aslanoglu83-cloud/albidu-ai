@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="tr">
 <head>
@@ -6,438 +5,393 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#06122e">
 <title>AlBiDu AI</title>
-
 <style>
 *{box-sizing:border-box}
 body{
-  margin:0;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  background:radial-gradient(circle at 50% 25%,#123c82,#06122e 55%,#020817);
-  color:#fff;
-  min-height:100vh;
+ margin:0;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ background:radial-gradient(circle at 50% 25%,#123c82,#06122e 55%,#020817);
+ color:white;
+ min-height:100vh;
 }
 header{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  padding:18px;
-  border-bottom:1px solid #18386a;
-  background:rgba(4,15,39,.65);
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ padding:18px;
+ border-bottom:1px solid #18386a;
+ background:rgba(4,15,39,.85);
 }
 h1{margin:0;font-size:27px}
 h1 span{color:#13c8ff}
 .tag{color:#b8d9ff;font-size:12px;margin-top:4px}
 .vip{
-  border:1px solid #eac34e;
-  border-radius:18px;
-  padding:8px 12px;
-  color:#ffe27b;
-  font-size:13px;
+ border:1px solid #eac34e;
+ border-radius:18px;
+ padding:8px 12px;
+ color:#ffe27b;
+ font-size:13px;
 }
 main{
-  max-width:800px;
-  margin:auto;
-  padding:18px 16px 150px;
+ max-width:800px;
+ margin:auto;
+ padding:18px 16px 110px;
 }
 .hero{text-align:center;padding:30px 10px 20px}
-.orb{
-  font-size:60px;
-  filter:drop-shadow(0 0 18px #00baff);
-}
+.orb{font-size:60px;filter:drop-shadow(0 0 18px #00baff)}
 h2{font-size:25px;margin:12px 0}
 .hero p{color:#c5d8f7;line-height:1.6;font-size:14px}
 .actions{
-  display:flex;
-  justify-content:center;
-  gap:9px;
-  flex-wrap:wrap;
-  margin:15px 0 22px;
+ display:flex;
+ justify-content:center;
+ gap:9px;
+ flex-wrap:wrap;
+ margin:15px 0 22px;
 }
 .action{
-  background:#10295b;
-  color:#dceaff;
-  border:1px solid #2874c7;
-  border-radius:20px;
-  padding:9px 13px;
-  font-size:12px;
+ background:#10295b;
+ color:#dceaff;
+ border:1px solid #2874c7;
+ border-radius:20px;
+ padding:9px 13px;
+ font-size:12px;
 }
 .grid{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:11px;
-  margin-top:20px;
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:11px;
+ margin-top:20px;
 }
 .tile{
-  border:1px solid #168cff;
-  background:linear-gradient(145deg,#10295b,#0b1d40);
-  border-radius:17px;
-  padding:16px 13px;
-  min-height:92px;
+ border:1px solid #168cff;
+ background:linear-gradient(145deg,#10295b,#0b1d40);
+ border-radius:17px;
+ padding:16px 13px;
+ min-height:92px;
 }
 .tile b{display:block;font-size:15px;margin-bottom:7px}
 .tile small{color:#c5d8f7;line-height:1.4}
-.tile.inactive{opacity:.72}
+.inactive{opacity:.72}
 #chat{
-  display:flex;
-  flex-direction:column;
-  gap:12px;
-  margin-top:18px;
+ display:flex;
+ flex-direction:column;
+ gap:12px;
+ margin-top:18px;
 }
 .message{
-  max-width:92%;
-  padding:13px 15px;
-  border-radius:17px;
-  line-height:1.6;
-  font-size:15px;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
+ max-width:92%;
+ padding:13px 15px;
+ border-radius:17px;
+ line-height:1.6;
+ font-size:15px;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
 }
 .user{
-  align-self:flex-end;
-  background:#174ee8;
-  border-bottom-right-radius:5px;
+ align-self:flex-end;
+ background:#174ee8;
+ border-bottom-right-radius:5px;
 }
 .assistant{
-  align-self:flex-start;
-  background:#10295b;
-  border:1px solid #2874c7;
-  border-bottom-left-radius:5px;
+ align-self:flex-start;
+ background:#10295b;
+ border:1px solid #2874c7;
+ border-bottom-left-radius:5px;
 }
-.status{
-  color:#9edaff;
-  font-size:13px;
-  padding:5px 3px;
-}
+.status{color:#9edaff;font-size:13px;padding:5px 3px}
 .composer{
-  position:fixed;
-  bottom:0;
-  left:0;
-  width:100%;
-  padding:12px 13px calc(12px + env(safe-area-inset-bottom));
-  background:rgba(3,13,34,.97);
-  border-top:1px solid #18386a;
-  z-index:10;
+ position:fixed;
+ bottom:0;
+ left:0;
+ width:100%;
+ padding:12px 13px calc(12px + env(safe-area-inset-bottom));
+ background:rgba(3,13,34,.97);
+ border-top:1px solid #18386a;
+ z-index:10;
 }
 .composer-inner{
-  max-width:800px;
-  margin:auto;
-  display:flex;
-  gap:8px;
-  align-items:flex-end;
+ max-width:800px;
+ margin:auto;
+ display:flex;
+ gap:8px;
+ align-items:flex-end;
 }
 input{
-  min-width:0;
-  flex:1;
-  border:1px solid #315b91;
-  background:#102342;
-  border-radius:17px;
-  padding:14px;
-  color:#fff;
-  font-size:16px;
-  outline:none;
+ min-width:0;
+ flex:1;
+ border:1px solid #315b91;
+ background:#102342;
+ border-radius:17px;
+ padding:14px;
+ color:white;
+ font-size:16px;
+ outline:none;
 }
 input::placeholder{color:#a9bfdc}
 .send{
-  border:0;
-  border-radius:16px;
-  background:linear-gradient(135deg,#168cff,#174ee8);
-  color:#fff;
-  padding:14px 17px;
-  font-size:16px;
+ border:0;
+ border-radius:16px;
+ background:linear-gradient(135deg,#168cff,#174ee8);
+ color:white;
+ padding:14px 17px;
+ font-size:16px;
 }
 button{cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
+button:disabled{opacity:.5}
 .notice{
-  font-size:11px;
-  color:#a9bfdc;
-  text-align:center;
-  margin-top:24px;
-  line-height:1.5;
+ font-size:11px;
+ color:#a9bfdc;
+ text-align:center;
+ margin-top:24px;
+ line-height:1.5;
 }
 @media(min-width:600px){
-  .grid{grid-template-columns:repeat(3,1fr)}
-  h2{font-size:29px}
+ .grid{grid-template-columns:repeat(3,1fr)}
+ h2{font-size:29px}
 }
 </style>
 </head>
-
 <body>
 
 <header>
-  <div>
-    <h1>AlBiDu <span>AI</span></h1>
-    <div class="tag">Bilgi herkesin hakkıdır</div>
-  </div>
-  <div class="vip">♛ Plus / VIP</div>
+ <div>
+  <h1>AlBiDu <span>AI</span></h1>
+  <div class="tag">Bilgi herkesin hakkıdır</div>
+ </div>
+ <div class="vip">♛ Plus / VIP</div>
 </header>
 
 <main>
-
 <section class="hero" id="hero">
-  <div class="orb">🌐</div>
-  <h2>Merhaba! Size nasıl yardımcı olabilirim?</h2>
-  <p>
-    Soru sorun, araştırın, dosyalarınızı inceleyin
-    veya görseller üzerinde çalışın.
-  </p>
+ <div class="orb">🌐</div>
+ <h2>Merhaba! Size nasıl yardımcı olabilirim?</h2>
+ <p>Soru sorun, araştırın, dosyalarınızı inceleyin veya görseller üzerinde çalışın.</p>
 </section>
 
 <div class="actions">
-  <button class="action" id="newChat" type="button">＋ Yeni sohbet</button>
-  <button class="action" id="clearHistory" type="button">🗑 Geçmişi temizle</button>
+ <button class="action" id="newChat" type="button">＋ Yeni sohbet</button>
+ <button class="action" id="clearHistory" type="button">🗑 Geçmişi temizle</button>
 </div>
-
-<form id="ask">
-  <div class="composer-inner">
-    <input
-      id="question"
-      type="text"
-      placeholder="Sorunuzu yazın..."
-      aria-label="Sorunuzu yazın"
-      autocomplete="off"
-      required
-    >
-    <button class="send" id="sendButton" type="submit">Gönder</button>
-  </div>
-</form>
 
 <section id="chat" aria-live="polite"></section>
 
 <div class="grid" id="features">
-
-  <div class="tile">
-    <b>💬 Sohbet</b>
-    <small>Her konuda soru sorun</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>🖼️ Görseller</b>
-    <small>Görsel oluşturma ve düzenleme bağlantısı hazırlanacak</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>🧩 İki Fotoğrafla Düzenleme</b>
-    <small>Fotoğrafları birleştirme özelliği hazırlanacak</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>📁 Kitaplık</b>
-    <small>Dosya saklama bağlantısı hazırlanacak</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>🧭 Keşfet</b>
-    <small>Araştırma ve keşif araçları hazırlanacak</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>✓ Görevler</b>
-    <small>Planlama ve takip sistemi hazırlanacak</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>🔎 Araştırma</b>
-    <small>Çevrimiçi kaynak araştırması bağlantısı hazırlanacak</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>🎙️ Sesli Asistan</b>
-    <small>Sesli kullanım özelliği hazırlanacak</small>
-  </div>
-
-  <div class="tile inactive">
-    <b>⚙️ Özelleştirme</b>
-    <small>Kullanıcı tercihleri hazırlanacak</small>
-  </div>
-
+ <div class="tile"><b>💬 Sohbet</b><small>Her konuda soru sorun</small></div>
+ <div class="tile inactive"><b>🖼️ Görseller</b><small>Görsel oluşturma ve düzenleme hazırlanıyor</small></div>
+ <div class="tile inactive"><b>🧩 İki Fotoğrafla Düzenleme</b><small>Fotoğrafları birleştirme hazırlanıyor</small></div>
+ <div class="tile inactive"><b>📁 Kitaplık</b><small>Dosya saklama hazırlanıyor</small></div>
+ <div class="tile inactive"><b>🧭 Keşfet</b><small>Araştırma araçları hazırlanıyor</small></div>
+ <div class="tile inactive"><b>✓ Görevler</b><small>Planlama sistemi hazırlanıyor</small></div>
+ <div class="tile inactive"><b>🔎 Araştırma</b><small>Çevrimiçi araştırma hazırlanıyor</small></div>
+ <div class="tile inactive"><b>🎙️ Sesli Asistan</b><small>Sesli kullanım hazırlanıyor</small></div>
+ <div class="tile inactive"><b>⚙️ Özelleştirme</b><small>Kullanıcı tercihleri hazırlanıyor</small></div>
 </div>
 
-<p class="notice" id="notice">
-  AlBiDu AI ön izleme sürümüdür. Sohbet geçmişi bu tarayıcıda saklanır.
-  Diğer özellikler henüz geliştirme aşamasındadır.
+<p class="notice">
+ AlBiDu AI ön izleme sürümüdür.
 </p>
-
 </main>
 
+<form id="ask" class="composer">
+ <div class="composer-inner">
+  <input id="question" type="text"
+   placeholder="Sorunuzu yazın..."
+   aria-label="Sorunuzu yazın"
+   autocomplete="off" required>
+  <button class="send" id="sendButton" type="submit">Gönder</button>
+ </div>
+</form>
+
 <script>
-const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
+const API_URL="https://albidu-ai-api.aslanoglu83.workers.dev";
 
-const form = document.getElementById("ask");
-const question = document.getElementById("question");
-const chat = document.getElementById("chat");
-const sendButton = document.getElementById("sendButton");
-const hero = document.getElementById("hero");
-const features = document.getElementById("features");
+const form=document.getElementById("ask");
+const question=document.getElementById("question");
+const chat=document.getElementById("chat");
+const sendButton=document.getElementById("sendButton");
+const hero=document.getElementById("hero");
+const features=document.getElementById("features");
 
-let history = [];
-let busy = false;
+let history=[];
+let busy=false;
 
-function loadHistory(){
-  try{
-    const saved = JSON.parse(
-      localStorage.getItem("albidu_history") || "[]"
-    );
+const MEMORY_KEY="albidu_profile_memory";
 
-    if(Array.isArray(saved)){
-      history = saved.filter(item =>
-        item &&
-        ["user","assistant"].includes(item.role) &&
-        typeof item.content === "string"
-      ).slice(-20);
-    }
-  }catch(error){
-    history = [];
-  }
+if(!localStorage.getItem(MEMORY_KEY)){
+ localStorage.setItem(
+  MEMORY_KEY,
+  "Kullanıcının adı Ali İhsan Aslanoğlu. Asistanın adı AlBiDu AI. Kullanıcı Türkçe konuşmayı tercih ediyor."
+ );
+}
 
-  renderHistory();
+function getMemory(){
+ return localStorage.getItem(MEMORY_KEY)||"";
 }
 
 function saveHistory(){
-  history = history.slice(-20);
-
-  try{
-    localStorage.setItem(
-      "albidu_history",
-      JSON.stringify(history)
-    );
-  }catch(error){
-    console.error("Sohbet geçmişi kaydedilemedi:",error);
-  }
+ history=history.slice(-20);
+ localStorage.setItem("albidu_history",JSON.stringify(history));
 }
 
 function addMessage(role,content){
-  const bubble = document.createElement("div");
-  bubble.className = "message " + role;
-  bubble.textContent = content;
-  chat.appendChild(bubble);
-  window.scrollTo(0,document.body.scrollHeight);
+ const bubble=document.createElement("div");
+ bubble.className="message "+role;
+ bubble.textContent=content;
+ chat.appendChild(bubble);
+ window.scrollTo(0,document.body.scrollHeight);
+ return bubble;
 }
 
 function renderHistory(){
-  chat.innerHTML = "";
-
-  history.forEach(item => {
-    addMessage(item.role,item.content);
-  });
-
-  const hasHistory = history.length > 0;
-  hero.style.display = hasHistory ? "none" : "block";
-  features.style.display = hasHistory ? "none" : "grid";
+ chat.innerHTML="";
+ history.forEach(item=>addMessage(item.role,item.content));
+ const hasHistory=history.length>0;
+ hero.style.display=hasHistory?"none":"block";
+ features.style.display=hasHistory?"none":"grid";
 }
 
-function showStatus(message){
-  const status = document.createElement("div");
-  status.className = "status";
-  status.id = "loadingStatus";
-  status.textContent = message;
-  chat.appendChild(status);
+function loadHistory(){
+ try{
+  const saved=JSON.parse(localStorage.getItem("albidu_history")||"[]");
+  if(Array.isArray(saved)){
+   history=saved.filter(x=>
+    x&&["user","assistant"].includes(x.role)&&
+    typeof x.content==="string"
+   ).slice(-20);
+  }
+ }catch(e){history=[];}
+ renderHistory();
 }
 
-function removeStatus(){
-  const status = document.getElementById("loadingStatus");
-  if(status) status.remove();
+function setBusy(value){
+ busy=value;
+ sendButton.disabled=value;
+ question.disabled=value;
 }
 
 async function sendMessage(message){
-  if(busy || !message.trim()) return;
+ if(busy||!message.trim())return;
 
-  busy = true;
-  sendButton.disabled = true;
-  question.disabled = true;
+ setBusy(true);
+ hero.style.display="none";
+ features.style.display="none";
 
-  hero.style.display = "none";
-  features.style.display = "none";
+ addMessage("user",message);
 
-  addMessage("user",message);
-  showStatus("AlBiDu AI yanıt hazırlıyor...");
+ const answerBubble=addMessage("assistant","");
+ const status=document.createElement("div");
+ status.className="status";
+ status.textContent="AlBiDu AI yanıt hazırlıyor...";
+ chat.appendChild(status);
 
-  try{
-    const response = await fetch(API_URL,{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json"
-      },
-      body:JSON.stringify({
-        message:message,
-        history:history.slice(-20)
-      })
-    });
+ let fullReply="";
 
-    const data = await response.json();
+ try{
+  const response=await fetch(API_URL,{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    message:message,
+    history:history.slice(-20),
+    memory:getMemory()
+   })
+  });
 
-    if(!response.ok){
-      throw new Error(
-        data.error || "Sunucu hatası: " + response.status
-      );
-    }
-
-    if(typeof data.reply !== "string" || !data.reply.trim()){
-      throw new Error("Yapay zekâ geçerli bir yanıt döndürmedi.");
-    }
-
-    removeStatus();
-
-    history.push(
-      {role:"user",content:message},
-      {role:"assistant",content:data.reply}
-    );
-
-    saveHistory();
-    addMessage("assistant",data.reply);
-
-  }catch(error){
-    removeStatus();
-    addMessage(
-      "assistant",
-      "Bağlantı hatası: " + error.message +
-      "\nLütfen tekrar deneyin."
-    );
-  }finally{
-    busy = false;
-    sendButton.disabled = false;
-    question.disabled = false;
-    question.focus();
+  if(!response.ok){
+   const errorData=await response.json();
+   throw new Error(errorData.error||"Sunucu hatası: "+response.status);
   }
+
+  if(!response.body)throw new Error("Yanıt akışı alınamadı.");
+
+  const reader=response.body.getReader();
+  const decoder=new TextDecoder();
+  let buffer="";
+
+  while(true){
+   const result=await reader.read();
+   if(result.done)break;
+
+   buffer+=decoder.decode(result.value,{stream:true});
+   const events=buffer.split(/\r?\n\r?\n/);
+   buffer=events.pop()||"";
+
+   for(const event of events){
+    const dataLine=event.split(/\r?\n/)
+     .filter(line=>line.startsWith("data:"))
+     .map(line=>line.slice(5).trim())
+     .join("\n");
+
+    if(!dataLine||dataLine==="[DONE]")continue;
+
+    try{
+     const data=JSON.parse(dataLine);
+     const piece=
+      data.response ??
+      data.choices?.[0]?.delta?.content ??
+      "";
+
+     if(typeof piece==="string"||typeof piece==="number"){
+      fullReply+=String(piece);
+      answerBubble.textContent=fullReply;
+      window.scrollTo(0,document.body.scrollHeight);
+     }
+    }catch(e){}
+   }
+  }
+
+  if(!fullReply.trim()){
+   throw new Error("Yapay zekâ boş yanıt döndürdü.");
+  }
+
+  status.remove();
+
+  history.push(
+   {role:"user",content:message},
+   {role:"assistant",content:fullReply}
+  );
+
+  saveHistory();
+
+ }catch(error){
+  status.remove();
+  answerBubble.textContent=
+   "Bağlantı hatası: "+error.message+
+   "\nLütfen tekrar deneyin.";
+ }finally{
+  setBusy(false);
+  question.focus();
+ }
 }
 
 form.addEventListener("submit",function(event){
-  event.preventDefault();
+ event.preventDefault();
+ const message=question.value.trim();
+ if(!message||busy)return;
 
-  const message = question.value.trim();
-
-  if(!message || busy) return;
-
-  question.value = "";
-  sendMessage(message);
+ question.value="";
+ sendMessage(message);
 });
 
 document.getElementById("newChat").addEventListener("click",function(){
-  if(busy) return;
-
-  history = [];
-  saveHistory();
-  renderHistory();
-  question.value = "";
-  question.focus();
+ if(busy)return;
+ history=[];
+ saveHistory();
+ renderHistory();
+ question.value="";
+ question.focus();
 });
 
 document.getElementById("clearHistory").addEventListener("click",function(){
-  if(busy) return;
-
-  const approved = confirm(
-    "Bu tarayıcıdaki AlBiDu AI sohbet geçmişi tamamen silinsin mi?"
-  );
-
-  if(!approved) return;
-
-  history = [];
-  saveHistory();
-  renderHistory();
-  question.value = "";
+ if(busy)return;
+ if(!confirm("Sohbet geçmişi silinsin mi?"))return;
+ history=[];
+ saveHistory();
+ renderHistory();
+ question.value="";
 });
 
 loadHistory();
 </script>
-
 </body>
 </html>
