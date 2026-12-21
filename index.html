@@ -34,6 +34,40 @@ form{display:flex;gap:8px;background:#f3f7ff;padding:8px;border-radius:24px;marg
 <p class="notice">ÖN İZLEME — Bu sürüm tasarım prototipidir. Henüz üyelik, gerçek yapay zekâ yanıtı, görsel işleme veya çevrimiçi dosya saklama bağlantısı içermez. Bu sayfaya gerçek kullanıcı şifresi veya özel bilgi girmeyin.</p>
 </main>
 <script>
-document.getElementById('ask').addEventListener('submit',function(e){e.preventDefault();alert('AlBiDu AI henüz yapay zekâ servisine bağlanmadı. Bu prototipte gönderimler işlenmez.');});
+const form = document.getElementById('ask');
+const question = document.getElementById('question');
+
+let answerBox = document.createElement('div');
+answerBox.id = 'answer';
+answerBox.style.cssText = 'background:#10295b;border:1px solid #168cff;border-radius:18px;padding:16px;margin-top:16px;color:white;white-space:pre-wrap;line-height:1.5';
+form.after(answerBox);
+
+form.addEventListener('submit', async function(e) {
+  e.preventDefault();
+
+  const message = question.value.trim();
+  if (!message) return;
+
+  answerBox.textContent = 'AlBiDu AI yanıt hazırlıyor...';
+
+  try {
+    const response = await fetch('https://albidu-ai-api.aslanoglu83.workers.dev', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: message})
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Sunucu hatası: ' + response.status);
+    }
+
+    answerBox.textContent = data.reply || 'Yanıt alınamadı.';
+  } catch (error) {
+    answerBox.textContent = 'Bağlantı hatası: ' + error.message;
+  }
+});
+</script>
 </script>
 </body></html>
