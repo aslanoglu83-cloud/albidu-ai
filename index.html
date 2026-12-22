@@ -702,5 +702,1030 @@ renderSidebarLists();
 loadPublicConversation();
 if(!location.hash.startsWith("#public="))renderHistory();
 </script>
+  
+<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+#albidu-auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: #071329;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+}
+#albidu-auth-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 28px;
+  border-radius: 18px;
+  background: #101e38;
+  border: 1px solid #34476b;
+  color: white;
+  text-align: center;
+}
+#albidu-auth-card h2 { margin-top: 0; }
+#albidu-auth-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  margin: 8px 0;
+  border-radius: 9px;
+  border: 1px solid #435579;
+  background: #071329;
+  color: white;
+  font-size: 15px;
+}
+#albidu-auth-card button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: #7657e8;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+#albidu-auth-card button.secondary {
+  background: #263957;
+}
+#albidu-auth-message {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 14px;
+  color: #b9c9e8;
+}
+#albidu-user-bar {
+  display: none;
+  position: fixed;
+  z-index: 99999;
+  top: 12px;
+  right: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #101e38;
+  color: white;
+  font-size: 12px;
+}
+#albidu-user-bar button {
+  margin-left: 8px;
+  background: #7657e8;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px;
+}
+</style>
+
+<div id="albidu-auth-overlay">
+  <div id="albidu-auth-card">
+    <h2>AlBiDu AI</h2>
+    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
+
+    <input id="albidu-email" type="email"
+      placeholder="E-posta adresin" autocomplete="email">
+
+    <input id="albidu-password" type="password"
+      placeholder="Şifren" autocomplete="current-password">
+
+    <button id="albidu-login">Giriş Yap</button>
+    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
+
+    <div id="albidu-auth-message">
+      E-posta adresinle güvenli şekilde hesabını oluştur.
+    </div>
+  </div>
+</div>
+
+<div id="albidu-user-bar">
+  <span id="albidu-user-email"></span>
+  <button id="albidu-logout">Çıkış Yap</button>
+</div>
+
+<script>
+(() => {
+  const SUPABASE_URL =
+    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+
+  const SUPABASE_KEY =
+    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
+
+  const message = document.getElementById("albidu-auth-message");
+  const overlay = document.getElementById("albidu-auth-overlay");
+  const userBar = document.getElementById("albidu-user-bar");
+
+  if (!window.supabase) {
+    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
+    return;
+  }
+
+  const client = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  const emailInput = document.getElementById("albidu-email");
+  const passwordInput = document.getElementById("albidu-password");
+
+  function showMessage(text) {
+    message.textContent = text;
+  }
+
+  function showUser(user) {
+    if (user) {
+      overlay.style.display = "none";
+      userBar.style.display = "block";
+      document.getElementById("albidu-user-email").textContent =
+        user.email || "Kullanıcı";
+    } else {
+      overlay.style.display = "flex";
+      userBar.style.display = "none";
+    }
+  }
+
+  document.getElementById("albidu-register").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || password.length < 6) {
+      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
+      return;
+    }
+
+    showMessage("Kayıt işlemi yapılıyor...");
+
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
+      }
+    });
+
+    if (error) {
+      showMessage("Kayıt hatası: " + error.message);
+      return;
+    }
+
+    if (data.session) {
+      showMessage("Kayıt başarılı.");
+    } else {
+      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
+    }
+  };
+
+  document.getElementById("albidu-login").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+      showMessage("E-posta ve şifreni gir.");
+      return;
+    }
+
+    showMessage("Giriş yapılıyor...");
+
+    const { error } = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      showMessage("Giriş hatası: " + error.message);
+    }
+  };
+
+  document.getElementById("albidu-logout").onclick = async () => {
+    await client.auth.signOut();
+  };
+
+  client.auth.onAuthStateChange((event, session) => {
+    showUser(session?.user || null);
+  });
+
+  client.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showMessage("Oturum kontrol edilemedi.");
+      return;
+    }
+    showUser(data.session?.user || null);
+  });
+
+})();
+</script>
+
+<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+#albidu-auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: #071329;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+}
+#albidu-auth-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 28px;
+  border-radius: 18px;
+  background: #101e38;
+  border: 1px solid #34476b;
+  color: white;
+  text-align: center;
+}
+#albidu-auth-card h2 { margin-top: 0; }
+#albidu-auth-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  margin: 8px 0;
+  border-radius: 9px;
+  border: 1px solid #435579;
+  background: #071329;
+  color: white;
+  font-size: 15px;
+}
+#albidu-auth-card button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: #7657e8;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+#albidu-auth-card button.secondary {
+  background: #263957;
+}
+#albidu-auth-message {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 14px;
+  color: #b9c9e8;
+}
+#albidu-user-bar {
+  display: none;
+  position: fixed;
+  z-index: 99999;
+  top: 12px;
+  right: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #101e38;
+  color: white;
+  font-size: 12px;
+}
+#albidu-user-bar button {
+  margin-left: 8px;
+  background: #7657e8;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px;
+}
+</style>
+
+<div id="albidu-auth-overlay">
+  <div id="albidu-auth-card">
+    <h2>AlBiDu AI</h2>
+    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
+
+    <input id="albidu-email" type="email"
+      placeholder="E-posta adresin" autocomplete="email">
+
+    <input id="albidu-password" type="password"
+      placeholder="Şifren" autocomplete="current-password">
+
+    <button id="albidu-login">Giriş Yap</button>
+    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
+
+    <div id="albidu-auth-message">
+      E-posta adresinle güvenli şekilde hesabını oluştur.
+    </div>
+  </div>
+</div>
+
+<div id="albidu-user-bar">
+  <span id="albidu-user-email"></span>
+  <button id="albidu-logout">Çıkış Yap</button>
+</div>
+
+<script>
+(() => {
+  const SUPABASE_URL =
+    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+
+  const SUPABASE_KEY =
+    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
+
+  const message = document.getElementById("albidu-auth-message");
+  const overlay = document.getElementById("albidu-auth-overlay");
+  const userBar = document.getElementById("albidu-user-bar");
+
+  if (!window.supabase) {
+    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
+    return;
+  }
+
+  const client = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  const emailInput = document.getElementById("albidu-email");
+  const passwordInput = document.getElementById("albidu-password");
+
+  function showMessage(text) {
+    message.textContent = text;
+  }
+
+  function showUser(user) {
+    if (user) {
+      overlay.style.display = "none";
+      userBar.style.display = "block";
+      document.getElementById("albidu-user-email").textContent =
+        user.email || "Kullanıcı";
+    } else {
+      overlay.style.display = "flex";
+      userBar.style.display = "none";
+    }
+  }
+
+  document.getElementById("albidu-register").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || password.length < 6) {
+      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
+      return;
+    }
+
+    showMessage("Kayıt işlemi yapılıyor...");
+
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
+      }
+    });
+
+    if (error) {
+      showMessage("Kayıt hatası: " + error.message);
+      return;
+    }
+
+    if (data.session) {
+      showMessage("Kayıt başarılı.");
+    } else {
+      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
+    }
+  };
+
+  document.getElementById("albidu-login").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+      showMessage("E-posta ve şifreni gir.");
+      return;
+    }
+
+    showMessage("Giriş yapılıyor...");
+
+    const { error } = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      showMessage("Giriş hatası: " + error.message);
+    }
+  };
+
+  document.getElementById("albidu-logout").onclick = async () => {
+    await client.auth.signOut();
+  };
+
+  client.auth.onAuthStateChange((event, session) => {
+    showUser(session?.user || null);
+  });
+
+  client.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showMessage("Oturum kontrol edilemedi.");
+      return;
+    }
+    showUser(data.session?.user || null);
+  });
+
+})();
+</script>
+
+<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+#albidu-auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: #071329;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+}
+#albidu-auth-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 28px;
+  border-radius: 18px;
+  background: #101e38;
+  border: 1px solid #34476b;
+  color: white;
+  text-align: center;
+}
+#albidu-auth-card h2 { margin-top: 0; }
+#albidu-auth-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  margin: 8px 0;
+  border-radius: 9px;
+  border: 1px solid #435579;
+  background: #071329;
+  color: white;
+  font-size: 15px;
+}
+#albidu-auth-card button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: #7657e8;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+#albidu-auth-card button.secondary {
+  background: #263957;
+}
+#albidu-auth-message {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 14px;
+  color: #b9c9e8;
+}
+#albidu-user-bar {
+  display: none;
+  position: fixed;
+  z-index: 99999;
+  top: 12px;
+  right: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #101e38;
+  color: white;
+  font-size: 12px;
+}
+#albidu-user-bar button {
+  margin-left: 8px;
+  background: #7657e8;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px;
+}
+</style>
+
+<div id="albidu-auth-overlay">
+  <div id="albidu-auth-card">
+    <h2>AlBiDu AI</h2>
+    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
+
+    <input id="albidu-email" type="email"
+      placeholder="E-posta adresin" autocomplete="email">
+
+    <input id="albidu-password" type="password"
+      placeholder="Şifren" autocomplete="current-password">
+
+    <button id="albidu-login">Giriş Yap</button>
+    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
+
+    <div id="albidu-auth-message">
+      E-posta adresinle güvenli şekilde hesabını oluştur.
+    </div>
+  </div>
+</div>
+
+<div id="albidu-user-bar">
+  <span id="albidu-user-email"></span>
+  <button id="albidu-logout">Çıkış Yap</button>
+</div>
+
+<script>
+(() => {
+  const SUPABASE_URL =
+    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+
+  const SUPABASE_KEY =
+    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
+
+  const message = document.getElementById("albidu-auth-message");
+  const overlay = document.getElementById("albidu-auth-overlay");
+  const userBar = document.getElementById("albidu-user-bar");
+
+  if (!window.supabase) {
+    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
+    return;
+  }
+
+  const client = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  const emailInput = document.getElementById("albidu-email");
+  const passwordInput = document.getElementById("albidu-password");
+
+  function showMessage(text) {
+    message.textContent = text;
+  }
+
+  function showUser(user) {
+    if (user) {
+      overlay.style.display = "none";
+      userBar.style.display = "block";
+      document.getElementById("albidu-user-email").textContent =
+        user.email || "Kullanıcı";
+    } else {
+      overlay.style.display = "flex";
+      userBar.style.display = "none";
+    }
+  }
+
+  document.getElementById("albidu-register").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || password.length < 6) {
+      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
+      return;
+    }
+
+    showMessage("Kayıt işlemi yapılıyor...");
+
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
+      }
+    });
+
+    if (error) {
+      showMessage("Kayıt hatası: " + error.message);
+      return;
+    }
+
+    if (data.session) {
+      showMessage("Kayıt başarılı.");
+    } else {
+      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
+    }
+  };
+
+  document.getElementById("albidu-login").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+      showMessage("E-posta ve şifreni gir.");
+      return;
+    }
+
+    showMessage("Giriş yapılıyor...");
+
+    const { error } = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      showMessage("Giriş hatası: " + error.message);
+    }
+  };
+
+  document.getElementById("albidu-logout").onclick = async () => {
+    await client.auth.signOut();
+  };
+
+  client.auth.onAuthStateChange((event, session) => {
+    showUser(session?.user || null);
+  });
+
+  client.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showMessage("Oturum kontrol edilemedi.");
+      return;
+    }
+    showUser(data.session?.user || null);
+  });
+
+})();
+</script>
+
+<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+#albidu-auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: #071329;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+}
+#albidu-auth-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 28px;
+  border-radius: 18px;
+  background: #101e38;
+  border: 1px solid #34476b;
+  color: white;
+  text-align: center;
+}
+#albidu-auth-card h2 { margin-top: 0; }
+#albidu-auth-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  margin: 8px 0;
+  border-radius: 9px;
+  border: 1px solid #435579;
+  background: #071329;
+  color: white;
+  font-size: 15px;
+}
+#albidu-auth-card button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: #7657e8;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+#albidu-auth-card button.secondary {
+  background: #263957;
+}
+#albidu-auth-message {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 14px;
+  color: #b9c9e8;
+}
+#albidu-user-bar {
+  display: none;
+  position: fixed;
+  z-index: 99999;
+  top: 12px;
+  right: 12px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #101e38;
+  color: white;
+  font-size: 12px;
+}
+#albidu-user-bar button {
+  margin-left: 8px;
+  background: #7657e8;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px;
+}
+</style>
+
+<div id="albidu-auth-overlay">
+  <div id="albidu-auth-card">
+    <h2>AlBiDu AI</h2>
+    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
+
+    <input id="albidu-email" type="email"
+      placeholder="E-posta adresin" autocomplete="email">
+
+    <input id="albidu-password" type="password"
+      placeholder="Şifren" autocomplete="current-password">
+
+    <button id="albidu-login">Giriş Yap</button>
+    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
+
+    <div id="albidu-auth-message">
+      E-posta adresinle güvenli şekilde hesabını oluştur.
+    </div>
+  </div>
+</div>
+
+<div id="albidu-user-bar">
+  <span id="albidu-user-email"></span>
+  <button id="albidu-logout">Çıkış Yap</button>
+</div>
+
+<script>
+(() => {
+  const SUPABASE_URL =
+    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+
+  const SUPABASE_KEY =
+    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
+
+  const message = document.getElementById("albidu-auth-message");
+  const overlay = document.getElementById("albidu-auth-overlay");
+  const userBar = document.getElementById("albidu-user-bar");
+
+  if (!window.supabase) {
+    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
+    return;
+  }
+
+  const client = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  const emailInput = document.getElementById("albidu-email");
+  const passwordInput = document.getElementById("albidu-password");
+
+  function showMessage(text) {
+    message.textContent = text;
+  }
+
+  function showUser(user) {
+    if (user) {
+      overlay.style.display = "none";
+      userBar.style.display = "block";
+      document.getElementById("albidu-user-email").textContent =
+        user.email || "Kullanıcı";
+    } else {
+      overlay.style.display = "flex";
+      userBar.style.display = "none";
+    }
+  }
+
+  document.getElementById("albidu-register").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || password.length < 6) {
+      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
+      return;
+    }
+
+    showMessage("Kayıt işlemi yapılıyor...");
+
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
+      }
+    });
+
+    if (error) {
+      showMessage("Kayıt hatası: " + error.message);
+      return;
+    }
+
+    if (data.session) {
+      showMessage("Kayıt başarılı.");
+    } else {
+      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
+    }
+  };
+
+  document.getElementById("albidu-login").onclick = async () => {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!email || !password) {
+      showMessage("E-posta ve şifreni gir.");
+      return;
+    }
+
+    showMessage("Giriş yapılıyor...");
+
+    const { error } = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      showMessage("Giriş hatası: " + error.message);
+    }
+  };
+
+  document.getElementById("albidu-logout").onclick = async () => {
+    await client.auth.signOut();
+  };
+
+  client.auth.onAuthStateChange((event, session) => {
+    showUser(session?.user || null);
+  });
+
+  client.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showMessage("Oturum kontrol edilemedi.");
+      return;
+    }
+    showUser(data.session?.user || null);
+  });
+
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+#albidu-auth-overlay {
+  position:fixed;
+  inset:0;
+  z-index:999999;
+  background:#071329;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+#albidu-auth-card {
+  width:100%;
+  max-width:390px;
+  padding:28px;
+  border-radius:18px;
+  background:#101e38;
+  border:1px solid #34476b;
+  color:white;
+  text-align:center;
+}
+#albidu-auth-card input {
+  width:100%;
+  box-sizing:border-box;
+  padding:13px;
+  margin:8px 0;
+  border-radius:9px;
+  border:1px solid #435579;
+  background:#071329;
+  color:white;
+}
+#albidu-auth-card button {
+  width:100%;
+  padding:13px;
+  margin-top:10px;
+  border:0;
+  border-radius:9px;
+  background:#7657e8;
+  color:white;
+  cursor:pointer;
+}
+#albidu-auth-message {
+  margin-top:14px;
+  color:#b9c9e8;
+  font-size:13px;
+}
+</style>
+  <div id="albidu-auth-overlay">
+  <div id="albidu-auth-card">
+    <h2>AlBiDu AI</h2>
+    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
+
+    <input id="albidu-email" type="email"
+      placeholder="E-posta adresin">
+
+    <input id="albidu-password" type="password"
+      placeholder="Şifren">
+
+    <button id="albidu-login">Giriş Yap</button>
+    <button id="albidu-register">Ücretsiz Kayıt Ol</button>
+
+    <div id="albidu-auth-message">
+      E-posta adresinle güvenli şekilde hesabını oluştur.
+    </div>
+  </div>
+</div>
+  <div id="albidu-user-bar" style="display:none;position:fixed;top:12px;right:12px;z-index:999999;background:#101e38;color:white;padding:10px;border-radius:10px;">
+  <span id="albidu-user-email"></span>
+  <button id="albidu-logout" style="background:#7657e8;color:white;border:0;padding:7px;border-radius:6px;">
+    Çıkış Yap
+  </button>
+</div>
+  <script>
+(() => {
+  const SUPABASE_URL =
+    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+
+  const SUPABASE_KEY =
+    "sb_publishable__ZaBaIRuoJCEhmgQAWf9nA_qIdl5aUV";
+
+  const mesaj = document.getElementById("albidu-auth-message");
+  const ekran = document.getElementById("albidu-auth-overlay");
+  const kullaniciCubugu = document.getElementById("albidu-user-bar");
+
+  if (!window.supabase) {
+    mesaj.textContent = "Bağlantı yüklenemedi.";
+    return;
+  }
+
+  const supabaseBaglanti = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  const email = document.getElementById("albidu-email");
+  const sifre = document.getElementById("albidu-password");
+
+  function mesajYaz(yazi) {
+    mesaj.textContent = yazi;
+  }
+
+  function kullaniciyiGoster(kullanici) {
+    ekran.style.display = kullanici ? "none" : "flex";
+    kullaniciCubugu.style.display = kullanici ? "block" : "none";
+
+    if (kullanici) {
+      document.getElementById("albidu-user-email").textContent =
+        kullanici.email || "Kullanıcı";
+    }
+  }
+
+  document.getElementById("albidu-register").onclick = async () => {
+    if (!email.value.trim() || sifre.value.length < 6) {
+      mesajYaz("E-posta ve en az 6 karakterli şifre gir.");
+      return;
+    }
+
+    mesajYaz("Kayıt yapılıyor...");
+
+    const { data, error } = await supabaseBaglanti.auth.signUp({
+      email: email.value.trim(),
+      password: sifre.value,
+      options: {
+        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
+      }
+    });
+
+    if (error) {
+      mesajYaz("Kayıt hatası: " + error.message);
+    } else if (data.session) {
+      mesajYaz("Kayıt başarılı.");
+    } else {
+      mesajYaz("E-posta adresine gelen doğrulama bağlantısına tıkla.");
+    }
+  };
+
+  document.getElementById("albidu-login").onclick = async () => {
+    mesajYaz("Giriş yapılıyor...");
+
+    const { error } = await supabaseBaglanti.auth.signInWithPassword({
+      email: email.value.trim(),
+      password: sifre.value
+    });
+
+    if (error) mesajYaz("Giriş hatası: " + error.message);
+  };
+
+  document.getElementById("albidu-logout").onclick = async () => {
+    await supabaseBaglanti.auth.signOut();
+  };
+
+  supabaseBaglanti.auth.onAuthStateChange((event, session) => {
+    kullaniciyiGoster(session?.user || null);
+  });
+
+  supabaseBaglanti.auth.getSession().then(({ data }) => {
+    kullaniciyiGoster(data.session?.user || null);
+  });
+})();
+</script>
 </body>
 </html>
