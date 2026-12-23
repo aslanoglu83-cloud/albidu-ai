@@ -123,7 +123,8 @@ async function initAuth(){
     showAuth();
     return;
   }
-
+const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
   try{
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     const {data,error} = await supabaseClient.auth.getSession();
