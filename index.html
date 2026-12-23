@@ -114,8 +114,6 @@ function updateUser(user){
   $("userEmail").textContent=user?.email||"Oturum açılmadı";
   if(user)hideAuth();else showAuth();
 }
-const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-const SUPABASE_KEY = "sb_publishable__ZaBaIRuoJCEhmgQAWf9nA_qIdl5aUV";
 
 async function initAuth(){
   if(!window.supabase){
