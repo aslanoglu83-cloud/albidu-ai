@@ -7,20 +7,12 @@
 <title>AlBiDu AI</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#071329;--panel:#0d1b35;--panel2:#10213f;--line:#203657;--text:#edf4ff;--muted:#9db0cc;--accent:#8b7cff;--accent2:#5bd6d0;--danger:#ff7b88}
-*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(circle at 80% 0%,#17244d 0,transparent 35%),var(--bg);color:var(--text)}
-button,input,textarea{font:inherit}button{cursor:pointer}
-.app{height:100dvh;display:grid;grid-template-columns:270px 1fr;overflow:hidden}
-.sidebar{background:rgba(7,17,36,.92);border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:16px}
-.brand{display:flex;align-items:center;gap:11px;padding:5px 3px 17px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#071329;font-weight:900;font-size:19px;box-shadow:0 8px 30px #6d72ff44}.brand strong{font-size:19px;letter-spacing:.2px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
-.primary,.secondary,.icon-btn{border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--panel2);padding:11px 13px}.primary{background:linear-gradient(120deg,#7669ed,#5a9ee8);border:0;font-weight:700}.primary:hover{filter:brightness(1.08)}.secondary:hover,.icon-btn:hover{background:#1a3155}
-.sidebar-section{color:#7186a7;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:8px 4px 0}.history{overflow:auto;display:flex;flex-direction:column;gap:6px}.history button{background:transparent;border:0;color:#c9d6ea;text-align:left;padding:10px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.history button:hover{background:#122442}
-.sidebar-bottom{margin-top:auto;display:grid;gap:9px}.user-chip{border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-.main{min-width:0;display:flex;flex-direction:column;height:100dvh}.topbar{height:68px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#08162de8}.topbar-title{font-weight:700}.top-actions{display:flex;gap:8px;align-items:center}.mobile-menu{display:none}
-.chat{flex:1;overflow:auto;padding:30px 20px 18px}.welcome{max-width:760px;margin:9vh auto 0;text-align:center}.welcome .orb{width:64px;height:64px;border-radius:22px;margin:0 auto 20px;background:linear-gradient(135deg,#7d70f5,#52d1cb);display:grid;place-items:center;color:#081329;font-size:27px;font-weight:900}.welcome h1{font-size:clamp(26px,4vw,40px);margin:0 0 12px}.welcome p{color:var(--muted);line-height:1.65;margin:0 auto 25px;max-width:590px}.suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:650px;margin:auto}.suggestions button{background:#0d1d39;border:1px solid var(--line);border-radius:14px;color:#dce7f7;padding:14px;text-align:left}.suggestions button:hover{border-color:#7d70f5}
-.messages{max-width:850px;margin:0 auto;display:flex;flex-direction:column;gap:20px}.message{display:flex;gap:12px;align-items:flex-start}.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:11px;background:#1a3154;display:grid;place-items:center;font-size:13px;font-weight:800}.message.user .avatar{background:#6258c8}.bubble{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0;max-width:100%}.message.assistant .bubble{color:#e1eaf8}.message.user .bubble{background:#122442;border:1px solid #233c60;padding:11px 14px;border-radius:14px}.composer-wrap{padding:12px 20px 20px;background:linear-gradient(transparent,#071329 28%)}.composer{max-width:850px;margin:auto;border:1px solid #2a4267;background:#0e1e39;border-radius:18px;padding:10px;box-shadow:0 12px 45px #0004}.composer textarea{display:block;width:100%;resize:none;min-height:48px;max-height:180px;background:transparent;border:0;outline:0;color:var(--text);padding:8px 9px;line-height:1.5}.composer-bottom{display:flex;justify-content:space-between;align-items:center;padding:4px 3px 1px}.composer-hint{font-size:11px;color:#8297b7}.send-btn{width:40px;height:40px;border:0;border-radius:12px;background:linear-gradient(135deg,#8b7cff,#54c9ca);color:#071329;font-size:18px;font-weight:900}.send-btn:disabled{opacity:.45;cursor:not-allowed}
-.auth-overlay{position:fixed;inset:0;z-index:20;background:#030a18eF;display:grid;place-items:center;padding:18px}.auth-card{width:min(430px,100%);background:#0d1b35;border:1px solid #294064;border-radius:22px;padding:27px;box-shadow:0 25px 90px #0009}.auth-brand{text-align:center;margin-bottom:20px}.auth-brand .logo{margin:0 auto 12px}.auth-brand h2{margin:0 0 5px}.auth-brand p{margin:0;color:var(--muted);font-size:13px}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:20px 0}.auth-tabs button{padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a172e;color:var(--muted)}.auth-tabs button.active{background:#28366a;color:white;border-color:#6e70db}.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:12px;color:#b8c8df}.field input{width:100%;padding:12px 13px;border-radius:11px;border:1px solid #2b4265;background:#08162d;color:white;outline:0}.field input:focus{border-color:#8b7cff}.auth-submit{width:100%;margin-top:9px;padding:13px}.auth-message{min-height:20px;color:#ffbdc5;font-size:12px;line-height:1.5;margin-top:12px}.auth-note{color:#8196b5;font-size:11px;line-height:1.5;text-align:center;margin-top:13px}.hidden{display:none!important}
-@media(max-width:760px){.app{grid-template-columns:1fr}.sidebar{position:fixed;z-index:10;inset:0 auto 0 0;width:280px;transform:translateX(-102%);transition:transform .2s;box-shadow:20px 0 50px #0007}.sidebar.open{transform:translateX(0)}.mobile-menu{display:inline-flex}.topbar{padding:0 14px}.chat{padding:22px 15px}.composer-wrap{padding:8px 12px 14px}.suggestions{grid-template-columns:1fr}.welcome{margin-top:7vh}.top-actions .secondary{padding:9px}}
+:root{--bg:#071329;--panel:#0d1b35;--panel2:#122545;--line:#263d60;--text:#edf4ff;--muted:#9db0cc;--accent:#8b7cff;--cyan:#55d3d0;--danger:#ff9ba5}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(circle at 80% 0%,#17244d 0,transparent 35%),var(--bg);color:var(--text)}button,input,textarea{font:inherit}button{cursor:pointer;color:inherit}
+.app{height:100dvh;display:grid;grid-template-columns:270px minmax(0,1fr);overflow:hidden}.sidebar{background:rgba(7,17,36,.96);border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:0}.brand{display:flex;align-items:center;gap:11px;padding:5px 3px 15px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#071329;font-weight:900;font-size:19px}.brand strong{font-size:19px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.primary,.secondary,.icon-btn{border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--panel2);padding:11px 13px}.primary{background:linear-gradient(120deg,#7669ed,#459be5);border:0;font-weight:700}.primary:disabled{opacity:.55}.sidebar-section{color:#7186a7;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:8px 4px 0}.history{overflow:auto;display:flex;flex-direction:column;gap:5px}.history button{background:transparent;border:0;color:#c9d6ea;text-align:left;padding:10px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.history button:hover,.secondary:hover,.icon-btn:hover{background:#1a3155}.sidebar-bottom{margin-top:auto;display:grid;gap:9px}.user-chip{border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.main{min-width:0;display:flex;flex-direction:column;height:100dvh}.topbar{height:66px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#08162de8}.topbar-title{font-weight:750}.top-actions{display:flex;gap:8px;align-items:center}.mobile-menu{display:none}.chat{flex:1;overflow:auto;padding:26px 18px 18px;scroll-behavior:smooth}.welcome{max-width:760px;margin:8vh auto 0;text-align:center}.orb{width:64px;height:64px;border-radius:22px;margin:0 auto 18px;background:linear-gradient(135deg,#7d70f5,#52d1cb);display:grid;place-items:center;color:#081329;font-size:27px;font-weight:900}.welcome h1{font-size:clamp(25px,4vw,38px);margin:0 0 12px}.welcome p{color:var(--muted);line-height:1.65;margin:0 auto 24px;max-width:590px}.suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:650px;margin:auto}.suggestions button{background:#0d1d39;border:1px solid var(--line);border-radius:14px;color:#dce7f7;padding:14px;text-align:left}.suggestions button:hover{border-color:var(--accent)}.messages{max-width:850px;margin:0 auto;display:flex;flex-direction:column;gap:18px}.message{display:flex;gap:12px;align-items:flex-start}.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:11px;background:#1a3154;display:grid;place-items:center;font-size:13px;font-weight:800}.message.user{flex-direction:row-reverse}.message.user .avatar{background:#6258c8}.bubble{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 13px;max-width:min(85%,760px);border-radius:14px;background:#10213e;border:1px solid #233c60}.message.user .bubble{background:#29275c;border-color:#514b9b}.composer-wrap{position:relative;padding:12px 18px 18px;background:linear-gradient(transparent,#071329 25%)}.composer{position:relative;max-width:850px;margin:auto;border:1px solid #2a4267;background:#0e1e39;border-radius:18px;padding:10px;box-shadow:0 12px 45px #0004}.input-row{display:flex;align-items:flex-end;gap:8px}.composer textarea{display:block;flex:1;min-width:0;resize:none;min-height:46px;max-height:180px;background:transparent;border:0;outline:0;color:var(--text);padding:9px;line-height:1.5}.composer textarea::placeholder{color:#8297b7}.action-btn{width:42px;height:42px;flex:0 0 42px;border:1px solid var(--line);border-radius:12px;background:#172b4c;font-size:19px}.send-btn{background:linear-gradient(135deg,#8b7cff,#54c9ca);border:0;color:#071329;font-weight:900}.send-btn:disabled{opacity:.45;cursor:not-allowed}.composer-note{text-align:center;color:#8297b7;font-size:10px;padding-top:7px}.menu{display:none;position:absolute;bottom:calc(100% + 9px);left:10px;width:230px;padding:8px;background:#142442;border:1px solid var(--line);border-radius:15px;box-shadow:0 12px 35px #0008;z-index:8}.menu.open{display:block}.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:0;border-radius:10px;background:transparent;text-align:left;font-size:14px}.menu button:hover{background:#263b60}.menu-divider{height:1px;background:var(--line);margin:5px}
+.auth-overlay{position:fixed;inset:0;z-index:30;background:#030a18ed;display:grid;place-items:center;padding:18px}.auth-overlay.hidden{display:none}.auth-card{width:min(430px,100%);background:#0d1b35;border:1px solid #294064;border-radius:22px;padding:25px;box-shadow:0 25px 90px #0009}.auth-brand{text-align:center;margin-bottom:18px}.auth-brand .logo{margin:0 auto 12px}.auth-brand h2{margin:0 0 6px}.auth-brand p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:18px 0}.auth-tabs button{padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a172e;color:var(--muted)}.auth-tabs button.active{background:#28366a;color:white;border-color:#6e70db}.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:12px;color:#b8c8df}.field input{width:100%;padding:12px 13px;border-radius:11px;border:1px solid #2b4265;background:#08162d;color:white;outline:0}.field input:focus{border-color:var(--accent)}.auth-submit{width:100%;margin-top:8px;padding:13px}.auth-message{min-height:20px;color:#ffbdc5;font-size:12px;line-height:1.5;margin-top:12px}.auth-note{color:#8196b5;font-size:11px;line-height:1.5;text-align:center;margin-top:12px}.status{max-width:850px;margin:0 auto;color:#a9bad4;font-size:12px;min-height:18px;padding:4px 18px 8px}#cameraInput,#photoInput,#fileInput{display:none}
+@media(max-width:760px){.app{grid-template-columns:1fr}.sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:280px;transform:translateX(-102%);transition:transform .2s;box-shadow:20px 0 50px #0007}.sidebar.open{transform:translateX(0)}.mobile-menu{display:inline-flex}.topbar{padding:0 13px}.chat{padding:20px 13px}.composer-wrap{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}.suggestions{grid-template-columns:1fr}.welcome{margin-top:6vh}.top-actions .secondary{padding:9px}.bubble{max-width:88%}}
 </style>
 </head>
 <body>
@@ -31,7 +23,7 @@ button,input,textarea{font:inherit}button{cursor:pointer}
     <div class="sidebar-section">Sohbet geçmişi</div>
     <div class="history" id="history"></div>
     <div class="sidebar-bottom">
-      <div class="user-chip" id="userEmail">Oturum açılmadı</div>
+      <div class="user-chip" id="userEmail">Oturum kontrol ediliyor…</div>
       <button class="secondary" id="logoutBtn">Oturumu kapat</button>
     </div>
   </aside>
@@ -41,252 +33,318 @@ button,input,textarea{font:inherit}button{cursor:pointer}
       <div class="top-actions"><button class="secondary" id="clearChat">Sohbeti temizle</button></div>
     </header>
     <section class="chat" id="chat">
-      <div class="welcome" id="welcome">
-        <div class="orb">A</div><h1>Merhaba, ben AlBiDu AI.</h1>
-        <p>Araştırmak, öğrenmek, yazmak ve fikirlerini geliştirmek için buradayım. Nereden başlayalım?</p>
-        <div class="suggestions">
-          <button>Bir konuyu anlaşılır şekilde açıkla</button>
-          <button>Bir iş planı oluşturmama yardım et</button>
-          <button>Güncel bir konuyu araştır</button>
-          <button>Bir metni düzenle ve geliştir</button>
-        </div>
+      <div class="welcome" id="welcome"><div class="orb">A</div><h1>Merhaba, ben AlBiDu AI.</h1><p>Araştırmak, öğrenmek, yazmak ve fikirlerini geliştirmek için buradayım. Nereden başlayalım?</p>
+        <div class="suggestions"><button>Bir konuyu anlaşılır şekilde açıkla</button><button>Bir iş planı oluşturmama yardım et</button><button>Güncel bir konuyu araştır</button><button>Bir metni düzenle ve geliştir</button></div>
       </div>
       <div class="messages" id="messages"></div>
     </section>
+    <div class="status" id="status"></div>
     <div class="composer-wrap"><div class="composer">
-      <textarea id="prompt" rows="1" placeholder="AlBiDu AI'ya mesaj yaz..."></textarea>
-      <div class="composer-bottom"><span class="composer-hint">Enter: gönder · Shift + Enter: yeni satır</span><button class="send-btn" id="sendBtn" aria-label="Gönder">↑</button></div>
+      <div class="menu" id="plusMenu">
+        <button data-action="upgrade">⭐ Planını yükselt</button><div class="menu-divider"></div>
+        <button data-action="camera">📷 Kamera</button><button data-action="photos">🖼️ Fotoğraflar</button><button data-action="files">📎 Dosyalar</button><div class="menu-divider"></div><button data-action="plugins">🧩 Eklentiler</button>
+      </div>
+      <div class="input-row"><button class="action-btn" id="plusBtn" title="Dosya ve araçlar">＋</button><textarea id="prompt" rows="1" placeholder="AlBiDu AI'ya mesaj yaz..."></textarea><button class="action-btn send-btn" id="sendBtn" aria-label="Gönder">↑</button></div>
+      <div class="composer-note">Enter: gönder · Shift + Enter: yeni satır</div>
     </div></div>
   </main>
 </div>
-
 <div class="auth-overlay" id="authOverlay">
   <div class="auth-card">
     <div class="auth-brand"><div class="logo">A</div><h2>AlBiDu AI'ya hoş geldiniz</h2><p>Devam etmek için hesabınıza giriş yapın veya kayıt olun.</p></div>
     <div class="auth-tabs"><button id="loginTab" class="active" type="button">Giriş yap</button><button id="registerTab" type="button">Kayıt ol</button></div>
-    <form id="authForm">
-      <div class="field"><label for="authEmail">E-posta</label><input id="authEmail" type="email" autocomplete="email" required placeholder="ornek@eposta.com"></div>
-      <div class="field"><label for="authPassword">Şifre</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="En az 6 karakter"></div>
-      <button class="primary auth-submit" id="authSubmit" type="submit">Giriş yap</button>
-    </form>
-    <div class="auth-message" id="authMessage" role="status"></div>
-    <div class="auth-note">Hesap güvenliği için Supabase kimlik doğrulaması kullanılır.</div>
+    <form id="authForm"><div class="field"><label for="authEmail">E-posta</label><input id="authEmail" type="email" autocomplete="email" required placeholder="ornek@eposta.com"></div><div class="field"><label for="authPassword">Şifre</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="En az 6 karakter"></div><button class="primary auth-submit" id="authSubmit" type="submit">Giriş yap</button></form>
+    <div class="auth-message" id="authMessage" role="status"></div><div class="auth-note">Hesap güvenliği Supabase kimlik doğrulamasıyla sağlanır.</div>
   </div>
 </div>
-
+<input type="file" id="cameraInput" accept="image/*" capture="environment"><input type="file" id="photoInput" accept="image/*" multiple><input type="file" id="fileInput" multiple>
 <script>
-/* 1) Supabase proje bilgileri */
-/* Supabase > Project Settings > API Keys bölümündeki publishable key'i aşağıya ekleyin.
-   service_role / secret key KESİNLİKLE buraya yazılmaz. */
-/* 2) AlBiDu AI Worker adresi */
+/* =========================================================
+   1) SADECE BU İKİ ALANI DOLDURUN
+   Supabase > Project Settings > API Keys
+   Publishable key kullanın. service_role / secret key kullanmayın.
+   ========================================================= */
+const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
+
+/* 2) Cloudflare Worker adresi - değiştirmeyin */
 const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
 
-const $ = (id) => document.getElementById(id);
-const authOverlay = $("authOverlay");
-const authMessage = $("authMessage");
+const $ = id => document.getElementById(id);
 let supabaseClient = null;
 let authMode = "login";
 let currentUser = null;
 let currentMessages = [];
-let isSending = false;
 let conversations = [];
 let activeConversationId = null;
+let isSending = false;
 
-function setAuthMessage(message, isError=true){ authMessage.textContent=message; authMessage.style.color=isError?"#ffbdc5":"#8ee4c8"; }
-function setAuthMode(mode){
-  authMode=mode;
-  $("loginTab").classList.toggle("active",mode==="login");
-  $("registerTab").classList.toggle("active",mode==="register");
-  $("authSubmit").textContent=mode==="login"?"Giriş yap":"Hesap oluştur";
-  $("authPassword").autocomplete=mode==="login"?"current-password":"new-password";
+function setAuthMessage(message, isError = true) {
+  $("authMessage").textContent = message;
+  $("authMessage").style.color = isError ? "#ffbdc5" : "#8ee4c8";
+}
+function showAuth() { $("authOverlay").classList.remove("hidden"); }
+function hideAuth() { $("authOverlay").classList.add("hidden"); }
+function setAuthMode(mode) {
+  authMode = mode;
+  $("loginTab").classList.toggle("active", mode === "login");
+  $("registerTab").classList.toggle("active", mode === "register");
+  $("authSubmit").textContent = mode === "login" ? "Giriş yap" : "Hesap oluştur";
+  $("authPassword").autocomplete = mode === "login" ? "current-password" : "new-password";
   setAuthMessage("");
 }
-$("loginTab").addEventListener("click",()=>setAuthMode("login"));
-$("registerTab").addEventListener("click",()=>setAuthMode("register"));
-
-function showAuth(){authOverlay.classList.remove("hidden");}
-function hideAuth(){authOverlay.classList.add("hidden");}
-function updateUser(user){
-  currentUser=user||null;
-  $("userEmail").textContent=user?.email||"Oturum açılmadı";
-  if(user)hideAuth();else showAuth();
+function updateUser(user) {
+  currentUser = user || null;
+  $("userEmail").textContent = user?.email || "Oturum açılmadı";
+  if (user) {
+    hideAuth();
+    loadConversations();
+  } else {
+    showAuth();
+  }
 }
 
-async function initAuth(){
-  if(!window.supabase){
-    setAuthMessage("Supabase kütüphanesi yüklenemedi.");
-    return;
-  }
-
-  if(!SUPABASE_KEY || SUPABASE_KEY === "sb_publishable__ZaBaIRuoJCEhmgQAWf9nA_qIdl5aUV"){
-    setAuthMessage("Supabase publishable key eksik.");
+async function initAuth() {
+  if (!window.supabase) {
+    setAuthMessage("Supabase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.");
     showAuth();
     return;
   }
-const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
-  try{
+  if (!SUPABASE_URL || !SUPABASE_KEY || SUPABASE_KEY === "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN") {
+    setAuthMessage("Kurulum eksik: Supabase publishable key alanını doldurun.");
+    showAuth();
+    return;
+  }
+  try {
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const {data,error} = await supabaseClient.auth.getSession();
-    if(error) throw error;
-
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
     updateUser(data.session?.user || null);
-
-    supabaseClient.auth.onAuthStateChange((_event,session)=>{
-      updateUser(session?.user || null);
-    });
-  }catch(error){
-    setAuthMessage("Kimlik doğrulama başlatılamadı: " + error.message);
+    supabaseClient.auth.onAuthStateChange((_event, session) => updateUser(session?.user || null));
+  } catch (error) {
+    console.error("Supabase başlatma hatası:", error);
+    setAuthMessage("Kimlik doğrulama başlatılamadı: " + (error.message || "Bilinmeyen hata"));
     showAuth();
   }
 }
-$("authForm").addEventListener("submit",async(e)=>{
-  e.preventDefault();
-  if(!supabaseClient){setAuthMessage("Önce Supabase publishable key alanını doldurun.");return;}
-  const email=$("authEmail").value.trim();
-  const password=$("authPassword").value;
-  const button=$("authSubmit");button.disabled=true;button.textContent="İşleniyor...";
-  try{
-    if(authMode==="register"){
-      const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:"https://aslanoglu83-cloud.github.io/albidu-ai/"}});
-      if(error)throw error;
-      if(data.session){updateUser(data.session.user);}
-      else setAuthMessage("Kayıt alındı. E-posta adresinize gönderilen doğrulama bağlantısına tıklayın, ardından giriş yapın.",false);
-    }else{
-      const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
-      if(error)throw error;
+
+$("loginTab").addEventListener("click", () => setAuthMode("login"));
+$("registerTab").addEventListener("click", () => setAuthMode("register"));
+$("authForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!supabaseClient) {
+    setAuthMessage("Supabase bağlantısı hazır değil. Sayfayı yenileyin ve anahtar alanını kontrol edin.");
+    return;
+  }
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+  const button = $("authSubmit");
+  button.disabled = true;
+  button.textContent = "İşleniyor…";
+  try {
+    if (authMode === "register") {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email, password,
+        options: { emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/" }
+      });
+      if (error) throw error;
+      if (data.session?.user) updateUser(data.session.user);
+      else setAuthMessage("Kayıt alındı. E-postanıza gelen doğrulama bağlantısına tıklayın, ardından giriş yapın.", false);
+    } else {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
       updateUser(data.user);
     }
-  }catch(error){setAuthMessage(error.message||"İşlem tamamlanamadı.");}
-  finally{button.disabled=false;button.textContent=authMode==="login"?"Giriş yap":"Hesap oluştur";}
+  } catch (error) {
+    setAuthMessage(error.message || "İşlem tamamlanamadı.");
+  } finally {
+    button.disabled = false;
+    button.textContent = authMode === "login" ? "Giriş yap" : "Hesap oluştur";
+  }
 });
-$("logoutBtn").addEventListener("click",async()=>{
-  if(!supabaseClient)return;
-  const {error}=await supabaseClient.auth.signOut();
-  if(error)alert("Çıkış yapılamadı: "+error.message);
+$("logoutBtn").addEventListener("click", async () => {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) setAuthMessage("Çıkış yapılamadı: " + error.message);
 });
 
-function newConversation(){
-  activeConversationId=Date.now().toString();
-  currentMessages=[];
-  $("messages").innerHTML="";
-  $("welcome").classList.remove("hidden");
-  saveConversation();renderHistory();
-  $("prompt").focus();
-}
-function saveConversation(){
-  if(!activeConversationId)return;
-  const first=currentMessages.find(m=>m.role==="user")?.content||"Yeni sohbet";
-  const idx=conversations.findIndex(c=>c.id===activeConversationId);
-  const item={id:activeConversationId,title:first.slice(0,42),messages:currentMessages};
-  if(idx>=0)conversations[idx]=item;else conversations.unshift(item);
-  conversations=conversations.slice(0,50);
-  try{localStorage.setItem("albidu_conversations",JSON.stringify(conversations));}catch(e){}
-}
-function loadConversations(){
-  try{conversations=JSON.parse(localStorage.getItem("albidu_conversations")||"[]");}catch(e){conversations=[];}
-  renderHistory();
-}
-function renderHistory(){
-  const box=$("history");box.innerHTML="";
-  conversations.forEach(c=>{
-    const b=document.createElement("button");b.textContent=c.title||"Yeni sohbet";
-    b.title=c.title||"Yeni sohbet";
-    b.addEventListener("click",()=>openConversation(c.id));
-    box.appendChild(b);
-  });
-}
-function openConversation(id){
-  const c=conversations.find(x=>x.id===id);if(!c)return;
-  activeConversationId=id;currentMessages=Array.isArray(c.messages)?c.messages.slice():[];
-  $("messages").innerHTML="";$("welcome").classList.toggle("hidden",currentMessages.length>0);
-  currentMessages.forEach(m=>appendMessage(m.role,m.content));
-  $("sidebar").classList.remove("open");
-}
-function appendMessage(role,content){
+function appendMessage(role, content) {
   $("welcome").classList.add("hidden");
-
-  const row=document.createElement("div");
-  row.className="message "+(role==="user"?"user":"assistant");
-
-  const avatar=document.createElement("div");
-  avatar.className="avatar";
-  avatar.textContent=role==="user"?"S":"A";
-
-  const bubble=document.createElement("div");
-  bubble.className="bubble";
-  bubble.textContent=content;
-
-  row.append(avatar,bubble);
+  const row = document.createElement("div");
+  row.className = "message " + (role === "user" ? "user" : "assistant");
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  avatar.textContent = role === "user" ? "S" : "A";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = content;
+  row.append(avatar, bubble);
   $("messages").appendChild(row);
-
-  $("chat").scrollTop=$("chat").scrollHeight;
-
+  $("chat").scrollTop = $("chat").scrollHeight;
   return bubble;
 }
+function saveConversation() {
+  if (!activeConversationId) return;
+  const first = currentMessages.find(m => m.role === "user")?.content || "Yeni sohbet";
+  const index = conversations.findIndex(c => c.id === activeConversationId);
+  const item = { id: activeConversationId, title: first.slice(0, 45), messages: currentMessages };
+  if (index >= 0) conversations[index] = item;
+  else conversations.unshift(item);
+  conversations = conversations.slice(0, 50);
+  try { localStorage.setItem("albidu_conversations", JSON.stringify(conversations)); } catch (error) { console.warn(error); }
+  renderHistory();
+}
+function loadConversations() {
+  try { conversations = JSON.parse(localStorage.getItem("albidu_conversations") || "[]"); }
+  catch (error) { conversations = []; }
+  if (!Array.isArray(conversations)) conversations = [];
+  renderHistory();
+}
+function renderHistory() {
+  const box = $("history");
+  box.innerHTML = "";
+  conversations.forEach(conversation => {
+    const button = document.createElement("button");
+    button.textContent = conversation.title || "Yeni sohbet";
+    button.addEventListener("click", () => openConversation(conversation.id));
+    box.appendChild(button);
+  });
+}
+function openConversation(id) {
+  const conversation = conversations.find(c => c.id === id);
+  if (!conversation) return;
+  activeConversationId = id;
+  currentMessages = Array.isArray(conversation.messages) ? conversation.messages.slice() : [];
+  $("messages").innerHTML = "";
+  $("welcome").classList.toggle("hidden", currentMessages.length > 0);
+  currentMessages.forEach(message => appendMessage(message.role, message.content));
+  $("sidebar").classList.remove("open");
+}
+function newConversation() {
+  activeConversationId = Date.now().toString();
+  currentMessages = [];
+  $("messages").innerHTML = "";
+  $("welcome").classList.remove("hidden");
+  $("status").textContent = "";
+  saveConversation();
+  $("prompt").focus();
+}
 
-async function sendMessage(){
-  const input=$("prompt");const prompt=input.value.trim();
-  if(!prompt||isSending)return;
-  if(!currentUser){showAuth();return;}
-  if(!activeConversationId)activeConversationId=Date.now().toString();
-  isSending=true;$("sendBtn").disabled=true;input.value="";input.style.height="auto";
-  currentMessages.push({role:"user",content:prompt});appendMessage("user",prompt);saveConversation();
-  const answerBubble=appendMessage("assistant","");
-  let answer="";
-  try{
-    const {data:{session}}=await supabaseClient.auth.getSession();
-    const headers={"Content-Type":"application/json"};
-    if(session?.access_token)headers.Authorization="Bearer "+session.access_token;
-    const response=await fetch(API_URL,{method:"POST",headers,body:JSON.stringify({
-  message: prompt,
-  history: currentMessages,
-  memory: ""
-})});
-    if(!response.ok){
-      let detail="Sunucu isteği başarısız oldu ("+response.status+").";
-      try{const j=await response.json();detail=j.error||j.message||detail;}catch(e){}
+async function sendMessage() {
+  const input = $("prompt");
+  const prompt = input.value.trim();
+  if (!prompt || isSending) return;
+  if (!currentUser || !supabaseClient) { showAuth(); return; }
+  if (!activeConversationId) activeConversationId = Date.now().toString();
+  isSending = true;
+  $("sendBtn").disabled = true;
+  input.value = "";
+  input.style.height = "auto";
+  const previousHistory = currentMessages.slice(-20);
+  currentMessages.push({ role: "user", content: prompt });
+  appendMessage("user", prompt);
+  saveConversation();
+  const answerBubble = appendMessage("assistant", "");
+  $("status").textContent = "AlBiDu AI yanıt hazırlıyor…";
+  let answer = "";
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error("Oturum bulunamadı. Lütfen yeniden giriş yapın.");
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + session.access_token
+      },
+      body: JSON.stringify({ message: prompt, history: previousHistory, memory: "" })
+    });
+    if (!response.ok) {
+      let detail = "Sunucu isteği başarısız oldu (" + response.status + ").";
+      try { const result = await response.json(); detail = result.error || result.message || detail; } catch (_) {}
       throw new Error(detail);
     }
-    if(!response.body)throw new Error("Sunucudan yanıt akışı alınamadı.");
-    const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";
-    while(true){
-      const {value,done}=await reader.read();if(done)break;
-      buffer+=decoder.decode(value,{stream:true});
-      const lines=buffer.split("\n");buffer=lines.pop()||"";
-      for(const line of lines){
-        const trimmed=line.trim();if(!trimmed.startsWith("data:"))continue;
-        const raw=trimmed.slice(5).trim();if(!raw||raw==="[DONE]")continue;
-        try{
-          const obj=JSON.parse(raw);
-          const piece=obj.response??obj.content??obj.text??obj.delta??"";
-          if(typeof piece==="string"&&piece){answer+=piece;answerBubble.textContent=answer;$("chat").scrollTop=$("chat").scrollHeight;}
-          if(obj.error)throw new Error(obj.error);
-        }catch(err){if(err instanceof SyntaxError){}else throw err;}
+    if (!response.body) throw new Error("Sunucudan yanıt akışı alınamadı.");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    function handleSSE(eventText) {
+      const dataText = eventText.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).join("\n");
+      if (!dataText || dataText === "[DONE]") return;
+      try {
+        const item = JSON.parse(dataText);
+        if (item.error) throw new Error(item.error);
+        const piece = item.response ?? item.content ?? item.text ?? item.delta ?? item.choices?.[0]?.delta?.content ?? "";
+        if (typeof piece === "string" && piece) {
+          answer += piece;
+          answerBubble.textContent = answer;
+          $("chat").scrollTop = $("chat").scrollHeight;
+        }
+      } catch (error) {
+        if (error instanceof SyntaxError) return;
+        throw error;
       }
     }
-    if(!answer){
-      // JSON yanıt döndüren Worker sürümleri için geri dönüş.
-      if(buffer.trim().startsWith("{")){
-        try{const obj=JSON.parse(buffer.trim());answer=obj.response||obj.content||obj.message||"";}catch(e){}
-      }
-      if(!answer)answer="Yanıt alınamadı. Cloudflare Worker yanıt biçimini ve çalışma günlüklerini kontrol edin.";
-      answerBubble.textContent=answer;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() || "";
+      events.forEach(handleSSE);
     }
-    currentMessages.push({role:"assistant",content:answer});saveConversation();
-  }catch(error){
-    const message="Bir hata oluştu: "+(error.message||"Bilinmeyen hata");
-    answerBubble.textContent=message;
-    currentMessages.push({role:"assistant",content:message});saveConversation();
-  }finally{isSending=false;$("sendBtn").disabled=false;input.focus();}
+    buffer += decoder.decode();
+    if (buffer.trim()) handleSSE(buffer);
+    if (!answer) throw new Error("Sunucudan okunabilir yanıt alınamadı.");
+    currentMessages.push({ role: "assistant", content: answer });
+    saveConversation();
+    $("status").textContent = "";
+  } catch (error) {
+    const message = "Bir hata oluştu: " + (error.message || "Bilinmeyen hata");
+    answerBubble.textContent = message;
+    currentMessages.push({ role: "assistant", content: message });
+    saveConversation();
+    $("status").textContent = message;
+    console.error(error);
+  } finally {
+    isSending = false;
+    $("sendBtn").disabled = false;
+    input.focus();
+  }
 }
-$("sendBtn").addEventListener("click",sendMessage);
-$("prompt").addEventListener("keydown",(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
-$("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
-$("newChat").addEventListener("click",()=>{newConversation();$("sidebar").classList.remove("open");});
-$("clearChat").addEventListener("click",()=>newConversation());
-$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-document.querySelectorAll(".suggestions button").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.textContent;$("prompt").focus();}));
+
+$("sendBtn").addEventListener("click", sendMessage);
+$("prompt").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); }
+});
+$("prompt").addEventListener("input", event => {
+  event.target.style.height = "auto";
+  event.target.style.height = Math.min(event.target.scrollHeight, 180) + "px";
+});
+$("newChat").addEventListener("click", newConversation);
+$("clearChat").addEventListener("click", newConversation);
+$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("plusBtn").addEventListener("click", () => $("plusMenu").classList.toggle("open"));
+document.addEventListener("click", event => {
+  if (!$("plusMenu").contains(event.target) && event.target.id !== "plusBtn") $("plusMenu").classList.remove("open");
+});
+document.querySelectorAll(".suggestions button").forEach(button => button.addEventListener("click", () => {
+  $("prompt").value = button.textContent;
+  $("prompt").focus();
+}));
+document.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => {
+  const action = button.dataset.action;
+  if (action === "camera") $("cameraInput").click();
+  else if (action === "photos") $("photoInput").click();
+  else if (action === "files") $("fileInput").click();
+  else if (action === "upgrade") $("status").textContent = "Üyelik planları bölümü henüz etkinleştirilmedi.";
+  else if (action === "plugins") $("status").textContent = "Eklentiler bölümü henüz etkinleştirilmedi.";
+  $("plusMenu").classList.remove("open");
+}));
+["cameraInput", "photoInput", "fileInput"].forEach(id => $(id).addEventListener("change", event => {
+  const files = Array.from(event.target.files || []);
+  if (files.length) $("status").textContent = files.map(file => file.name).join(", ") + " seçildi. Dosya analizi bağlantısı henüz etkinleştirilmedi.";
+  event.target.value = "";
+}));
 loadConversations();
 initAuth();
 </script>
