@@ -114,19 +114,35 @@ function updateUser(user){
   $("userEmail").textContent=user?.email||"Oturum açılmadı";
   if(user)hideAuth();else showAuth();
 }
+const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+const SUPABASE_KEY = "GERCEK_SB_PUBLISHABLE_ANAHTARINIZ";
+
 async function initAuth(){
-  if(!window.supabase){setAuthMessage("Supabase kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.");return;}
-  if(!SUPABASE_KEY || SUPABASE_KEY==="sb_publishable__ZaBaIRuoJCEhmgQAWf9nA_qIdl5aUV"){
-    setAuthMessage("Kurulum bekliyor: HTML içindeki SUPABASE_KEY alanına Supabase publishable key'inizi ekleyin.");
-    showAuth();return;
+  if(!window.supabase){
+    setAuthMessage("Supabase kütüphanesi yüklenemedi.");
+    return;
   }
+
+  if(!SUPABASE_KEY || SUPABASE_KEY === "sb_publishable__ZaBaIRuoJCEhmgQAWf9nA_qIdl5aUV"){
+    setAuthMessage("Supabase publishable key eksik.");
+    showAuth();
+    return;
+  }
+
   try{
-    supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-    const {data,error}=await supabaseClient.auth.getSession();
-    if(error)throw error;
-    updateUser(data.session?.user||null);
-    supabaseClient.auth.onAuthStateChange((_event,session)=>updateUser(session?.user||null));
-  }catch(error){setAuthMessage("Kimlik doğrulama başlatılamadı: "+(error.message||"Bilinmeyen hata"));showAuth();}
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const {data,error} = await supabaseClient.auth.getSession();
+    if(error) throw error;
+
+    updateUser(data.session?.user || null);
+
+    supabaseClient.auth.onAuthStateChange((_event,session)=>{
+      updateUser(session?.user || null);
+    });
+  }catch(error){
+    setAuthMessage("Kimlik doğrulama başlatılamadı: " + error.message);
+    showAuth();
+  }
 }
 $("authForm").addEventListener("submit",async(e)=>{
   e.preventDefault();
