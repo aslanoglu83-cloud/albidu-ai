@@ -110,7 +110,7 @@ async function initAuth() {
     showAuth();
     return;
   }
-  if (!SUPABASE_URL || !SUPABASE_KEY || SUPABASE_KEY === "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN") {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
     setAuthMessage("Kurulum eksik: Supabase publishable key alanını doldurun.");
     showAuth();
     return;
