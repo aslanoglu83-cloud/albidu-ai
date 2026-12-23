@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -6,1726 +5,260 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#071329">
 <title>AlBiDu AI</title>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{
-  --bg:#071329;
-  --panel:#0d1c37;
-  --panel2:#122545;
-  --text:#f4f6ff;
-  --muted:#9baac5;
-  --accent:#8b79ff;
-  --line:rgba(255,255,255,.10);
-  --sidebar-width:270px;
-}
-*{box-sizing:border-box}
-body{
-  margin:0;background:radial-gradient(ellipse at top,#14284d 0%,var(--bg) 58%);
-  color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  min-height:100vh;
-}
-button,input,textarea{font:inherit}
-button{cursor:pointer;color:inherit}
-button:focus-visible,input:focus-visible,textarea:focus-visible{
-  outline:2px solid var(--accent);outline-offset:2px;
-}
-.app{min-height:100vh;padding-bottom:150px;margin-left:var(--sidebar-width);transition:margin .25s}
-.topbar{
-  height:65px;display:flex;align-items:center;justify-content:space-between;
-  padding:0 20px;border-bottom:1px solid var(--line);
-  background:rgba(7,19,41,.85);position:sticky;top:0;z-index:5;
-  backdrop-filter:blur(16px);
-}
-.top-actions{display:flex;gap:9px;align-items:center}
-.icon-btn{
-  width:39px;height:39px;border:1px solid var(--line);border-radius:12px;
-  background:var(--panel);font-size:18px;display:grid;place-items:center;
-}
-.public-btn{
-  border:1px solid rgba(139,121,255,.4);border-radius:12px;
-  padding:10px 14px;background:rgba(139,121,255,.13);
-  font-size:12px;font-weight:650;
-}
-.public-btn:hover,.icon-btn:hover{background:#263b60}
-.main{max-width:850px;margin:auto;padding:20px 16px}
-.welcome{text-align:center;padding:65px 10px 35px}
-.welcome .symbol{font-size:42px;margin-bottom:14px}
-.welcome h1{font-size:27px;margin:0 0 12px}
-.welcome p{color:var(--muted);font-size:14px;line-height:1.6}
-.features{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:11px;margin:25px 0;
-}
-.feature{
-  border:1px solid var(--line);background:rgba(18,37,69,.75);
-  border-radius:17px;padding:16px;text-align:left;min-height:94px;
-}
-.feature .emoji{font-size:23px;display:block;margin-bottom:8px}
-.feature strong{font-size:14px}
-.feature small{display:block;color:var(--muted);margin-top:5px;font-size:11px}
-#messages{display:flex;flex-direction:column;gap:17px}
-.message{display:flex;gap:10px;align-items:flex-start}
-.avatar{
-  flex:0 0 32px;width:32px;height:32px;border-radius:11px;
-  display:grid;place-items:center;background:#283c65;font-size:14px;
-}
-.message.user{flex-direction:row-reverse}
-.message.user .avatar{background:#6656cf}
-.bubble{
-  max-width:85%;padding:13px 15px;border-radius:16px;
-  background:#122545;border:1px solid var(--line);
-  line-height:1.6;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;
-}
-.message.user .bubble{background:#433b83}
-.composer-wrap{
-  position:fixed;bottom:0;left:var(--sidebar-width);right:0;z-index:10;
-  padding:12px 13px calc(12px + env(safe-area-inset-bottom));
-  background:linear-gradient(transparent,rgba(7,19,41,.98) 20%);
-  transition:left .25s;
-}
-.composer{max-width:850px;margin:auto;border:1px solid rgba(155,140,255,.38);
-  background:#101f3b;border-radius:20px;padding:9px;
-  box-shadow:0 8px 35px rgba(0,0,0,.28)}
-.input-row{display:flex;align-items:flex-end;gap:8px}
-#question{
-  flex:1;min-width:0;resize:none;max-height:130px;min-height:43px;
-  padding:12px 5px;background:transparent;color:white;border:0;outline:0;font-size:15px;
-}
-#question::placeholder{color:#9baac5}
-.action-btn{
-  width:43px;height:43px;flex:0 0 43px;border:1px solid var(--line);
-  border-radius:14px;background:#1a2d50;font-size:20px;
-}
-.send-btn{background:linear-gradient(135deg,#806eff,#4a9bff);border:0}
-.send-btn:disabled{opacity:.45}
-.composer-note{text-align:center;color:#8392ad;font-size:10px;margin-top:8px}
-.menu{
-  display:none;position:absolute;bottom:calc(100% + 9px);left:13px;
-  width:230px;padding:8px;background:#142442;border:1px solid var(--line);
-  border-radius:16px;box-shadow:0 12px 35px #0008;
-}
-.menu.open{display:block}
-.menu button{
-  display:flex;align-items:center;gap:12px;width:100%;padding:12px;
-  border:0;border-radius:10px;background:transparent;text-align:left;font-size:14px;
-}
-.menu button:active{background:#263b60}
-.menu button:first-child{color:#c4baff}
-.menu-divider{height:1px;background:var(--line);margin:5px}
-.status{text-align:center;color:var(--muted);font-size:12px;padding:8px}
-.sidebar-panel{
-  display:none;margin:15px 0;padding:17px;border:1px solid var(--line);
-  border-radius:16px;background:var(--panel);white-space:pre-wrap;
-}
-.sidebar-panel.open{display:block}
-.sidebar-panel h3{margin-top:0}
-.sidebar-panel p{color:var(--muted);font-size:13px;line-height:1.5}
-#fileInput,#cameraInput,#photoInput{display:none}
-body.expanded .main{max-width:1200px}
-body.expanded .bubble{max-width:90%}
-
-/* SOL MENÜ */
-.sidebar{
-  position:fixed;left:0;top:0;bottom:0;width:var(--sidebar-width);
-  z-index:20;background:rgba(8,20,43,.97);
-  border-right:1px solid var(--line);padding:17px 13px;
-  display:flex;flex-direction:column;overflow-y:auto;
-  transition:transform .25s,width .25s;
-}
-.sidebar-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:23px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
-.logo{
-  width:36px;height:36px;border-radius:12px;display:grid;place-items:center;
-  background:linear-gradient(135deg,#7969ff,#29c8ff);color:white;font-weight:900;
-}
-.sidebar-tools{display:flex;gap:6px}
-.sidebar-tools button{
-  width:35px;height:35px;border:1px solid var(--line);border-radius:10px;
-  background:var(--panel);font-size:16px;
-}
-.sidebar-nav{display:flex;flex-direction:column;gap:5px}
-.nav-btn{
-  width:100%;display:flex;align-items:center;gap:12px;text-align:left;
-  padding:11px 12px;border:1px solid transparent;border-radius:11px;
-  background:transparent;color:#dce5fa;font-size:13px;
-}
-.nav-btn:hover,.nav-btn.active{background:#172b4d;border-color:var(--line)}
-.nav-icon{width:20px;text-align:center;font-size:17px}
-.sidebar-label{
-  color:#788baa;font-size:10px;font-weight:750;letter-spacing:1px;
-  padding:20px 10px 7px;text-transform:uppercase;
-}
-.sidebar-list{display:flex;flex-direction:column;gap:3px}
-.sidebar-item{
-  width:100%;padding:9px 11px;border:0;border-radius:9px;
-  background:transparent;color:#b8c5dc;text-align:left;font-size:12px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.sidebar-item:hover{background:#172b4d}
-.sidebar-bottom{margin-top:auto;padding-top:15px;border-top:1px solid var(--line)}
-.profile-mini{display:flex;align-items:center;gap:10px;padding:10px 5px}
-.profile-avatar{
-  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
-  background:linear-gradient(135deg,#806eff,#29c8ff);font-weight:800;
-}
-.profile-mini small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
-
-/* DARALTILMIŞ MENÜ */
-body.sidebar-collapsed{--sidebar-width:0px}
-body.sidebar-collapsed .sidebar{transform:translateX(-100%)}
-body.sidebar-collapsed .app{margin-left:0}
-body.sidebar-collapsed .composer-wrap{left:0}
-
-/* ARAMA */
-.search-area{display:none;margin:0 0 13px}
-.search-area.open{display:block}
-.search-area input{
-  width:100%;padding:11px 12px;border:1px solid var(--line);
-  border-radius:11px;background:#101f3b;color:white;font-size:13px;
-}
-.search-results{max-height:180px;overflow:auto}
-
-/* MOBİL */
-.mobile-overlay{display:none}
-@media(max-width:760px){
-  .app{margin-left:0}
-  .composer-wrap{left:0}
-  .sidebar{
-    width:min(290px,85vw);transform:translateX(-100%);
-    box-shadow:15px 0 40px #0008;
-  }
-  body.mobile-sidebar-open .sidebar{transform:translateX(0)}
-  body.mobile-sidebar-open .mobile-overlay{
-    display:block;position:fixed;inset:0;background:#0009;z-index:19;
-  }
-  .public-btn{font-size:0;padding:10px 12px}
-  .public-btn:after{content:"↗";font-size:17px}
-  .welcome{padding-top:45px}
-}
-@media(min-width:700px){
-  .features{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .welcome{padding-top:85px}
-}
+:root{--bg:#071329;--panel:#0d1b35;--panel2:#10213f;--line:#203657;--text:#edf4ff;--muted:#9db0cc;--accent:#8b7cff;--accent2:#5bd6d0;--danger:#ff7b88}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(circle at 80% 0%,#17244d 0,transparent 35%),var(--bg);color:var(--text)}
+button,input,textarea{font:inherit}button{cursor:pointer}
+.app{height:100dvh;display:grid;grid-template-columns:270px 1fr;overflow:hidden}
+.sidebar{background:rgba(7,17,36,.92);border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:16px}
+.brand{display:flex;align-items:center;gap:11px;padding:5px 3px 17px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#071329;font-weight:900;font-size:19px;box-shadow:0 8px 30px #6d72ff44}.brand strong{font-size:19px;letter-spacing:.2px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.primary,.secondary,.icon-btn{border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--panel2);padding:11px 13px}.primary{background:linear-gradient(120deg,#7669ed,#5a9ee8);border:0;font-weight:700}.primary:hover{filter:brightness(1.08)}.secondary:hover,.icon-btn:hover{background:#1a3155}
+.sidebar-section{color:#7186a7;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:8px 4px 0}.history{overflow:auto;display:flex;flex-direction:column;gap:6px}.history button{background:transparent;border:0;color:#c9d6ea;text-align:left;padding:10px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.history button:hover{background:#122442}
+.sidebar-bottom{margin-top:auto;display:grid;gap:9px}.user-chip{border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.main{min-width:0;display:flex;flex-direction:column;height:100dvh}.topbar{height:68px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#08162de8}.topbar-title{font-weight:700}.top-actions{display:flex;gap:8px;align-items:center}.mobile-menu{display:none}
+.chat{flex:1;overflow:auto;padding:30px 20px 18px}.welcome{max-width:760px;margin:9vh auto 0;text-align:center}.welcome .orb{width:64px;height:64px;border-radius:22px;margin:0 auto 20px;background:linear-gradient(135deg,#7d70f5,#52d1cb);display:grid;place-items:center;color:#081329;font-size:27px;font-weight:900}.welcome h1{font-size:clamp(26px,4vw,40px);margin:0 0 12px}.welcome p{color:var(--muted);line-height:1.65;margin:0 auto 25px;max-width:590px}.suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:650px;margin:auto}.suggestions button{background:#0d1d39;border:1px solid var(--line);border-radius:14px;color:#dce7f7;padding:14px;text-align:left}.suggestions button:hover{border-color:#7d70f5}
+.messages{max-width:850px;margin:0 auto;display:flex;flex-direction:column;gap:20px}.message{display:flex;gap:12px;align-items:flex-start}.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:11px;background:#1a3154;display:grid;place-items:center;font-size:13px;font-weight:800}.message.user .avatar{background:#6258c8}.bubble{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0;max-width:100%}.message.assistant .bubble{color:#e1eaf8}.message.user .bubble{background:#122442;border:1px solid #233c60;padding:11px 14px;border-radius:14px}.composer-wrap{padding:12px 20px 20px;background:linear-gradient(transparent,#071329 28%)}.composer{max-width:850px;margin:auto;border:1px solid #2a4267;background:#0e1e39;border-radius:18px;padding:10px;box-shadow:0 12px 45px #0004}.composer textarea{display:block;width:100%;resize:none;min-height:48px;max-height:180px;background:transparent;border:0;outline:0;color:var(--text);padding:8px 9px;line-height:1.5}.composer-bottom{display:flex;justify-content:space-between;align-items:center;padding:4px 3px 1px}.composer-hint{font-size:11px;color:#8297b7}.send-btn{width:40px;height:40px;border:0;border-radius:12px;background:linear-gradient(135deg,#8b7cff,#54c9ca);color:#071329;font-size:18px;font-weight:900}.send-btn:disabled{opacity:.45;cursor:not-allowed}
+.auth-overlay{position:fixed;inset:0;z-index:20;background:#030a18eF;display:grid;place-items:center;padding:18px}.auth-card{width:min(430px,100%);background:#0d1b35;border:1px solid #294064;border-radius:22px;padding:27px;box-shadow:0 25px 90px #0009}.auth-brand{text-align:center;margin-bottom:20px}.auth-brand .logo{margin:0 auto 12px}.auth-brand h2{margin:0 0 5px}.auth-brand p{margin:0;color:var(--muted);font-size:13px}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:20px 0}.auth-tabs button{padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a172e;color:var(--muted)}.auth-tabs button.active{background:#28366a;color:white;border-color:#6e70db}.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:12px;color:#b8c8df}.field input{width:100%;padding:12px 13px;border-radius:11px;border:1px solid #2b4265;background:#08162d;color:white;outline:0}.field input:focus{border-color:#8b7cff}.auth-submit{width:100%;margin-top:9px;padding:13px}.auth-message{min-height:20px;color:#ffbdc5;font-size:12px;line-height:1.5;margin-top:12px}.auth-note{color:#8196b5;font-size:11px;line-height:1.5;text-align:center;margin-top:13px}.hidden{display:none!important}
+@media(max-width:760px){.app{grid-template-columns:1fr}.sidebar{position:fixed;z-index:10;inset:0 auto 0 0;width:280px;transform:translateX(-102%);transition:transform .2s;box-shadow:20px 0 50px #0007}.sidebar.open{transform:translateX(0)}.mobile-menu{display:inline-flex}.topbar{padding:0 14px}.chat{padding:22px 15px}.composer-wrap{padding:8px 12px 14px}.suggestions{grid-template-columns:1fr}.welcome{margin-top:7vh}.top-actions .secondary{padding:9px}}
 </style>
 </head>
-
 <body>
-<div class="mobile-overlay" id="mobileOverlay"></div>
-
-<aside class="sidebar" id="sidebar">
-  <div class="sidebar-head">
-    <div class="brand">
-      <div class="logo">A</div>
-      <span>AlBiDu AI</span>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="logo">A</div><div><strong>AlBiDu AI</strong><small>Bilgiye açılan akıllı kapı</small></div></div>
+    <button class="primary" id="newChat">＋ Yeni sohbet</button>
+    <div class="sidebar-section">Sohbet geçmişi</div>
+    <div class="history" id="history"></div>
+    <div class="sidebar-bottom">
+      <div class="user-chip" id="userEmail">Oturum açılmadı</div>
+      <button class="secondary" id="logoutBtn">Oturumu kapat</button>
     </div>
-    <div class="sidebar-tools">
-      <button id="searchToggle" title="Sohbetlerde ara">⌕</button>
-      <button id="sidebarToggle" title="Menüyü daralt">☰</button>
-    </div>
-  </div>
-
-  <div class="search-area" id="searchArea">
-    <input id="historySearch" type="search" placeholder="Sohbet geçmişinde ara...">
-    <div class="search-results" id="searchResults"></div>
-  </div>
-
-  <nav class="sidebar-nav">
-    <button class="nav-btn" id="newChat"><span class="nav-icon">＋</span>Yeni sohbet</button>
-    <button class="nav-btn" data-panel="Görselleştirme"><span class="nav-icon">🎨</span>Görselleştirme</button>
-    <button class="nav-btn" data-panel="Kitaplık"><span class="nav-icon">📚</span>Kitaplık</button>
-    <button class="nav-btn" data-panel="Eklentiler"><span class="nav-icon">🧩</span>Eklentiler</button>
-    <button class="nav-btn" data-panel="Daha fazla"><span class="nav-icon">•••</span>Daha fazla</button>
-  </nav>
-
-  <div class="sidebar-label">Sabitlenenler</div>
-  <div class="sidebar-list" id="pinnedList">
-    <div class="sidebar-item">Henüz sabitlenen sohbet yok</div>
-  </div>
-
-  <div class="sidebar-label">Projeler</div>
-  <div class="sidebar-list">
-    <button class="sidebar-item" data-panel="Projeler">＋ Yeni proje</button>
-  </div>
-
-  <div class="sidebar-label">Araçlar</div>
-  <div class="sidebar-nav">
-    <button class="nav-btn" id="promptRun"><span class="nav-icon">⚡</span>Prompt çalıştır</button>
-  </div>
-
-  <div class="sidebar-label">Yakın zamandakiler</div>
-  <div class="sidebar-list" id="recentList">
-    <div class="sidebar-item">Henüz sohbet yok</div>
-  </div>
-
-  <div class="sidebar-bottom">
-    <div class="profile-mini">
-      <div class="profile-avatar">A</div>
-      <div><strong style="font-size:12px">AlBiDu AI</strong><small>Kişisel çalışma alanı</small></div>
-    </div>
-  </div>
-</aside>
-
-<div class="app" id="app">
-<header class="topbar">
-  <div class="top-actions">
-    <button class="icon-btn" id="mobileMenuBtn" title="Menüyü aç">☰</button>
-    <button class="icon-btn" id="expandBtn" title="Ekranı genişlet">⛶</button>
-  </div>
-  <button class="public-btn" id="shareBtn">Herkese açık bir bağlantı oluştur</button>
-</header>
-
-<main class="main">
-  <section class="welcome" id="welcome">
-    <div class="symbol">✦</div>
-    <h1>Merhaba! Size nasıl yardımcı olabilirim?</h1>
-    <p>AlBiDu AI ile düşünün, araştırın, üretin ve projelerinizi geliştirin.</p>
-    <div class="features">
-      <div class="feature"><span class="emoji">💬</span><strong>Akıllı sohbet</strong><small>Sorularınıza yanıt bulun.</small></div>
-      <div class="feature"><span class="emoji">🎨</span><strong>Görsel oluşturma</strong><small>Yaratıcı fikirlerinizi geliştirin.</small></div>
-      <div class="feature"><span class="emoji">🌍</span><strong>Dünya analizi</strong><small>Ülkeleri ve pazarları inceleyin.</small></div>
-      <div class="feature"><span class="emoji">🔎</span><strong>İnternet araştırması</strong><small>Güncel bilgi ve kaynakları araştırın.</small></div>
-      <div class="feature"><span class="emoji">🎙️</span><strong>Sesli asistan</strong><small>Konuşarak iletişim kurun.</small></div>
-      <div class="feature"><span class="emoji">📁</span><strong>Görev ve projeler</strong><small>Çalışmalarınızı düzenleyin.</small></div>
-    </div>
-  </section>
-
-  <section id="messages"></section>
-
-  <section class="sidebar-panel" id="panel">
-    <h3 id="panelTitle">AlBiDu AI</h3>
-    <p id="panelText"></p>
-    <button class="icon-btn" id="closePanel">✕</button>
-  </section>
-  <div class="status" id="status"></div>
-</main>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="Menüyü aç">☰</button><div class="topbar-title">AlBiDu AI</div></div>
+      <div class="top-actions"><button class="secondary" id="clearChat">Sohbeti temizle</button></div>
+    </header>
+    <section class="chat" id="chat">
+      <div class="welcome" id="welcome">
+        <div class="orb">A</div><h1>Merhaba, ben AlBiDu AI.</h1>
+        <p>Araştırmak, öğrenmek, yazmak ve fikirlerini geliştirmek için buradayım. Nereden başlayalım?</p>
+        <div class="suggestions">
+          <button>Bir konuyu anlaşılır şekilde açıkla</button>
+          <button>Bir iş planı oluşturmama yardım et</button>
+          <button>Güncel bir konuyu araştır</button>
+          <button>Bir metni düzenle ve geliştir</button>
+        </div>
+      </div>
+      <div class="messages" id="messages"></div>
+    </section>
+    <div class="composer-wrap"><div class="composer">
+      <textarea id="prompt" rows="1" placeholder="AlBiDu AI'ya mesaj yaz..."></textarea>
+      <div class="composer-bottom"><span class="composer-hint">Enter: gönder · Shift + Enter: yeni satır</span><button class="send-btn" id="sendBtn" aria-label="Gönder">↑</button></div>
+    </div></div>
+  </main>
 </div>
 
-<div class="composer-wrap">
-  <div class="composer">
-    <div class="menu" id="plusMenu">
-      <button data-action="upgrade">⭐ Planını yükselt</button>
-      <div class="menu-divider"></div>
-      <button data-action="camera">📷 Kamera</button>
-      <button data-action="photos">🖼️ Fotoğraflar</button>
-      <button data-action="files">📎 Dosyalar</button>
-      <div class="menu-divider"></div>
-      <button data-action="plugins">🧩 Eklentiler</button>
-    </div>
-    <div class="input-row">
-      <button class="action-btn" id="plusBtn" title="Dosya ve araçlar">＋</button>
-      <textarea id="question" rows="1" placeholder="AlBiDu AI'ye bir şey sorun..."></textarea>
-      <button class="action-btn" id="micBtn" title="Sesli giriş">🎙️</button>
-      <button class="action-btn send-btn" id="sendBtn" title="Gönder">➤</button>
-    </div>
-    <div class="composer-note">AlBiDu AI yanıtları yapay zekâ tarafından oluşturulur.</div>
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card">
+    <div class="auth-brand"><div class="logo">A</div><h2>AlBiDu AI'ya hoş geldiniz</h2><p>Devam etmek için hesabınıza giriş yapın veya kayıt olun.</p></div>
+    <div class="auth-tabs"><button id="loginTab" class="active" type="button">Giriş yap</button><button id="registerTab" type="button">Kayıt ol</button></div>
+    <form id="authForm">
+      <div class="field"><label for="authEmail">E-posta</label><input id="authEmail" type="email" autocomplete="email" required placeholder="ornek@eposta.com"></div>
+      <div class="field"><label for="authPassword">Şifre</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="En az 6 karakter"></div>
+      <button class="primary auth-submit" id="authSubmit" type="submit">Giriş yap</button>
+    </form>
+    <div class="auth-message" id="authMessage" role="status"></div>
+    <div class="auth-note">Hesap güvenliği için Supabase kimlik doğrulaması kullanılır.</div>
   </div>
 </div>
-
-<input type="file" id="cameraInput" accept="image/*" capture="environment">
-<input type="file" id="photoInput" accept="image/*" multiple>
-<input type="file" id="fileInput" multiple>
 
 <script>
-const API_URL="https://albidu-ai-api.aslanoglu83.workers.dev";
-const question=document.getElementById("question");
-const messagesBox=document.getElementById("messages");
-const welcome=document.getElementById("welcome");
-const sendBtn=document.getElementById("sendBtn");
-const statusBox=document.getElementById("status");
-const plusMenu=document.getElementById("plusMenu");
+/* 1) Supabase proje bilgileri */
+const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+/* Supabase > Project Settings > API Keys bölümündeki publishable key'i aşağıya ekleyin.
+   service_role / secret key KESİNLİKLE buraya yazılmaz. */
+const SUPABASE_KEY = "BURAYA_SUPABASE_PUBLISHABLE_KEY";
 
-let history=[];
-let busy=false;
-let conversations=[];
+/* 2) AlBiDu AI Worker adresi */
+const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
 
-try{
-  history=JSON.parse(localStorage.getItem("albidu_history")||"[]");
-  if(!Array.isArray(history))history=[];
-  conversations=JSON.parse(localStorage.getItem("albidu_conversations")||"[]");
-  if(!Array.isArray(conversations))conversations=[];
-}catch(e){history=[];conversations=[];}
+const $ = (id) => document.getElementById(id);
+const authOverlay = $("authOverlay");
+const authMessage = $("authMessage");
+let supabaseClient = null;
+let authMode = "login";
+let currentUser = null;
+let currentMessages = [];
+let isSending = false;
+let conversations = [];
+let activeConversationId = null;
 
-function getMemory(){
-  return localStorage.getItem("albidu_profile_memory")||
-  "Kullanıcının adı Ali İhsan Aslanoğlu. Asistanın adı AlBiDu AI. Kullanıcı Türkçe konuşmayı tercih ediyor.";
+function setAuthMessage(message, isError=true){ authMessage.textContent=message; authMessage.style.color=isError?"#ffbdc5":"#8ee4c8"; }
+function setAuthMode(mode){
+  authMode=mode;
+  $("loginTab").classList.toggle("active",mode==="login");
+  $("registerTab").classList.toggle("active",mode==="register");
+  $("authSubmit").textContent=mode==="login"?"Giriş yap":"Hesap oluştur";
+  $("authPassword").autocomplete=mode==="login"?"current-password":"new-password";
+  setAuthMessage("");
 }
+$("loginTab").addEventListener("click",()=>setAuthMode("login"));
+$("registerTab").addEventListener("click",()=>setAuthMode("register"));
 
-function saveHistory(){
+function showAuth(){authOverlay.classList.remove("hidden");}
+function hideAuth(){authOverlay.classList.add("hidden");}
+function updateUser(user){
+  currentUser=user||null;
+  $("userEmail").textContent=user?.email||"Oturum açılmadı";
+  if(user)hideAuth();else showAuth();
+}
+async function initAuth(){
+  if(!window.supabase){setAuthMessage("Supabase kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.");return;}
+  if(!SUPABASE_KEY || SUPABASE_KEY==="sb_publishable__ZaBaIRuoJCEhmgQAWf9nA_qIdl5aUV"){
+    setAuthMessage("Kurulum bekliyor: HTML içindeki SUPABASE_KEY alanına Supabase publishable key'inizi ekleyin.");
+    showAuth();return;
+  }
   try{
-    localStorage.setItem("albidu_history",JSON.stringify(history.slice(-40)));
-    if(history.length){
-      const first=history.find(x=>x.role==="user");
-      const title=first?(first.content||"Yeni sohbet").slice(0,55):"Yeni sohbet";
-      const id=localStorage.getItem("albidu_active_chat")||String(Date.now());
-      localStorage.setItem("albidu_active_chat",id);
-      const old=conversations.findIndex(x=>x.id===id);
-      const item={id,title,messages:history.slice(-40),updated:Date.now(),
-        pinned:old>=0?!!conversations[old].pinned:false};
-      if(old>=0)conversations.splice(old,1);
-      conversations.unshift(item);
-      conversations=conversations.slice(0,40);
-      localStorage.setItem("albidu_conversations",JSON.stringify(conversations));
-      renderSidebarLists();
-    }
-  }catch(e){}
+    supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error)throw error;
+    updateUser(data.session?.user||null);
+    supabaseClient.auth.onAuthStateChange((_event,session)=>updateUser(session?.user||null));
+  }catch(error){setAuthMessage("Kimlik doğrulama başlatılamadı: "+(error.message||"Bilinmeyen hata"));showAuth();}
 }
+$("authForm").addEventListener("submit",async(e)=>{
+  e.preventDefault();
+  if(!supabaseClient){setAuthMessage("Önce Supabase publishable key alanını doldurun.");return;}
+  const email=$("authEmail").value.trim();
+  const password=$("authPassword").value;
+  const button=$("authSubmit");button.disabled=true;button.textContent="İşleniyor...";
+  try{
+    if(authMode==="register"){
+      const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:"https://aslanoglu83-cloud.github.io/albidu-ai/"}});
+      if(error)throw error;
+      if(data.session){updateUser(data.session.user);}
+      else setAuthMessage("Kayıt alındı. E-posta adresinize gönderilen doğrulama bağlantısına tıklayın, ardından giriş yapın.",false);
+    }else{
+      const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+      if(error)throw error;
+      updateUser(data.user);
+    }
+  }catch(error){setAuthMessage(error.message||"İşlem tamamlanamadı.");}
+  finally{button.disabled=false;button.textContent=authMode==="login"?"Giriş yap":"Hesap oluştur";}
+});
+$("logoutBtn").addEventListener("click",async()=>{
+  if(!supabaseClient)return;
+  const {error}=await supabaseClient.auth.signOut();
+  if(error)alert("Çıkış yapılamadı: "+error.message);
+});
 
-function addMessage(role,content){
-  welcome.style.display="none";
-  const row=document.createElement("div");
-  row.className="message "+(role==="user"?"user":"assistant");
-  const avatar=document.createElement("div");
-  avatar.className="avatar";
-  avatar.textContent=role==="user"?"S":"✦";
-  const bubble=document.createElement("div");
-  bubble.className="bubble";
-  bubble.textContent=content;
-  row.append(avatar,bubble);
-  messagesBox.appendChild(row);
-  window.scrollTo(0,document.body.scrollHeight);
+function newConversation(){
+  activeConversationId=Date.now().toString();
+  currentMessages=[];
+  $("messages").innerHTML="";
+  $("welcome").classList.remove("hidden");
+  saveConversation();renderHistory();
+  $("prompt").focus();
+}
+function saveConversation(){
+  if(!activeConversationId)return;
+  const first=currentMessages.find(m=>m.role==="user")?.content||"Yeni sohbet";
+  const idx=conversations.findIndex(c=>c.id===activeConversationId);
+  const item={id:activeConversationId,title:first.slice(0,42),messages:currentMessages};
+  if(idx>=0)conversations[idx]=item;else conversations.unshift(item);
+  conversations=conversations.slice(0,50);
+  try{localStorage.setItem("albidu_conversations",JSON.stringify(conversations));}catch(e){}
+}
+function loadConversations(){
+  try{conversations=JSON.parse(localStorage.getItem("albidu_conversations")||"[]");}catch(e){conversations=[];}
+  renderHistory();
+}
+function renderHistory(){
+  const box=$("history");box.innerHTML="";
+  conversations.forEach(c=>{
+    const b=document.createElement("button");b.textContent=c.title||"Yeni sohbet";
+    b.title=c.title||"Yeni sohbet";
+    b.addEventListener("click",()=>openConversation(c.id));
+    box.appendChild(b);
+  });
+}
+function openConversation(id){
+  const c=conversations.find(x=>x.id===id);if(!c)return;
+  activeConversationId=id;currentMessages=Array.isArray(c.messages)?c.messages.slice():[];
+  $("messages").innerHTML="";$("welcome").classList.toggle("hidden",currentMessages.length>0);
+  currentMessages.forEach(m=>appendMessage(m.role,m.content));
+  $("sidebar").classList.remove("open");
+}
+function appendMessage(role,content){
+  $("welcome").classList.add("hidden");
+  const row=document.createElement("div");row.className="message "+(role==="user"?"user":"assistant");
+  const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"S":"A";
+  const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=content;
+  row.append(avatar,bubble);$("messages").appendChild(row);$("chat").scrollTop=$("chat").scrollHeight;
   return bubble;
 }
-
-function renderHistory(){
-  messagesBox.innerHTML="";
-  if(history.length===0){welcome.style.display="block";return;}
-  welcome.style.display="none";
-  history.forEach(item=>{
-    if(item&&(item.role==="user"||item.role==="assistant")){
-      addMessage(item.role,item.content||"");
-    }
-  });
-}
-
-function renderSidebarLists(){
-  const recent=document.getElementById("recentList");
-  const pinned=document.getElementById("pinnedList");
-  recent.innerHTML="";
-  pinned.innerHTML="";
-  const pinnedItems=conversations.filter(x=>x.pinned);
-  const recentItems=conversations.slice(0,12);
-
-  if(!pinnedItems.length){
-    pinned.innerHTML='<div class="sidebar-item">Henüz sabitlenen sohbet yok</div>';
-  }else{
-    pinnedItems.forEach(item=>addConversationButton(pinned,item));
-  }
-  if(!recentItems.length){
-    recent.innerHTML='<div class="sidebar-item">Henüz sohbet yok</div>';
-  }else{
-    recentItems.forEach(item=>addConversationButton(recent,item));
-  }
-}
-
-function addConversationButton(container,item){
-  const button=document.createElement("button");
-  button.className="sidebar-item";
-  button.textContent=item.title||"Yeni sohbet";
-  button.title="Sohbeti açmak için tıklayın. Sabitlemek için sağ tıklayın.";
-  button.addEventListener("click",()=>{
-    history=item.messages||[];
-    localStorage.setItem("albidu_active_chat",item.id);
-    localStorage.setItem("albidu_history",JSON.stringify(history));
-    renderHistory();
-    document.getElementById("panel").classList.remove("open");
-    closeMobileSidebar();
-  });
-  button.addEventListener("contextmenu",e=>{
-    e.preventDefault();
-    item.pinned=!item.pinned;
-    localStorage.setItem("albidu_conversations",JSON.stringify(conversations));
-    renderSidebarLists();
-    statusBox.textContent=item.pinned?"Sohbet sabitlendi.":"Sabit kaldırıldı.";
-  });
-  container.appendChild(button);
-}
-
 async function sendMessage(){
-  const message=question.value.trim();
-  if(!message||busy)return;
-  busy=true;sendBtn.disabled=true;
-  question.value="";question.style.height="43px";
-  plusMenu.classList.remove("open");
-  addMessage("user",message);
-  history.push({role:"user",content:message});
-  saveHistory();
-  const answerBubble=addMessage("assistant","");
-  statusBox.textContent="AlBiDu AI yanıt hazırlıyor...";
-  let fullReply="";
-
+  const input=$("prompt");const prompt=input.value.trim();
+  if(!prompt||isSending)return;
+  if(!currentUser){showAuth();return;}
+  if(!activeConversationId)activeConversationId=Date.now().toString();
+  isSending=true;$("sendBtn").disabled=true;input.value="";input.style.height="auto";
+  currentMessages.push({role:"user",content:prompt});appendMessage("user",prompt);saveConversation();
+  const answerBubble=appendMessage("assistant","");
+  let answer="";
   try{
-    const response=await fetch(API_URL,{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        message:message,history:history.slice(0,-1).slice(-20),memory:getMemory()
-      })
-    });
+    const {data:{session}}=await supabaseClient.auth.getSession();
+    const headers={"Content-Type":"application/json"};
+    if(session?.access_token)headers.Authorization="Bearer "+session.access_token;
+    const response=await fetch(API_URL,{method:"POST",headers,body:JSON.stringify({messages:currentMessages,prompt})});
     if(!response.ok){
-      let detail="";
-      try{detail=await response.text()}catch(e){}
-      throw new Error("Sunucu yanıtı: "+response.status+" "+detail.slice(0,200));
+      let detail="Sunucu isteği başarısız oldu ("+response.status+").";
+      try{const j=await response.json();detail=j.error||j.message||detail;}catch(e){}
+      throw new Error(detail);
     }
-    if(!response.body)throw new Error("Yanıt akışı desteklenmiyor.");
-    const reader=response.body.getReader();
-    const decoder=new TextDecoder();
-    let buffer="";
-
-    function processEvent(event){
-      const dataLine=event.split(/\r?\n/)
-        .filter(line=>line.startsWith("data:"))
-        .map(line=>line.slice(5).trim()).join("\n");
-      if(!dataLine||dataLine==="[DONE]")return;
-      try{
-        const data=JSON.parse(dataLine);
-        const piece=data.response??data.choices?.[0]?.delta?.content??data.delta?.content??"";
-        if(typeof piece==="string"||typeof piece==="number"){
-          fullReply+=String(piece);
-          answerBubble.textContent=fullReply;
-          window.scrollTo(0,document.body.scrollHeight);
-        }
-      }catch(e){}
-    }
-
+    if(!response.body)throw new Error("Sunucudan yanıt akışı alınamadı.");
+    const reader=response.body.getReader();const decoder=new TextDecoder();let buffer="";
     while(true){
-      const result=await reader.read();
-      if(result.done)break;
-      buffer+=decoder.decode(result.value,{stream:true});
-      const events=buffer.split(/\r?\n\r?\n/);
-      buffer=events.pop()||"";
-      events.forEach(processEvent);
+      const {value,done}=await reader.read();if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split("\n");buffer=lines.pop()||"";
+      for(const line of lines){
+        const trimmed=line.trim();if(!trimmed.startsWith("data:"))continue;
+        const raw=trimmed.slice(5).trim();if(!raw||raw==="[DONE]")continue;
+        try{
+          const obj=JSON.parse(raw);
+          const piece=obj.response??obj.content??obj.text??obj.delta??"";
+          if(typeof piece==="string"&&piece){answer+=piece;answerBubble.textContent=answer;$("chat").scrollTop=$("chat").scrollHeight;}
+          if(obj.error)throw new Error(obj.error);
+        }catch(err){if(err instanceof SyntaxError){}else throw err;}
+      }
     }
-    buffer+=decoder.decode();
-    if(buffer.trim())processEvent(buffer);
-    if(!fullReply)throw new Error("Sunucudan okunabilir yanıt alınamadı.");
-    history.push({role:"assistant",content:fullReply});
-    saveHistory();
-    statusBox.textContent="";
+    if(!answer){
+      // JSON yanıt döndüren Worker sürümleri için geri dönüş.
+      if(buffer.trim().startsWith("{")){
+        try{const obj=JSON.parse(buffer.trim());answer=obj.response||obj.content||obj.message||"";}catch(e){}
+      }
+      if(!answer)answer="Yanıt alınamadı. Cloudflare Worker yanıt biçimini ve çalışma günlüklerini kontrol edin.";
+      answerBubble.textContent=answer;
+    }
+    currentMessages.push({role:"assistant",content:answer});saveConversation();
   }catch(error){
-    answerBubble.textContent="Şu anda yanıt alınamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.";
-    statusBox.textContent="Bağlantı hatası: "+error.message;
-    console.error(error);
-  }finally{
-    busy=false;sendBtn.disabled=false;question.focus();
-  }
+    const message="Bir hata oluştu: "+(error.message||"Bilinmeyen hata");
+    answerBubble.textContent=message;
+    currentMessages.push({role:"assistant",content:message});saveConversation();
+  }finally{isSending=false;$("sendBtn").disabled=false;input.focus();}
 }
-
-sendBtn.addEventListener("click",sendMessage);
-question.addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}
-});
-question.addEventListener("input",()=>{
-  question.style.height="43px";
-  question.style.height=Math.min(question.scrollHeight,130)+"px";
-});
-
-document.getElementById("plusBtn").addEventListener("click",()=>{
-  plusMenu.classList.toggle("open");
-});
-document.addEventListener("click",e=>{
-  if(!plusMenu.contains(e.target)&&e.target.id!=="plusBtn"){
-    plusMenu.classList.remove("open");
-  }
-});
-
-function showPanel(title,text){
-  document.getElementById("panelTitle").textContent=title;
-  document.getElementById("panelText").textContent=text;
-  document.getElementById("panel").classList.add("open");
-  plusMenu.classList.remove("open");
-}
-document.getElementById("closePanel").addEventListener("click",()=>{
-  document.getElementById("panel").classList.remove("open");
-});
-
-document.querySelectorAll("[data-panel]").forEach(button=>{
-  button.addEventListener("click",()=>{
-    const name=button.dataset.panel;
-    const descriptions={
-      "Görselleştirme":"Görsel üretme ve görsel düzenleme araçları bu alanda toplanacak. Görsel üretim bağlantısı henüz etkinleştirilmedi.",
-      "Kitaplık":"Kaydettiğiniz çalışmalar ve dosyalar burada listelenecek. Kitaplık kayıt sistemi henüz etkinleştirilmedi.",
-      "Eklentiler":"Bağlanabilir uygulamalar ve araçlar bu bölümde yer alacak. Eklenti bağlantıları henüz etkinleştirilmedi.",
-      "Daha fazla":"AlBiDu AI özellikleri ve ayarları bu bölümde yer alacak.",
-      "Projeler":"Projelerinizi burada düzenleyebileceğiniz alan hazırlanıyor. Proje kaydetme sistemi henüz etkinleştirilmedi."
-    };
-    showPanel(name,descriptions[name]||"Bu bölüm hazırlanıyor.");
-    closeMobileSidebar();
-  });
-});
-
-document.getElementById("promptRun").addEventListener("click",()=>{
-  const prompt=window.prompt("Çalıştırmak istediğiniz promptu yazın:");
-  if(prompt&&prompt.trim()){
-    question.value=prompt.trim();
-    question.focus();
-    question.style.height="43px";
-    question.style.height=Math.min(question.scrollHeight,130)+"px";
-    closeMobileSidebar();
-  }
-});
-
-document.getElementById("searchToggle").addEventListener("click",()=>{
-  const area=document.getElementById("searchArea");
-  area.classList.toggle("open");
-  if(area.classList.contains("open"))document.getElementById("historySearch").focus();
-});
-
-document.getElementById("historySearch").addEventListener("input",e=>{
-  const term=e.target.value.toLocaleLowerCase("tr");
-  const results=document.getElementById("searchResults");
-  results.innerHTML="";
-  if(!term)return;
-  const matches=conversations.filter(c=>
-    (c.title||"").toLocaleLowerCase("tr").includes(term)||
-    (c.messages||[]).some(m=>(m.content||"").toLocaleLowerCase("tr").includes(term))
-  );
-  if(!matches.length){
-    results.textContent="Eşleşen sohbet bulunamadı.";
-    return;
-  }
-  matches.forEach(item=>addConversationButton(results,item));
-});
-
-document.getElementById("sidebarToggle").addEventListener("click",()=>{
-  if(window.innerWidth<=760){
-    closeMobileSidebar();
-  }else{
-    document.body.classList.toggle("sidebar-collapsed");
-  }
-});
-document.getElementById("mobileMenuBtn").addEventListener("click",()=>{
-  document.body.classList.add("mobile-sidebar-open");
-});
-function closeMobileSidebar(){
-  document.body.classList.remove("mobile-sidebar-open");
-}
-document.getElementById("mobileOverlay").addEventListener("click",closeMobileSidebar);
-
-document.getElementById("shareBtn").addEventListener("click",async()=>{
-  if(!history.length){
-    showPanel("Paylaşım","Paylaşmak için önce bir sohbet başlatın.");
-    return;
-  }
-  const approved=confirm(
-    "DİKKAT: Oluşturulacak bağlantıyı açan herkes bu sohbetin içeriğini görebilir. " +
-    "Sohbette kişisel veya gizli bilgi bulunmadığından emin olun. Devam etmek istiyor musunuz?"
-  );
-  if(!approved)return;
-
-  try{
-    const payload=btoa(unescape(encodeURIComponent(JSON.stringify(history))));
-    const shareUrl=location.origin+location.pathname+"#public="+payload;
-    await navigator.clipboard.writeText(shareUrl);
-    showPanel("Bağlantı kopyalandı",
-      "Herkese açık sohbet bağlantısı panoya kopyalandı.\n\n"+
-      "Bu bağlantıya sahip kişiler sohbet içeriğini görebilir.\n"+
-      "Not: Bu paylaşım bağlantısı sunucuda saklanmaz; sohbet içeriği bağlantının içinde taşınır.");
-  }catch(error){
-    showPanel("Bağlantı oluşturulamadı",
-      "Tarayıcı bağlantıyı panoya kopyalayamadı. Sayfanın güvenli bağlantı (HTTPS) üzerinden açıldığını kontrol edin.");
-  }
-});
-
-function loadPublicConversation(){
-  if(!location.hash.startsWith("#public="))return;
-  try{
-    const encoded=location.hash.slice(8);
-    const shared=JSON.parse(decodeURIComponent(escape(atob(encoded))));
-    if(!Array.isArray(shared))throw new Error("Geçersiz paylaşım");
-    history=shared.filter(x=>x&&(x.role==="user"||x.role==="assistant"));
-    renderHistory();
-    showPanel("Paylaşılan sohbet",
-      "Bu sohbet herkese açık bağlantı üzerinden görüntüleniyor. Yeni mesajlar bu paylaşımın içine kaydedilmez.");
-    question.disabled=true;
-    sendBtn.disabled=true;
-  }catch(e){
-    showPanel("Bağlantı açılamadı","Paylaşım bağlantısı geçersiz veya bozulmuş olabilir.");
-  }
-}
-
-document.getElementById("cameraInput").addEventListener("change",function(){fileSelected(this)});
-document.getElementById("photoInput").addEventListener("change",function(){fileSelected(this)});
-document.getElementById("fileInput").addEventListener("change",function(){fileSelected(this)});
-
-function fileSelected(input){
-  if(!input.files||!input.files.length)return;
-  const names=Array.from(input.files).map(file=>file.name).join(", ");
-  showPanel("Seçilen dosyalar",names+
-    "\n\nDosya seçimi hazır. Dosyaların içeriğini yapay zekâya aktarma özelliği henüz bağlanmadı.");
-  input.value="";
-}
-
-document.getElementById("newChat").addEventListener("click",()=>{
-  history=[];
-  localStorage.removeItem("albidu_active_chat");
-  localStorage.setItem("albidu_history","[]");
-  messagesBox.innerHTML="";
-  welcome.style.display="block";
-  statusBox.textContent="";
-  document.getElementById("panel").classList.remove("open");
-  closeMobileSidebar();
-  question.focus();
-});
-
-document.getElementById("expandBtn").addEventListener("click",()=>{
-  document.body.classList.toggle("expanded");
-});
-
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-let recognition=null;
-document.getElementById("micBtn").addEventListener("click",()=>{
-  if(!SpeechRecognition){
-    showPanel("Sesli giriş","Bu tarayıcı ses tanımayı desteklemiyor. iPhone'da klavyedeki mikrofonu kullanabilirsiniz.");
-    return;
-  }
-  if(recognition){recognition.stop();recognition=null;return;}
-  recognition=new SpeechRecognition();
-  recognition.lang="tr-TR";
-  recognition.continuous=false;
-  recognition.interimResults=true;
-  recognition.onresult=event=>{
-    let transcript="";
-    for(let i=event.resultIndex;i<event.results.length;i++){
-      transcript+=event.results[i][0].transcript;
-    }
-    question.value=transcript;
-  };
-  recognition.onerror=()=>{
-    statusBox.textContent="Mikrofon kullanılamadı. Tarayıcı izinlerini kontrol edin.";
-    recognition=null;
-  };
-  recognition.onend=()=>{recognition=null};
-  try{recognition.start()}
-  catch(e){recognition=null;statusBox.textContent="Mikrofon başlatılamadı."}
-});
-
-renderSidebarLists();
-loadPublicConversation();
-if(!location.hash.startsWith("#public="))renderHistory();
-</script>
-  
-<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<style>
-#albidu-auth-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 999999;
-  background: #071329;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  font-family: Arial, sans-serif;
-}
-#albidu-auth-card {
-  width: 100%;
-  max-width: 390px;
-  padding: 28px;
-  border-radius: 18px;
-  background: #101e38;
-  border: 1px solid #34476b;
-  color: white;
-  text-align: center;
-}
-#albidu-auth-card h2 { margin-top: 0; }
-#albidu-auth-card input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 13px;
-  margin: 8px 0;
-  border-radius: 9px;
-  border: 1px solid #435579;
-  background: #071329;
-  color: white;
-  font-size: 15px;
-}
-#albidu-auth-card button {
-  width: 100%;
-  padding: 13px;
-  margin-top: 10px;
-  border: 0;
-  border-radius: 9px;
-  background: #7657e8;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-}
-#albidu-auth-card button.secondary {
-  background: #263957;
-}
-#albidu-auth-message {
-  font-size: 13px;
-  line-height: 1.5;
-  margin-top: 14px;
-  color: #b9c9e8;
-}
-#albidu-user-bar {
-  display: none;
-  position: fixed;
-  z-index: 99999;
-  top: 12px;
-  right: 12px;
-  padding: 8px;
-  border-radius: 10px;
-  background: #101e38;
-  color: white;
-  font-size: 12px;
-}
-#albidu-user-bar button {
-  margin-left: 8px;
-  background: #7657e8;
-  color: white;
-  border: 0;
-  border-radius: 6px;
-  padding: 6px;
-}
-</style>
-
-<div id="albidu-auth-overlay">
-  <div id="albidu-auth-card">
-    <h2>AlBiDu AI</h2>
-    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
-
-    <input id="albidu-email" type="email"
-      placeholder="E-posta adresin" autocomplete="email">
-
-    <input id="albidu-password" type="password"
-      placeholder="Şifren" autocomplete="current-password">
-
-    <button id="albidu-login">Giriş Yap</button>
-    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
-
-    <div id="albidu-auth-message">
-      E-posta adresinle güvenli şekilde hesabını oluştur.
-    </div>
-  </div>
-</div>
-
-<div id="albidu-user-bar">
-  <span id="albidu-user-email"></span>
-  <button id="albidu-logout">Çıkış Yap</button>
-</div>
-
-<script>
-(() => {
-  const SUPABASE_URL =
-    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-
-  const SUPABASE_KEY =
-    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
-
-  const message = document.getElementById("albidu-auth-message");
-  const overlay = document.getElementById("albidu-auth-overlay");
-  const userBar = document.getElementById("albidu-user-bar");
-
-  if (!window.supabase) {
-    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
-    return;
-  }
-
-  const client = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
-
-  const emailInput = document.getElementById("albidu-email");
-  const passwordInput = document.getElementById("albidu-password");
-
-  function showMessage(text) {
-    message.textContent = text;
-  }
-
-  function showUser(user) {
-    if (user) {
-      overlay.style.display = "none";
-      userBar.style.display = "block";
-      document.getElementById("albidu-user-email").textContent =
-        user.email || "Kullanıcı";
-    } else {
-      overlay.style.display = "flex";
-      userBar.style.display = "none";
-    }
-  }
-
-  document.getElementById("albidu-register").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || password.length < 6) {
-      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
-      return;
-    }
-
-    showMessage("Kayıt işlemi yapılıyor...");
-
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
-      }
-    });
-
-    if (error) {
-      showMessage("Kayıt hatası: " + error.message);
-      return;
-    }
-
-    if (data.session) {
-      showMessage("Kayıt başarılı.");
-    } else {
-      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
-    }
-  };
-
-  document.getElementById("albidu-login").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || !password) {
-      showMessage("E-posta ve şifreni gir.");
-      return;
-    }
-
-    showMessage("Giriş yapılıyor...");
-
-    const { error } = await client.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) {
-      showMessage("Giriş hatası: " + error.message);
-    }
-  };
-
-  document.getElementById("albidu-logout").onclick = async () => {
-    await client.auth.signOut();
-  };
-
-  client.auth.onAuthStateChange((event, session) => {
-    showUser(session?.user || null);
-  });
-
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) {
-      showMessage("Oturum kontrol edilemedi.");
-      return;
-    }
-    showUser(data.session?.user || null);
-  });
-
-})();
-</script>
-
-<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<style>
-#albidu-auth-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 999999;
-  background: #071329;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  font-family: Arial, sans-serif;
-}
-#albidu-auth-card {
-  width: 100%;
-  max-width: 390px;
-  padding: 28px;
-  border-radius: 18px;
-  background: #101e38;
-  border: 1px solid #34476b;
-  color: white;
-  text-align: center;
-}
-#albidu-auth-card h2 { margin-top: 0; }
-#albidu-auth-card input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 13px;
-  margin: 8px 0;
-  border-radius: 9px;
-  border: 1px solid #435579;
-  background: #071329;
-  color: white;
-  font-size: 15px;
-}
-#albidu-auth-card button {
-  width: 100%;
-  padding: 13px;
-  margin-top: 10px;
-  border: 0;
-  border-radius: 9px;
-  background: #7657e8;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-}
-#albidu-auth-card button.secondary {
-  background: #263957;
-}
-#albidu-auth-message {
-  font-size: 13px;
-  line-height: 1.5;
-  margin-top: 14px;
-  color: #b9c9e8;
-}
-#albidu-user-bar {
-  display: none;
-  position: fixed;
-  z-index: 99999;
-  top: 12px;
-  right: 12px;
-  padding: 8px;
-  border-radius: 10px;
-  background: #101e38;
-  color: white;
-  font-size: 12px;
-}
-#albidu-user-bar button {
-  margin-left: 8px;
-  background: #7657e8;
-  color: white;
-  border: 0;
-  border-radius: 6px;
-  padding: 6px;
-}
-</style>
-
-<div id="albidu-auth-overlay">
-  <div id="albidu-auth-card">
-    <h2>AlBiDu AI</h2>
-    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
-
-    <input id="albidu-email" type="email"
-      placeholder="E-posta adresin" autocomplete="email">
-
-    <input id="albidu-password" type="password"
-      placeholder="Şifren" autocomplete="current-password">
-
-    <button id="albidu-login">Giriş Yap</button>
-    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
-
-    <div id="albidu-auth-message">
-      E-posta adresinle güvenli şekilde hesabını oluştur.
-    </div>
-  </div>
-</div>
-
-<div id="albidu-user-bar">
-  <span id="albidu-user-email"></span>
-  <button id="albidu-logout">Çıkış Yap</button>
-</div>
-
-<script>
-(() => {
-  const SUPABASE_URL =
-    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-
-  const SUPABASE_KEY =
-    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
-
-  const message = document.getElementById("albidu-auth-message");
-  const overlay = document.getElementById("albidu-auth-overlay");
-  const userBar = document.getElementById("albidu-user-bar");
-
-  if (!window.supabase) {
-    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
-    return;
-  }
-
-  const client = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
-
-  const emailInput = document.getElementById("albidu-email");
-  const passwordInput = document.getElementById("albidu-password");
-
-  function showMessage(text) {
-    message.textContent = text;
-  }
-
-  function showUser(user) {
-    if (user) {
-      overlay.style.display = "none";
-      userBar.style.display = "block";
-      document.getElementById("albidu-user-email").textContent =
-        user.email || "Kullanıcı";
-    } else {
-      overlay.style.display = "flex";
-      userBar.style.display = "none";
-    }
-  }
-
-  document.getElementById("albidu-register").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || password.length < 6) {
-      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
-      return;
-    }
-
-    showMessage("Kayıt işlemi yapılıyor...");
-
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
-      }
-    });
-
-    if (error) {
-      showMessage("Kayıt hatası: " + error.message);
-      return;
-    }
-
-    if (data.session) {
-      showMessage("Kayıt başarılı.");
-    } else {
-      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
-    }
-  };
-
-  document.getElementById("albidu-login").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || !password) {
-      showMessage("E-posta ve şifreni gir.");
-      return;
-    }
-
-    showMessage("Giriş yapılıyor...");
-
-    const { error } = await client.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) {
-      showMessage("Giriş hatası: " + error.message);
-    }
-  };
-
-  document.getElementById("albidu-logout").onclick = async () => {
-    await client.auth.signOut();
-  };
-
-  client.auth.onAuthStateChange((event, session) => {
-    showUser(session?.user || null);
-  });
-
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) {
-      showMessage("Oturum kontrol edilemedi.");
-      return;
-    }
-    showUser(data.session?.user || null);
-  });
-
-})();
-</script>
-
-<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<style>
-#albidu-auth-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 999999;
-  background: #071329;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  font-family: Arial, sans-serif;
-}
-#albidu-auth-card {
-  width: 100%;
-  max-width: 390px;
-  padding: 28px;
-  border-radius: 18px;
-  background: #101e38;
-  border: 1px solid #34476b;
-  color: white;
-  text-align: center;
-}
-#albidu-auth-card h2 { margin-top: 0; }
-#albidu-auth-card input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 13px;
-  margin: 8px 0;
-  border-radius: 9px;
-  border: 1px solid #435579;
-  background: #071329;
-  color: white;
-  font-size: 15px;
-}
-#albidu-auth-card button {
-  width: 100%;
-  padding: 13px;
-  margin-top: 10px;
-  border: 0;
-  border-radius: 9px;
-  background: #7657e8;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-}
-#albidu-auth-card button.secondary {
-  background: #263957;
-}
-#albidu-auth-message {
-  font-size: 13px;
-  line-height: 1.5;
-  margin-top: 14px;
-  color: #b9c9e8;
-}
-#albidu-user-bar {
-  display: none;
-  position: fixed;
-  z-index: 99999;
-  top: 12px;
-  right: 12px;
-  padding: 8px;
-  border-radius: 10px;
-  background: #101e38;
-  color: white;
-  font-size: 12px;
-}
-#albidu-user-bar button {
-  margin-left: 8px;
-  background: #7657e8;
-  color: white;
-  border: 0;
-  border-radius: 6px;
-  padding: 6px;
-}
-</style>
-
-<div id="albidu-auth-overlay">
-  <div id="albidu-auth-card">
-    <h2>AlBiDu AI</h2>
-    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
-
-    <input id="albidu-email" type="email"
-      placeholder="E-posta adresin" autocomplete="email">
-
-    <input id="albidu-password" type="password"
-      placeholder="Şifren" autocomplete="current-password">
-
-    <button id="albidu-login">Giriş Yap</button>
-    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
-
-    <div id="albidu-auth-message">
-      E-posta adresinle güvenli şekilde hesabını oluştur.
-    </div>
-  </div>
-</div>
-
-<div id="albidu-user-bar">
-  <span id="albidu-user-email"></span>
-  <button id="albidu-logout">Çıkış Yap</button>
-</div>
-
-<script>
-(() => {
-  const SUPABASE_URL =
-    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-
-  const SUPABASE_KEY =
-    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
-
-  const message = document.getElementById("albidu-auth-message");
-  const overlay = document.getElementById("albidu-auth-overlay");
-  const userBar = document.getElementById("albidu-user-bar");
-
-  if (!window.supabase) {
-    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
-    return;
-  }
-
-  const client = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
-
-  const emailInput = document.getElementById("albidu-email");
-  const passwordInput = document.getElementById("albidu-password");
-
-  function showMessage(text) {
-    message.textContent = text;
-  }
-
-  function showUser(user) {
-    if (user) {
-      overlay.style.display = "none";
-      userBar.style.display = "block";
-      document.getElementById("albidu-user-email").textContent =
-        user.email || "Kullanıcı";
-    } else {
-      overlay.style.display = "flex";
-      userBar.style.display = "none";
-    }
-  }
-
-  document.getElementById("albidu-register").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || password.length < 6) {
-      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
-      return;
-    }
-
-    showMessage("Kayıt işlemi yapılıyor...");
-
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
-      }
-    });
-
-    if (error) {
-      showMessage("Kayıt hatası: " + error.message);
-      return;
-    }
-
-    if (data.session) {
-      showMessage("Kayıt başarılı.");
-    } else {
-      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
-    }
-  };
-
-  document.getElementById("albidu-login").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || !password) {
-      showMessage("E-posta ve şifreni gir.");
-      return;
-    }
-
-    showMessage("Giriş yapılıyor...");
-
-    const { error } = await client.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) {
-      showMessage("Giriş hatası: " + error.message);
-    }
-  };
-
-  document.getElementById("albidu-logout").onclick = async () => {
-    await client.auth.signOut();
-  };
-
-  client.auth.onAuthStateChange((event, session) => {
-    showUser(session?.user || null);
-  });
-
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) {
-      showMessage("Oturum kontrol edilemedi.");
-      return;
-    }
-    showUser(data.session?.user || null);
-  });
-
-})();
-</script>
-
-<!-- AlBiDu AI - Kullanıcı Kayıt ve Giriş Sistemi -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<style>
-#albidu-auth-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 999999;
-  background: #071329;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  font-family: Arial, sans-serif;
-}
-#albidu-auth-card {
-  width: 100%;
-  max-width: 390px;
-  padding: 28px;
-  border-radius: 18px;
-  background: #101e38;
-  border: 1px solid #34476b;
-  color: white;
-  text-align: center;
-}
-#albidu-auth-card h2 { margin-top: 0; }
-#albidu-auth-card input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 13px;
-  margin: 8px 0;
-  border-radius: 9px;
-  border: 1px solid #435579;
-  background: #071329;
-  color: white;
-  font-size: 15px;
-}
-#albidu-auth-card button {
-  width: 100%;
-  padding: 13px;
-  margin-top: 10px;
-  border: 0;
-  border-radius: 9px;
-  background: #7657e8;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-}
-#albidu-auth-card button.secondary {
-  background: #263957;
-}
-#albidu-auth-message {
-  font-size: 13px;
-  line-height: 1.5;
-  margin-top: 14px;
-  color: #b9c9e8;
-}
-#albidu-user-bar {
-  display: none;
-  position: fixed;
-  z-index: 99999;
-  top: 12px;
-  right: 12px;
-  padding: 8px;
-  border-radius: 10px;
-  background: #101e38;
-  color: white;
-  font-size: 12px;
-}
-#albidu-user-bar button {
-  margin-left: 8px;
-  background: #7657e8;
-  color: white;
-  border: 0;
-  border-radius: 6px;
-  padding: 6px;
-}
-</style>
-
-<div id="albidu-auth-overlay">
-  <div id="albidu-auth-card">
-    <h2>AlBiDu AI</h2>
-    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
-
-    <input id="albidu-email" type="email"
-      placeholder="E-posta adresin" autocomplete="email">
-
-    <input id="albidu-password" type="password"
-      placeholder="Şifren" autocomplete="current-password">
-
-    <button id="albidu-login">Giriş Yap</button>
-    <button id="albidu-register" class="secondary">Ücretsiz Kayıt Ol</button>
-
-    <div id="albidu-auth-message">
-      E-posta adresinle güvenli şekilde hesabını oluştur.
-    </div>
-  </div>
-</div>
-
-<div id="albidu-user-bar">
-  <span id="albidu-user-email"></span>
-  <button id="albidu-logout">Çıkış Yap</button>
-</div>
-
-<script>
-(() => {
-  const SUPABASE_URL =
-    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-
-  const SUPABASE_KEY =
-    "BURAYA_GENEL_PUBLISHABLE_API_ANAHTARINI_YAZ";
-
-  const message = document.getElementById("albidu-auth-message");
-  const overlay = document.getElementById("albidu-auth-overlay");
-  const userBar = document.getElementById("albidu-user-bar");
-
-  if (!window.supabase) {
-    message.textContent = "Bağlantı kütüphanesi yüklenemedi. Sayfayı yenileyin.";
-    return;
-  }
-
-  const client = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
-
-  const emailInput = document.getElementById("albidu-email");
-  const passwordInput = document.getElementById("albidu-password");
-
-  function showMessage(text) {
-    message.textContent = text;
-  }
-
-  function showUser(user) {
-    if (user) {
-      overlay.style.display = "none";
-      userBar.style.display = "block";
-      document.getElementById("albidu-user-email").textContent =
-        user.email || "Kullanıcı";
-    } else {
-      overlay.style.display = "flex";
-      userBar.style.display = "none";
-    }
-  }
-
-  document.getElementById("albidu-register").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || password.length < 6) {
-      showMessage("E-posta adresini gir ve en az 6 karakterli şifre oluştur.");
-      return;
-    }
-
-    showMessage("Kayıt işlemi yapılıyor...");
-
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
-      }
-    });
-
-    if (error) {
-      showMessage("Kayıt hatası: " + error.message);
-      return;
-    }
-
-    if (data.session) {
-      showMessage("Kayıt başarılı.");
-    } else {
-      showMessage("Kayıt alındı. E-posta adresine gelen doğrulama bağlantısına tıkla.");
-    }
-  };
-
-  document.getElementById("albidu-login").onclick = async () => {
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || !password) {
-      showMessage("E-posta ve şifreni gir.");
-      return;
-    }
-
-    showMessage("Giriş yapılıyor...");
-
-    const { error } = await client.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) {
-      showMessage("Giriş hatası: " + error.message);
-    }
-  };
-
-  document.getElementById("albidu-logout").onclick = async () => {
-    await client.auth.signOut();
-  };
-
-  client.auth.onAuthStateChange((event, session) => {
-    showUser(session?.user || null);
-  });
-
-  client.auth.getSession().then(({ data, error }) => {
-    if (error) {
-      showMessage("Oturum kontrol edilemedi.");
-      return;
-    }
-    showUser(data.session?.user || null);
-  });
-
-})();
-</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-#albidu-auth-overlay {
-  position:fixed;
-  inset:0;
-  z-index:999999;
-  background:#071329;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  padding:20px;
-}
-#albidu-auth-card {
-  width:100%;
-  max-width:390px;
-  padding:28px;
-  border-radius:18px;
-  background:#101e38;
-  border:1px solid #34476b;
-  color:white;
-  text-align:center;
-}
-#albidu-auth-card input {
-  width:100%;
-  box-sizing:border-box;
-  padding:13px;
-  margin:8px 0;
-  border-radius:9px;
-  border:1px solid #435579;
-  background:#071329;
-  color:white;
-}
-#albidu-auth-card button {
-  width:100%;
-  padding:13px;
-  margin-top:10px;
-  border:0;
-  border-radius:9px;
-  background:#7657e8;
-  color:white;
-  cursor:pointer;
-}
-#albidu-auth-message {
-  margin-top:14px;
-  color:#b9c9e8;
-  font-size:13px;
-}
-</style>
-  <div id="albidu-auth-overlay">
-  <div id="albidu-auth-card">
-    <h2>AlBiDu AI</h2>
-    <p>Hesabına giriş yap veya ücretsiz kayıt ol.</p>
-
-    <input id="albidu-email" type="email"
-      placeholder="E-posta adresin">
-
-    <input id="albidu-password" type="password"
-      placeholder="Şifren">
-
-    <button id="albidu-login">Giriş Yap</button>
-    <button id="albidu-register">Ücretsiz Kayıt Ol</button>
-
-    <div id="albidu-auth-message">
-      E-posta adresinle güvenli şekilde hesabını oluştur.
-    </div>
-  </div>
-</div>
-  <div id="albidu-user-bar" style="display:none;position:fixed;top:12px;right:12px;z-index:999999;background:#101e38;color:white;padding:10px;border-radius:10px;">
-  <span id="albidu-user-email"></span>
-  <button id="albidu-logout" style="background:#7657e8;color:white;border:0;padding:7px;border-radius:6px;">
-    Çıkış Yap
-  </button>
-</div>
-  <script>
-(() => {
-  const SUPABASE_URL =
-    "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-
-  const SUPABASE_KEY =
-    "sb_publishable__ZaBaIRuoJCEhmgQAWf9nA_qIdl5aUV";
-
-  const mesaj = document.getElementById("albidu-auth-message");
-  const ekran = document.getElementById("albidu-auth-overlay");
-  const kullaniciCubugu = document.getElementById("albidu-user-bar");
-
-  if (!window.supabase) {
-    mesaj.textContent = "Bağlantı yüklenemedi.";
-    return;
-  }
-
-  const supabaseBaglanti = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
-
-  const email = document.getElementById("albidu-email");
-  const sifre = document.getElementById("albidu-password");
-
-  function mesajYaz(yazi) {
-    mesaj.textContent = yazi;
-  }
-
-  function kullaniciyiGoster(kullanici) {
-    ekran.style.display = kullanici ? "none" : "flex";
-    kullaniciCubugu.style.display = kullanici ? "block" : "none";
-
-    if (kullanici) {
-      document.getElementById("albidu-user-email").textContent =
-        kullanici.email || "Kullanıcı";
-    }
-  }
-
-  document.getElementById("albidu-register").onclick = async () => {
-    if (!email.value.trim() || sifre.value.length < 6) {
-      mesajYaz("E-posta ve en az 6 karakterli şifre gir.");
-      return;
-    }
-
-    mesajYaz("Kayıt yapılıyor...");
-
-    const { data, error } = await supabaseBaglanti.auth.signUp({
-      email: email.value.trim(),
-      password: sifre.value,
-      options: {
-        emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
-      }
-    });
-
-    if (error) {
-      mesajYaz("Kayıt hatası: " + error.message);
-    } else if (data.session) {
-      mesajYaz("Kayıt başarılı.");
-    } else {
-      mesajYaz("E-posta adresine gelen doğrulama bağlantısına tıkla.");
-    }
-  };
-
-  document.getElementById("albidu-login").onclick = async () => {
-    mesajYaz("Giriş yapılıyor...");
-
-    const { error } = await supabaseBaglanti.auth.signInWithPassword({
-      email: email.value.trim(),
-      password: sifre.value
-    });
-
-    if (error) mesajYaz("Giriş hatası: " + error.message);
-  };
-
-  document.getElementById("albidu-logout").onclick = async () => {
-    await supabaseBaglanti.auth.signOut();
-  };
-
-  supabaseBaglanti.auth.onAuthStateChange((event, session) => {
-    kullaniciyiGoster(session?.user || null);
-  });
-
-  supabaseBaglanti.auth.getSession().then(({ data }) => {
-    kullaniciyiGoster(data.session?.user || null);
-  });
-})();
+$("sendBtn").addEventListener("click",sendMessage);
+$("prompt").addEventListener("keydown",(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}});
+$("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
+$("newChat").addEventListener("click",()=>{newConversation();$("sidebar").classList.remove("open");});
+$("clearChat").addEventListener("click",()=>newConversation());
+$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+document.querySelectorAll(".suggestions button").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.textContent;$("prompt").focus();}));
+loadConversations();
+initAuth();
 </script>
 </body>
 </html>
