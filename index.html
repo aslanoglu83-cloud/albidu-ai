@@ -1,826 +1,658 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0F1A">
-<meta name="description" content="AlBiDu AI ile araştırın, öğrenin, yazın ve fikirlerinizi geliştirin.">
-<title>AlBiDu AI — Bilgiye açılan akıllı kapı</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#071329">
+<title>AlBiDu AI</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{
-  --bg:#0B0F1A;--surface:#141B2D;--surface2:#192238;
-  --line:#26304A;--text:#F5F7FB;--muted:#A9B4C9;
-  --purple:#7C5CFF;--cyan:#22D3EE;--green:#34D399;
-  --yellow:#FBBF24;--red:#F87171;--radius:16px;
-}
+:root{--bg:#071329;--panel:#0d1b35;--panel2:#122545;--line:#263d60;--text:#edf4ff;--muted:#9db0cc;--accent:#8b7cff;--cyan:#55d3d0;--danger:#ff9ba5}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:90px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-weight:400;line-height:1.6}
-button,input,textarea,select{font:inherit}
-button,a{ -webkit-tap-highlight-color:transparent}
-button{cursor:pointer}
-a{color:inherit;text-decoration:none}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
- outline:2px solid var(--cyan);outline-offset:3px
-}
-.container{width:min(1200px,calc(100% - 40px));margin:auto}
-.muted{color:var(--muted)}
-.gradient-text{background:linear-gradient(100deg,var(--purple),var(--cyan));background-clip:text;-webkit-background-clip:text;color:transparent}
-.btn{min-height:48px;padding:12px 20px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:filter .2s,transform .2s}
-.btn:hover{filter:brightness(1.18);transform:translateY(-2px)}
-.btn-primary{background:linear-gradient(110deg,#7C5CFF,#22D3EE);color:#07111d;border:0}
-.btn-large{min-height:56px;padding:15px 28px}
-.btn-full{width:100%}
-.section{padding:112px 0}
-.section-head{text-align:center;max-width:720px;margin:0 auto 48px}
-.section-head h2{font-size:clamp(30px,4vw,40px);line-height:1.2;margin:0 0 15px}
-.section-head p{font-size:18px;color:var(--muted);margin:0}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:25px}
-.eyebrow{font-size:14px;color:var(--cyan);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-header{
- position:sticky;top:0;z-index:20;height:76px;
- background:rgba(11,15,26,.88);backdrop-filter:blur(12px);
- border-bottom:1px solid var(--line)
-}
-.nav{height:100%;display:flex;align-items:center;justify-content:space-between;gap:20px}
-.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:20px;white-space:nowrap}
-.brand-mark{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#07111d;font-weight:700;background:linear-gradient(135deg,var(--purple),var(--cyan))}
-.nav-links{display:flex;align-items:center;gap:28px;color:var(--muted);font-size:15px}
-.nav-links a:hover{color:var(--text)}
-.nav-actions{display:flex;align-items:center;gap:12px}
-.lang-select{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px}
-.lang-select option{background:var(--surface)}
-.mobile-nav{display:none;position:absolute;right:20px;top:67px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:190px}
-.mobile-nav.open{display:grid;gap:14px}
-.hero{min-height:calc(100vh - 76px);display:flex;align-items:center;padding:65px 0 80px}
-.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:60px;align-items:center}
-.hero h1{font-size:clamp(40px,5.3vw,64px);line-height:1.1;letter-spacing:-.04em;margin:18px 0}
-.hero-copy{font-size:18px;color:var(--muted);max-width:600px;margin-bottom:28px}
-.prompt-box{background:var(--surface);border:1px solid #394565;border-radius:16px;padding:10px;display:flex;align-items:center;gap:10px;min-height:68px}
-.prompt-box textarea{flex:1;min-width:0;resize:vertical;min-height:42px;max-height:140px;border:0;outline:0;background:transparent;color:var(--text);padding:10px;font-size:16px}
-.prompt-box textarea::placeholder{color:#8290aa}
-.prompt-mic{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text)}
-.quick-prompts{display:flex;flex-wrap:wrap;gap:9px;margin:15px 0 20px}
-.chip{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:30px;padding:9px 13px;font-size:14px}
-.chip:hover{border-color:var(--cyan);color:var(--text)}
-.hero-cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.trust-line{font-size:14px;color:var(--muted);margin-top:15px}
-.demo-panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:25px;min-height:350px}
-.demo-top{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:17px;margin-bottom:20px}
-.demo-dots{display:flex;gap:6px}
-.demo-dots i{width:9px;height:9px;border-radius:50%;background:#53617b}
-.demo-label{font-size:13px;color:var(--muted)}
-.demo-question{padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-bottom:17px}
-.demo-answer{color:var(--muted);font-size:15px;line-height:1.8}
-.demo-answer strong{color:var(--text)}
-.demo-tag{display:inline-block;border:1px solid #285c50;color:var(--green);border-radius:30px;padding:5px 10px;font-size:12px;margin-top:15px}
-.demo-disclaimer{font-size:12px;color:var(--muted);margin-top:13px}
-.trust-strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:25px 0;text-align:center;color:var(--muted)}
-.trust-strip strong{color:var(--text)}
-.tabs{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:25px}
-.tab{padding:12px 19px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:12px}
-.tab.active{border-color:var(--purple);color:var(--text);background:#211d40}
-.before-after{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.before-after h3{font-size:15px;margin:0 0 15px}
-.example-content{color:var(--muted);font-size:15px;white-space:pre-wrap}
-.try-own{margin-top:22px}
-.try-own textarea{width:100%;min-height:105px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--text);resize:vertical}
-.try-own p{color:var(--muted);font-size:14px}
-.use-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}
-.use-card{cursor:pointer;transition:border-color .2s}
-.use-card:hover{border-color:var(--cyan)}
-.use-icon{font-size:28px;margin-bottom:16px}
-.use-card h3{font-size:18px;margin:0 0 9px}
-.use-card p{color:var(--muted);font-size:15px;margin:0 0 18px}
-.use-card a{color:var(--cyan);font-size:14px;font-weight:700}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.step-number{font-size:32px;font-weight:700;color:var(--cyan);margin-bottom:12px}
-.step-card h3{margin:0 0 10px;font-size:19px}
-.step-card p{color:var(--muted);margin:0}
-.security-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.security-card h3{font-size:17px}
-.security-card p{color:var(--muted);font-size:15px}
-.pricing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.price-card h3{font-size:21px;margin:0}
-.price{font-size:36px;font-weight:700;margin:20px 0 5px}
-.price small{font-size:14px;color:var(--muted);font-weight:400}
-.price-card ul{padding-left:20px;color:var(--muted);line-height:2.1;min-height:130px}
-.price-card .who{color:var(--muted);font-size:14px;min-height:50px}
-.price-switch{display:flex;justify-content:center;gap:8px;margin-bottom:28px}
-.price-switch button{background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:10px 15px}
-.price-switch button.active{color:var(--text);border-color:var(--purple)}
-.faq{max-width:850px;margin:auto}
-.faq details{border-bottom:1px solid var(--line);padding:20px 4px}
-.faq summary{cursor:pointer;font-weight:700}
-.faq details p{color:var(--muted);max-width:720px}
-.final-cta{padding:65px 25px;text-align:center;border:1px solid var(--line);border-radius:22px;background:linear-gradient(110deg,#211d40,#102c3b)}
-.final-cta h2{font-size:clamp(30px,4vw,42px);margin:0 0 12px}
-.final-cta p{color:var(--muted);margin-bottom:25px}
-footer{border-top:1px solid var(--line);padding:45px 0 30px}
-.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:30px}
-footer h3{font-size:15px}
-footer a,footer p{display:block;color:var(--muted);font-size:14px;margin:9px 0}
-.footer-bottom{border-top:1px solid var(--line);margin-top:30px;padding-top:20px;color:var(--muted);font-size:13px}
-.cookie-banner{position:fixed;bottom:18px;left:18px;right:18px;z-index:25;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:none;align-items:center;justify-content:space-between;gap:18px}
-.cookie-banner.show{display:flex}
-.cookie-banner p{margin:0;color:var(--muted);font-size:14px}
-.cookie-actions{display:flex;gap:8px;flex-shrink:0}
-.auth-modal{position:fixed;inset:0;z-index:40;background:#030712eF;display:none;place-items:center;padding:18px}
-.auth-modal.show{display:grid}
-.auth-card{width:min(430px,100%);background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:26px}
-.auth-card h2{margin:0 0 8px}
-.auth-card label{display:block;margin:15px 0 6px;font-size:14px;color:var(--muted)}
-.auth-card input{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
-.auth-message{font-size:14px;min-height:24px;margin:12px 0;color:var(--red)}
-.auth-close{float:right;background:transparent;border:0;color:var(--muted);font-size:23px}
-#workspace{display:none;min-height:100vh}
-.workspace-header{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px}
-.workspace-main{max-width:900px;margin:35px auto;padding:0 18px}
-.workspace-chat{min-height:50vh;display:flex;flex-direction:column;gap:16px}
-.welcome-work{text-align:center;padding:60px 0}
-.welcome-work h1{font-size:34px}
-.w-msg{padding:15px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);white-space:pre-wrap;overflow-wrap:anywhere}
-.w-msg.user{background:#211d40;margin-left:auto;max-width:85%}
-.w-msg.assistant{max-width:90%}
-.workspace-composer{position:sticky;bottom:0;background:var(--bg);padding:15px 0}
-.workspace-composer textarea{width:100%;min-height:65px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px;color:var(--text);resize:vertical}
-.workspace-composer .btn{margin-top:10px}
-.workspace-status{color:var(--muted);font-size:13px;min-height:24px}
+html,body{height:100%;margin:0}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(circle at 80% 0%,#17244d 0,transparent 35%),var(--bg);color:var(--text)}
+button,input,textarea{font:inherit}
+button{cursor:pointer;color:inherit}
+.app{height:100dvh;display:grid;grid-template-columns:270px minmax(0,1fr);overflow:hidden}
+.sidebar{background:rgba(7,17,36,.96);border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.brand{display:flex;align-items:center;gap:11px;padding:5px 3px 15px}
+.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#071329;font-weight:900;font-size:19px}
+.brand strong{font-size:19px}
+.brand small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.primary,.secondary,.icon-btn{border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--panel2);padding:11px 13px}
+.primary{background:linear-gradient(120deg,#7669ed,#459be5);border:0;font-weight:700}
+.primary:disabled{opacity:.55}
+.nav-list{display:grid;gap:4px}
+.nav-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 11px;border:1px solid transparent;border-radius:10px;background:transparent;color:#d4e0f2;text-align:left;font-size:13px}
+.nav-item:hover,.nav-item.active{background:#142747;border-color:#263d60}
+.nav-icon{width:20px;display:inline-grid;place-items:center;color:#aebfe0;font-size:16px}
+.nav-label{flex:1}
+.nav-divider{height:1px;background:var(--line);margin:8px 2px}
+.sidebar.collapsed{width:76px;padding:15px 10px}
+.sidebar.collapsed .brand-copy,.sidebar.collapsed .nav-label,.sidebar.collapsed .sidebar-bottom .user-chip,.sidebar.collapsed .sidebar-bottom #logoutBtn,.sidebar.collapsed .nav-caption{display:none}
+.sidebar.collapsed .brand{justify-content:center}
+.sidebar.collapsed .nav-item{justify-content:center;padding:11px 5px}
+.sidebar.collapsed .nav-icon{font-size:18px}
+.app.sidebar-is-collapsed{grid-template-columns:76px minmax(0,1fr)}
+.workspace-panel{width:300px;flex:0 0 300px;border-left:1px solid var(--line);background:#0a1931;padding:20px;overflow:auto}
+.workspace-panel.hidden{display:none}
+.workspace-panel h3{margin:0 0 8px}
+.workspace-panel p{color:var(--muted);font-size:13px;line-height:1.6}
+.workspace-panel input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#08162d;color:var(--text)}
+.main-content{display:flex;flex:1;min-height:0;min-width:0}
+.main-content .main{flex:1;min-width:0}
+.top-actions button{white-space:nowrap}
+.top-actions .icon-btn{padding:9px 11px}
+.sidebar-section{color:#7186a7;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:8px 4px 0}
+.history{overflow:auto;display:flex;flex-direction:column;gap:5px}
+.history button{background:transparent;border:0;color:#c9d6ea;text-align:left;padding:10px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history button:hover,.secondary:hover,.icon-btn:hover{background:#1a3155}
+.sidebar-bottom{margin-top:auto;display:grid;gap:9px}
+.user-chip{border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.main{min-width:0;display:flex;flex-direction:column;height:100dvh}
+.topbar{height:66px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#08162de8}
+.topbar-title{font-weight:750}
+.top-actions{display:flex;gap:8px;align-items:center}
+.mobile-menu{display:none}
+.chat{flex:1;overflow:auto;padding:26px 18px 18px;scroll-behavior:smooth}
+.welcome{max-width:760px;margin:8vh auto 0;text-align:center}
+.orb{width:64px;height:64px;border-radius:22px;margin:0 auto 18px;background:linear-gradient(135deg,#7d70f5,#52d1cb);display:grid;place-items:center;color:#081329;font-size:27px;font-weight:900}
+.welcome h1{font-size:clamp(25px,4vw,38px);margin:0 0 12px}
+.welcome p{color:var(--muted);line-height:1.65;margin:0 auto 24px;max-width:590px}
+.suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:650px;margin:auto}
+.suggestions button{background:#0d1d39;border:1px solid var(--line);border-radius:14px;color:#dce7f7;padding:14px;text-align:left}
+.suggestions button:hover{border-color:var(--accent)}
+.messages{max-width:850px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.message{display:flex;gap:12px;align-items:flex-start}
+.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:11px;background:#1a3154;display:grid;place-items:center;font-size:13px;font-weight:800}
+.message.user{flex-direction:row-reverse}
+.message.user .avatar{background:#6258c8}
+.bubble{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 13px;max-width:min(85%,760px);border-radius:14px;background:#10213e;border:1px solid #233c60}
+.message.user .bubble{background:#29275c;border-color:#514b9b}
+.composer-wrap{position:relative;padding:12px 18px 18px;background:linear-gradient(transparent,#071329 25%)}
+.composer{position:relative;max-width:850px;margin:auto;border:1px solid #2a4267;background:#0e1e39;border-radius:18px;padding:10px;box-shadow:0 12px 45px #0004}
+.input-row{display:flex;align-items:flex-end;gap:8px}
+.composer textarea{display:block;flex:1;min-width:0;resize:none;min-height:46px;max-height:180px;background:transparent;border:0;outline:0;color:var(--text);padding:9px;line-height:1.5}
+.composer textarea::placeholder{color:#8297b7}
+.action-btn{width:42px;height:42px;flex:0 0 42px;border:1px solid var(--line);border-radius:12px;background:#172b4c;font-size:19px}
+.send-btn{background:linear-gradient(135deg,#8b7cff,#54c9ca);border:0;color:#071329;font-weight:900}
+.send-btn:disabled{opacity:.45;cursor:not-allowed}
+.composer-note{text-align:center;color:#8297b7;font-size:10px;padding-top:7px}
+.menu{display:none;position:absolute;bottom:calc(100% + 9px);left:10px;width:230px;padding:8px;background:#142442;border:1px solid var(--line);border-radius:15px;box-shadow:0 12px 35px #0008;z-index:8}
+.menu.open{display:block}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:0;border-radius:10px;background:transparent;text-align:left;font-size:14px}
+.menu button:hover{background:#263b60}
+.menu-divider{height:1px;background:var(--line);margin:5px}
+.auth-overlay{position:fixed;inset:0;z-index:30;background:#030a18ed;display:grid;place-items:center;padding:18px}
+.auth-overlay.hidden{display:none}
 .hidden{display:none!important}
-@media(max-width:900px){
- .hero-grid{grid-template-columns:1fr;gap:30px}
- .hero{min-height:auto;padding:65px 0}
- .use-grid{grid-template-columns:repeat(2,1fr)}
- .footer-grid{grid-template-columns:repeat(2,1fr)}
-}
-@media(max-width:650px){
- .container{width:calc(100% - 32px)}
- .section{padding:72px 0}
- .nav-links{display:none}
- .nav-actions .login-link{display:none}
- .hero h1{font-size:40px}
- .hero-copy{font-size:16px}
- .hero-cta .btn{width:100%}
- .demo-panel{padding:18px;min-height:0}
- .before-after,.steps,.security-grid,.pricing-grid{grid-template-columns:1fr}
- .use-grid{grid-template-columns:1fr 1fr}
- .use-card{padding:17px}
- .footer-grid{grid-template-columns:1fr 1fr}
- .cookie-banner{left:10px;right:10px;bottom:10px;align-items:flex-start;flex-direction:column}
- .cookie-actions{width:100%}
- .cookie-actions .btn{flex:1}
- .prompt-box{flex-wrap:wrap}
- .prompt-box textarea{flex-basis:100%}
- .prompt-box .btn{flex:1}
-}
-@media(prefers-reduced-motion:reduce){
- *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+.auth-card{width:min(430px,100%);background:#0d1b35;border:1px solid #294064;border-radius:22px;padding:25px;box-shadow:0 25px 90px #0009}
+.auth-brand{text-align:center;margin-bottom:18px}
+.auth-brand .logo{margin:0 auto 12px}
+.auth-brand h2{margin:0 0 6px}
+.auth-brand p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:18px 0}
+.auth-tabs button{padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a172e;color:var(--muted)}
+.auth-tabs button.active{background:#28366a;color:white;border-color:#6e70db}
+.field{display:grid;gap:7px;margin:13px 0}
+.field label{font-size:12px;color:#b8c8df}
+.field input{width:100%;padding:12px 13px;border-radius:11px;border:1px solid #2b4265;background:#08162d;color:white;outline:0}
+.field input:focus{border-color:var(--accent)}
+.auth-submit{width:100%;margin-top:8px;padding:13px}
+.auth-message{min-height:20px;color:#ffbdc5;font-size:12px;line-height:1.5;margin-top:12px}
+.auth-note{color:#8196b5;font-size:11px;line-height:1.5;text-align:center;margin-top:12px}
+.status{max-width:850px;margin:0 auto;color:#a9bad4;font-size:12px;min-height:18px;padding:4px 18px 8px}
+#cameraInput,#photoInput,#fileInput{display:none}
+@media(max-width:900px){.workspace-panel{position:fixed;z-index:19;right:0;top:66px;bottom:0;width:min(320px,90vw);box-shadow:-20px 0 50px #0007}}
+@media(max-width:760px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:280px;transform:translateX(-102%);transition:transform .2s;box-shadow:20px 0 50px #0007}
+  .sidebar.open{transform:translateX(0)}
+  .mobile-menu{display:inline-flex}
+  .topbar{padding:0 13px}
+  .chat{padding:20px 13px}
+  .composer-wrap{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}
+  .suggestions{grid-template-columns:1fr}
+  .welcome{margin-top:6vh}
+  .top-actions .secondary{padding:9px}
+  .top-actions #shareBtn{display:none}
+  .bubble{max-width:88%}
 }
 </style>
 </head>
 <body>
-
-<div id="publicSite">
-<header>
- <div class="container nav">
-  <a class="brand" href="#" aria-label="AlBiDu AI ana sayfa">
-   <span class="brand-mark">A</span><span>AlBiDu AI</span>
-  </a>
-  <nav class="nav-links" aria-label="Ana menü">
-   <a href="#ozellikler">Özellikler</a>
-   <a href="#fiyatlar">Fiyatlar</a>
-   <a href="#yardim">Yardım</a>
-  </nav>
-  <div class="nav-actions">
-   <select class="lang-select" id="languageSelect" aria-label="Sayfa dili">
-    <option value="tr">TR</option><option value="en">EN</option>
-    <option value="de">DE</option><option value="fr">FR</option>
-    <option value="es">ES</option>
-   </select>
-   <button class="btn login-link" data-auth="login">Giriş yap</button>
-   <button class="btn btn-primary" data-auth="register">Ücretsiz dene</button>
-   <button class="btn" id="mobileMenuBtn" aria-label="Menüyü aç">☰</button>
-  </div>
-  <nav class="mobile-nav" id="mobileNav">
-   <a href="#ozellikler">Özellikler</a><a href="#fiyatlar">Fiyatlar</a>
-   <a href="#yardim">Yardım</a><button class="btn" data-auth="login">Giriş yap</button>
-  </nav>
- </div>
-</header>
-
-<main>
-<section class="hero">
- <div class="container hero-grid">
-  <div>
-   <div class="eyebrow" id="heroEyebrow">Düşünmek için yeni bir yol</div>
-   <h1 id="heroTitle">Sorunuzu yazın,<br><span class="gradient-text">cevabı keşfedin.</span></h1>
-   <p class="hero-copy" id="heroSubtitle">AlBiDu AI araştırmanıza, öğrenmenize, yazmanıza ve fikirlerinizi geliştirmenize yardımcı olur.</p>
-   <div class="prompt-box">
-    <textarea id="heroPrompt" aria-label="AlBiDu AI'ya mesaj yazın" placeholder="Ne yapmak istersiniz?"></textarea>
-    <button class="prompt-mic" id="heroMic" aria-label="Sesli giriş">🎙</button>
-    <button class="btn btn-primary btn-large" id="tryButton">Dene →</button>
-   </div>
-   <div class="quick-prompts">
-    <button class="chip">Bu hafta ne yapmalıyım?</button>
-    <button class="chip">Bu e-postayı kısalt</button>
-    <button class="chip">Bu tabloyu özetle</button>
-   </div>
-   <div class="trust-line">✓ Kayıt olmadan örnekleri inceleyin · ✓ İhtiyacınız olduğunda hesabınızı oluşturun</div>
-  </div>
-  <div>
-   <div class="demo-panel">
-    <div class="demo-top">
-     <strong>AlBiDu AI</strong>
-     <span class="demo-dots"><i></i><i></i><i></i></span>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">A</div>
+      <div class="brand-copy"><strong>AlBiDu AI</strong><small>Bilgiye açılan akıllı kapı</small></div>
     </div>
-    <div class="demo-label">ÖRNEK SORU</div>
-    <div class="demo-question" id="demoQuestion">Haftalık iş planımı nasıl hazırlayabilirim?</div>
-    <div class="demo-label">ÖRNEK ÇIKTI</div>
-    <div class="demo-answer" id="demoAnswer">
-     <strong>İyi bir haftalık plan için üç adım:</strong><br><br>
-     1. Önceliklerinizi belirleyin.<br>
-     2. Görevleri günlere ve sürelere bölün.<br>
-     3. Her günün sonunda ilerlemenizi gözden geçirin.<br><br>
-     Önce en önemli üç hedefinizi seçerek başlayabilirsiniz.
+
+    <nav class="nav-list" aria-label="Ana menü">
+      <button class="nav-item" id="newChat"><span class="nav-icon">＋</span><span class="nav-label">Yeni</span></button>
+      <button class="nav-item" id="searchToggle"><span class="nav-icon">⌕</span><span class="nav-label">Ara</span></button>
+      <input id="historySearch" type="search" placeholder="Sohbetlerde ara…" aria-label="Sohbetlerde ara" style="display:none;width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);background:#08162d;color:var(--text)">
+      <button class="nav-item" data-section="Projeler"><span class="nav-icon">▦</span><span class="nav-label">Projeler</span></button>
+      <button class="nav-item" data-section="Kitaplığımız"><span class="nav-icon">▤</span><span class="nav-label">Kitaplığımız</span></button>
+      <button class="nav-item" data-section="Code"><span class="nav-icon">⌘</span><span class="nav-label">Code</span></button>
+      <button class="nav-item" data-section="Keşfet"><span class="nav-icon">✧</span><span class="nav-label">Keşfet</span></button>
+      <button class="nav-item" data-section="Eklentiler"><span class="nav-icon">⧉</span><span class="nav-label">Eklentiler</span></button>
+      <div class="nav-divider"></div>
+      <div class="sidebar-section nav-caption">Çalışma alanı</div>
+      <button class="nav-item" data-section="Sabitlenmiş"><span class="nav-icon">⌑</span><span class="nav-label">Sabitlenmiş</span></button>
+      <button class="nav-item" data-section="Sohbetler ve görevler"><span class="nav-icon">◷</span><span class="nav-label">Sohbetler ve görevler</span></button>
+      <div class="sidebar-section nav-caption">Sohbet geçmişi</div>
+      <div class="history" id="history"></div>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button class="nav-item" id="collapseSidebar" title="Kenar çubuğunu gizle"><span class="nav-icon">⇤</span><span class="nav-label">Kenar çubuğunu gizle</span></button>
+      <div class="user-chip" id="userEmail">Oturum kontrol ediliyor…</div>
+      <button class="secondary" id="logoutBtn">Oturumu kapat</button>
     </div>
-    <span class="demo-tag">Örnek deneyim</span>
-    <div class="demo-disclaimer">Bu bölüm örnek bir gösterimdir; canlı AI yanıtı değildir.</div>
-   </div>
-  </div>
- </div>
-</section>
+  </aside>
 
-<div class="trust-strip">
- <div class="container">Tek bir yerde <strong>araştırın, üretin, öğrenin ve geliştirin.</strong></div>
+  <div class="main-content">
+    <main class="main">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:12px">
+          <button class="icon-btn mobile-menu" id="menuBtn" aria-label="Menüyü aç">☰</button>
+          <div class="topbar-title">AlBiDu AI</div>
+        </div>
+        <div class="top-actions">
+          <button class="secondary" id="shareBtn">Paylaş</button>
+          <button class="secondary" id="panelToggle">Yan paneli göster</button>
+          <button class="icon-btn" id="extraBtn" title="Ek seçenekler" aria-label="Ek seçenekler">\</button>
+        </div>
+      </header>
+
+      <section class="chat" id="chat">
+        <div class="welcome" id="welcome">
+          <div class="orb">A</div>
+          <h1>Merhaba, ben AlBiDu AI.</h1>
+          <p>Araştırmak, öğrenmek, yazmak ve fikirlerini geliştirmek için buradayım. Nereden başlayalım?</p>
+          <div class="suggestions">
+            <button>Bir konuyu anlaşılır şekilde açıkla</button>
+            <button>Bir iş planı oluşturmama yardım et</button>
+            <button>Güncel bir konuyu araştır</button>
+            <button>Bir metni düzenle ve geliştir</button>
+          </div>
+        </div>
+        <div class="messages" id="messages"></div>
+      </section>
+
+      <div class="status" id="status"></div>
+      <div class="composer-wrap">
+        <div class="composer">
+          <div class="menu" id="plusMenu">
+            <button data-action="upgrade">⭐ Planını yükselt</button>
+            <div class="menu-divider"></div>
+            <button data-action="camera">📷 Kamera</button>
+            <button data-action="photos">🖼️ Fotoğraflar</button>
+            <button data-action="files">📎 Dosyalar</button>
+            <div class="menu-divider"></div>
+            <button data-action="plugins">🧩 Eklentiler</button>
+          </div>
+          <div class="input-row">
+            <button class="action-btn" id="plusBtn" title="Dosya ve araçlar">＋</button>
+            <textarea id="prompt" rows="1" placeholder="AlBiDu AI'ya mesaj yaz..."></textarea>
+            <button class="action-btn send-btn" id="sendBtn" aria-label="Gönder">↑</button>
+          </div>
+          <div class="composer-note">Enter: gönder · Shift + Enter: yeni satır</div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="workspace-panel hidden" id="workspacePanel" aria-label="Yan panel">
+      <h3 id="panelTitle">Yan panel</h3>
+      <p id="panelDescription">Çalışma alanı araçları ve bağlamı burada görüntülenir.</p>
+    </aside>
+  </div>
 </div>
 
-<section class="section" id="ozellikler">
- <div class="container">
-  <div class="section-head">
-   <div class="eyebrow">Bir dakikada görün</div>
-   <h2>Fikrinizi daha ileri taşıyın.</h2>
-   <p>Farklı görevlerde AlBiDu AI'dan nasıl yararlanabileceğinizi örneklerle keşfedin.</p>
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="logo">A</div>
+      <h2>AlBiDu AI'ya hoş geldiniz</h2>
+      <p>Devam etmek için hesabınıza giriş yapın veya kayıt olun.</p>
+    </div>
+    <div class="auth-tabs">
+      <button id="loginTab" class="active" type="button">Giriş yap</button>
+      <button id="registerTab" type="button">Kayıt ol</button>
+    </div>
+    <form id="authForm">
+      <div class="field"><label for="authEmail">E-posta</label><input id="authEmail" type="email" autocomplete="email" required placeholder="ornek@eposta.com"></div>
+      <div class="field"><label for="authPassword">Şifre</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="En az 6 karakter"></div>
+      <button class="primary auth-submit" id="authSubmit" type="submit">Giriş yap</button>
+    </form>
+    <div class="auth-message" id="authMessage" role="status"></div>
+    <div class="auth-note">Hesap güvenliği Supabase kimlik doğrulamasıyla sağlanır.</div>
   </div>
-  <div class="tabs" role="tablist" aria-label="Örnek kategorileri">
-   <button class="tab active" data-tab="writing" role="tab" aria-selected="true">✍ Yazma</button>
-   <button class="tab" data-tab="planning" role="tab" aria-selected="false">◷ Planlama</button>
-   <button class="tab" data-tab="learning" role="tab" aria-selected="false">◇ Öğrenme</button>
-  </div>
-  <div class="before-after">
-   <div class="card"><h3>ÖNCE · İSTEK</h3><div class="example-content" id="exampleBefore">Toplantı yarın. Herkesin ne yapacağı belli değil. Kısa bir görev listesi hazırla.</div></div>
-   <div class="card"><h3>SONRA · ÖRNEK ÇIKTI</h3><div class="example-content" id="exampleAfter">Toplantı için görev listesi:\n\n01 — Gündemi netleştir.\n02 — Sorumluları belirle.\n03 — Her görev için teslim tarihi ekle.\n04 — Sonuçları takip etmek için kısa bir kontrol toplantısı planla.</div></div>
-  </div>
-  <div class="try-own card">
-   <h3>Kendi metninizi deneyin</h3>
-   <p>Bir metin girin. AlBiDu AI'ya göndermek için hesabınızla devam edebilirsiniz.</p>
-   <textarea id="ownText" placeholder="Buraya bir metin veya görev yazın..."></textarea>
-   <button class="btn btn-primary" data-auth="register" style="margin-top:12px">AlBiDu AI ile devam et →</button>
-  </div>
- </div>
-</section>
-
-<section class="section">
- <div class="container">
-  <div class="section-head">
-   <div class="eyebrow">Kullanım alanları</div>
-   <h2>İhtiyacınız ne olursa olsun başlayın.</h2>
-   <p>Günlük işlerden öğrenmeye ve üretmeye kadar farklı amaçlarla kullanın.</p>
-  </div>
-  <div class="use-grid">
-   <article class="card use-card" data-prompt="Bir öğrenci için haftalık çalışma programı hazırla.">
-    <div class="use-icon">📚</div><h3>Öğrenciler</h3>
-    <p>Konuları sadeleştirin, çalışma planları hazırlayın.</p><a href="#top">Örneği dene →</a>
-   </article>
-   <article class="card use-card" data-prompt="Küçük işletmem için haftalık iş planı oluştur.">
-    <div class="use-icon">📊</div><h3>İşletmeler</h3>
-    <p>Raporları, planları ve iş süreçlerini düzenleyin.</p><a href="#top">Örneği dene →</a>
-   </article>
-   <article class="card use-card" data-prompt="Bir yazılım projesi için teknik yol haritası hazırla.">
-    <div class="use-icon">💻</div><h3>Geliştiriciler</h3>
-    <p>Fikirleri teknik planlara ve kod çalışmalarına dönüştürün.</p><a href="#top">Örneği dene →</a>
-   </article>
-   <article class="card use-card" data-prompt="Çocuğum için eğlenceli bir öğrenme etkinliği öner.">
-    <div class="use-icon">🌱</div><h3>Aileler</h3>
-    <p>Öğrenme ve günlük yaşam için yeni fikirler bulun.</p><a href="#top">Örneği dene →</a>
-   </article>
-  </div>
- </div>
-</section>
-
-<section class="section">
- <div class="container">
-  <div class="section-head">
-   <div class="eyebrow">Nasıl çalışır?</div>
-   <h2>Üç adımda başlayın.</h2>
-  </div>
-  <div class="steps">
-   <article class="card step-card"><div class="step-number">01</div><h3>İsteğinizi anlatın</h3><p>Ne öğrenmek, çözmek veya üretmek istediğinizi kendi kelimelerinizle yazın.</p></article>
-   <article class="card step-card"><div class="step-number">02</div><h3>Yanıtınızı alın</h3><p>İhtiyacınıza uygun bir yanıt alın; gerektiğinde isteğinizi ayrıntılandırın.</p></article>
-   <article class="card step-card"><div class="step-number">03</div><h3>Geliştirin ve üretin</h3><p>Yanıtı düzenleyin, yeni sorular sorun ve çalışmanızı ilerletin.</p></article>
-  </div>
- </div>
-</section>
-
-<section class="section">
- <div class="container">
-  <div class="section-head">
-   <div class="eyebrow">Gizlilik ve güven</div>
-   <h2>Güven, açık bilgiyle başlar.</h2>
-   <p>Verileriniz konusunda açık ve anlaşılır olmayı önemsiyoruz.</p>
-  </div>
-  <div class="security-grid">
-   <article class="card security-card"><h3>🔐 Verileriniz neden kullanılır?</h3><p>Hesap ve sohbet özelliklerini sunmak, hizmeti çalıştırmak ve güvenliği sağlamak için.</p></article>
-   <article class="card security-card"><h3>👁 Kimler erişebilir?</h3><p>Erişim, hizmetin çalışması için gerekli sistemler ve yetkilendirilmiş süreçlerle sınırlı tutulmalıdır. Ayrıntılar gizlilik politikasında açıklanacaktır.</p></article>
-   <article class="card security-card"><h3>🗑 Verilerinizi nasıl silersiniz?</h3><p>Veri silme ve hesap kapatma talepleri için yayımlanmış gizlilik ve iletişim kanallarımızı kullanabilirsiniz.</p></article>
-  </div>
-  <p class="muted" style="font-size:14px;margin-top:18px">Not: Bu sayfa tek başına KVKK veya GDPR uyumluluğu sertifikası anlamına gelmez. Yasal belgeler ve veri işleme süreçleri ayrıca tamamlanmalıdır.</p>
- </div>
-</section>
-
-<section class="section" id="fiyatlar">
- <div class="container">
-  <div class="section-head">
-   <div class="eyebrow">Şeffaf fiyatlandırma</div>
-   <h2>İhtiyacınıza uygun planı seçin.</h2>
-   <p>Plan ayrıntıları ve ücretler satın alma öncesinde açıkça gösterilir.</p>
-  </div>
-  <div class="price-switch">
-   <button class="active" data-period="monthly">Aylık</button>
-   <button data-period="yearly">Yıllık</button>
-  </div>
-  <div class="pricing-grid">
-   <article class="card price-card">
-    <h3>Ücretsiz</h3><div class="price">₺0 <small>/ ay</small></div>
-    <p class="muted">Başlamak ve temel özellikleri denemek için.</p>
-    <ul><li>Günlük 10 soru</li><li>Temel sohbet</li><li>Günlük 5 görsel işlemi</li></ul>
-    <p class="who">Kimler için? AlBiDu AI'ı tanımak isteyenler.</p>
-    <button class="btn btn-full" data-auth="register">Ücretsiz başla</button>
-   </article>
-   <article class="card price-card">
-    <h3>Pro</h3><div class="price" data-price="monthly">₺299 <small>/ ay</small></div>
-    <p class="muted">Daha yoğun kullanım için.</p>
-    <ul><li>Ücretli plan kullanım hakları</li><li>Gelişmiş çalışma deneyimi</li><li>Plan kapsamındaki araçlar</li></ul>
-    <p class="who">Kimler için? Düzenli çalışan ve daha fazla kapasite isteyenler.</p>
-    <button class="btn btn-primary btn-full" data-auth="register">Pro'yu keşfet</button>
-   </article>
-   <article class="card price-card">
-    <h3>Pro Yıllık</h3><div class="price" data-price="yearly">₺2.799 <small>/ yıl</small></div>
-    <p class="muted">Uzun dönemli kullanım için.</p>
-    <ul><li>Yıllık abonelik</li><li>Plan kapsamındaki Pro özellikleri</li><li>Tekrarlayan ödeme koşulları açıkça gösterilir</li></ul>
-    <p class="who">Kimler için? AlBiDu AI'ı uzun vadeli kullanacaklar.</p>
-    <button class="btn btn-full" data-auth="register">Yıllık planı keşfet</button>
-   </article>
-  </div>
-  <p class="muted" style="text-align:center;font-size:13px;margin-top:20px">Fiyatlar mevcut plan tanımlarına göre gösterilmiştir. Ödeme ve abonelik yönetimi etkinleştirildiğinde satın alma ekranında son tutar ve koşullar doğrulanacaktır.</p>
- </div>
-</section>
-
-<section class="section" id="yardim">
- <div class="container">
-  <div class="section-head"><div class="eyebrow">Yardım</div><h2>Sık sorulan sorular.</h2></div>
-  <div class="faq">
-   <details open><summary>Ücretsiz mi?</summary><p>AlBiDu AI için ücretsiz plan tanımlanmıştır. Ücretsiz planda günlük kullanım limitleri uygulanır.</p></details>
-   <details><summary>Hesap açmam gerekiyor mu?</summary><p>Örnekleri incelemek için hesap gerekmez. Kişisel sohbet özelliklerini kullanmak için giriş yapmanız gerekir. Kayıtsız gerçek AI denemesi ayrıca etkinleştirilecektir.</p></details>
-   <details><summary>AlBiDu AI hangi dilleri destekler?</summary><p>Ana sayfa tarayıcı diline göre farklı dillerde görüntülenebilir. AI yanıtlarının dil kalitesi ve kapsamı ayrıca geliştirilmektedir.</p></details>
-   <details><summary>Yanıtların doğruluğu nasıl değerlendirilir?</summary><p>Özellikle araştırma görevlerinde kaynakların ilgililiği ve doğrulanabilirliği önemlidir. Kaynak gösterilmesi tek başına her iddianın doğru olduğu anlamına gelmez.</p></details>
-   <details><summary>Aboneliğimi nasıl yönetebilirim?</summary><p>Abonelik satın alma ve yönetim ekranları etkinleştirildiğinde koşullar hesap bölümünde gösterilecektir.</p></details>
-   <details><summary>Dosya ve görsellerle çalışabilir miyim?</summary><p>Dosya ve görsel analiz özellikleri geliştirme aşamasındadır. Etkin olmayan özellikler kullanılabilir gibi gösterilmez.</p></details>
-   <details><summary>Verilerim model eğitiminde kullanılıyor mu?</summary><p>Bu konuda kesin ve doğrulanmış bir veri işleme politikası yayımlanmadan yanıltıcı bir güvence verilmeyecektir. Güncel politika yayımlandığında burada açıklanacaktır.</p></details>
-  </div>
- </div>
-</section>
-
-<section class="section" style="padding-top:0">
- <div class="container">
-  <div class="final-cta">
-   <h2>Fikrinizi hayata geçirmeye başlayın.</h2>
-   <p>AlBiDu AI ile yeni bir şey deneyin.</p>
-   <button class="btn btn-primary btn-large" data-auth="register">Ücretsiz dene →</button>
-  </div>
- </div>
-</section>
-</main>
-
-<footer>
- <div class="container">
-  <div class="footer-grid">
-   <div><a class="brand" href="#"><span class="brand-mark">A</span>AlBiDu AI</a><p>Bilgiye açılan akıllı kapı.</p></div>
-   <div><h3>Ürün</h3><a href="#ozellikler">Özellikler</a><a href="#fiyatlar">Fiyatlar</a><a href="#yardim">Yardım</a></div>
-   <div><h3>Yasal</h3><a href="#gizlilik">Gizlilik</a><a href="#gizlilik">KVKK</a><a href="#gizlilik">Kullanım koşulları</a><a href="#gizlilik">Çerezler</a></div>
-   <div><h3>İletişim</h3><a href="mailto:info@albidu.ai">E-posta</a><select class="lang-select" id="footerLanguage" aria-label="Alt bilgi dili"><option value="tr">TR</option><option value="en">EN</option><option value="de">DE</option><option value="fr">FR</option><option value="es">ES</option></select></div>
-  </div>
-  <div class="footer-bottom">© <span id="year"></span> AlBiDu AI. Tüm hakları saklıdır.</div>
- </div>
-</footer>
 </div>
 
-<div id="workspace">
- <header class="workspace-header">
-  <a class="brand" href="#"><span class="brand-mark">A</span>AlBiDu AI</a>
-  <div style="display:flex;gap:10px;align-items:center">
-   <span class="muted" id="userEmail" style="font-size:13px"></span>
-   <button class="btn" id="logoutBtn">Çıkış yap</button>
-  </div>
- </header>
- <main class="workspace-main">
-  <div class="workspace-chat" id="workspaceChat">
-   <div class="welcome-work" id="workspaceWelcome">
-    <div class="brand-mark" style="margin:auto;width:58px;height:58px;font-size:25px">A</div>
-    <h1>Merhaba, ben AlBiDu AI.</h1>
-    <p class="muted">Bugün ne üzerinde çalışmak istersiniz?</p>
-   </div>
-  </div>
-  <div class="workspace-composer">
-   <textarea id="workspacePrompt" placeholder="AlBiDu AI'ya mesaj yazın..." aria-label="Mesajınız"></textarea>
-   <button class="btn btn-primary" id="workspaceSend">Gönder ↑</button>
-   <div class="workspace-status" id="workspaceStatus"></div>
-  </div>
- </main>
-</div>
-
-<div class="auth-modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
- <div class="auth-card">
-  <button class="auth-close" id="authClose" aria-label="Kapat">×</button>
-  <div class="brand" style="margin-bottom:22px"><span class="brand-mark">A</span>AlBiDu AI</div>
-  <h2 id="authTitle">Hoş geldiniz</h2>
-  <p class="muted" id="authSubtitle">Hesabınızla devam edin.</p>
-  <div style="display:flex;gap:8px;margin:20px 0">
-   <button class="btn" id="loginTab" style="flex:1">Giriş yap</button>
-   <button class="btn" id="registerTab" style="flex:1">Kayıt ol</button>
-  </div>
-  <form id="authForm">
-   <label for="authEmail">E-posta</label>
-   <input id="authEmail" type="email" autocomplete="email" required placeholder="ornek@eposta.com">
-   <label for="authPassword">Şifre</label>
-   <input id="authPassword" type="password" minlength="6" required autocomplete="current-password" placeholder="En az 6 karakter">
-   <button class="btn btn-primary btn-full" id="authSubmit" style="margin-top:20px" type="submit">Giriş yap</button>
-  </form>
-  <div class="auth-message" id="authMessage" role="status" aria-live="polite"></div>
-  <p class="muted" style="font-size:12px">Kimlik doğrulama Supabase üzerinden yapılır.</p>
- </div>
-</div>
-
-<div class="cookie-banner" id="cookieBanner">
- <p>Bu site, temel işlevleri için gerekli teknik depolamayı kullanır. İsteğe bağlı ölçümleme çerezleri açık rızanız olmadan etkinleştirilmez.</p>
- <div class="cookie-actions">
-  <button class="btn" id="cookieReject">Reddet</button>
-  <button class="btn btn-primary" id="cookieAccept">Kabul et</button>
- </div>
-</div>
+<input type="file" id="cameraInput" accept="image/*" capture="environment">
+<input type="file" id="photoInput" accept="image/*" multiple>
+<input type="file" id="fileInput" multiple>
 
 <script>
-/* =========================================================
-   SUPABASE AYARLARI
-   Publishable key kullanın. Secret/service_role kullanmayın.
-   ========================================================= */
+/* Supabase ayarları */
 const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+
+/* BURAYA ÇALIŞAN SÜRÜMÜNDEKİ GERÇEK PUBLISHABLE KEY DEĞERİNİ KORU */
 const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
+
 const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
 
 const $ = id => document.getElementById(id);
 let supabaseClient = null;
-let currentUser = null;
 let authMode = "login";
-let isSending = false;
+let currentUser = null;
 let currentMessages = [];
+let conversations = [];
+let activeConversationId = null;
+let isSending = false;
 
-const languageData = {
- tr:{
-  eyebrow:"Düşünmek için yeni bir yol",
-  title:"Sorunuzu yazın,<br><span class='gradient-text'>cevabı keşfedin.</span>",
-  subtitle:"AlBiDu AI araştırmanıza, öğrenmenize, yazmanıza ve fikirlerinizi geliştirmenize yardımcı olur.",
-  placeholder:"Ne yapmak istersiniz?",
-  question:"Haftalık iş planımı nasıl hazırlayabilirim?",
-  answer:"<strong>İyi bir haftalık plan için üç adım:</strong><br><br>1. Önceliklerinizi belirleyin.<br>2. Görevleri günlere ve sürelere bölün.<br>3. Her günün sonunda ilerlemenizi gözden geçirin.<br><br>Önce en önemli üç hedefinizi seçerek başlayabilirsiniz.",
-  try:"Dene →"
- },
- en:{
-  eyebrow:"A new way to think",
-  title:"Ask your question,<br><span class='gradient-text'>discover the answer.</span>",
-  subtitle:"AlBiDu AI helps you research, learn, write and develop your ideas.",
-  placeholder:"What would you like to do?",
-  question:"How can I plan my work week?",
-  answer:"<strong>Three steps for a better weekly plan:</strong><br><br>1. Identify your priorities.<br>2. Divide tasks across days and time slots.<br>3. Review your progress at the end of each day.",
-  try:"Try it →"
- },
- de:{
-  eyebrow:"Eine neue Art zu denken",
-  title:"Stellen Sie Ihre Frage,<br><span class='gradient-text'>entdecken Sie die Antwort.</span>",
-  subtitle:"AlBiDu AI unterstützt Sie beim Recherchieren, Lernen, Schreiben und Entwickeln Ihrer Ideen.",
-  placeholder:"Was möchten Sie tun?",
-  question:"Wie kann ich meine Arbeitswoche planen?",
-  answer:"<strong>Drei Schritte für eine bessere Wochenplanung:</strong><br><br>1. Legen Sie Ihre Prioritäten fest.<br>2. Verteilen Sie Aufgaben auf Tage und Zeitfenster.<br>3. Überprüfen Sie täglich Ihren Fortschritt.",
-  try:"Ausprobieren →"
- },
- fr:{
-  eyebrow:"Une nouvelle façon de réfléchir",
-  title:"Posez votre question,<br><span class='gradient-text'>découvrez la réponse.</span>",
-  subtitle:"AlBiDu AI vous aide à rechercher, apprendre, écrire et développer vos idées.",
-  placeholder:"Que souhaitez-vous faire ?",
-  question:"Comment organiser ma semaine de travail ?",
-  answer:"<strong>Trois étapes pour mieux planifier :</strong><br><br>1. Définissez vos priorités.<br>2. Répartissez les tâches sur la semaine.<br>3. Faites le point à la fin de chaque journée.",
-  try:"Essayer →"
- },
- es:{
-  eyebrow:"Una nueva forma de pensar",
-  title:"Escribe tu pregunta,<br><span class='gradient-text'>descubre la respuesta.</span>",
-  subtitle:"AlBiDu AI te ayuda a investigar, aprender, escribir y desarrollar tus ideas.",
-  placeholder:"¿Qué te gustaría hacer?",
-  question:"¿Cómo puedo organizar mi semana de trabajo?",
-  answer:"<strong>Tres pasos para planificar mejor:</strong><br><br>1. Define tus prioridades.<br>2. Distribuye las tareas durante la semana.<br>3. Revisa tu progreso al final de cada día.",
-  try:"Pruébalo →"
- }
-};
-
-function setLanguage(language){
- const data=languageData[language]||languageData.tr;
- document.documentElement.lang=language;
- $("heroEyebrow").textContent=data.eyebrow;
- $("heroTitle").innerHTML=data.title;
- $("heroSubtitle").textContent=data.subtitle;
- $("heroPrompt").placeholder=data.placeholder;
- $("demoQuestion").textContent=data.question;
- $("demoAnswer").innerHTML=data.answer;
- $("tryButton").textContent=data.try;
- $("languageSelect").value=language;
- $("footerLanguage").value=language;
- try{localStorage.setItem("albidu_language",language)}catch(e){}
+function setAuthMessage(message, isError = true) {
+  $("authMessage").textContent = message;
+  $("authMessage").style.color = isError ? "#ffbdc5" : "#8ee4c8";
 }
-function detectLanguage(){
- const saved=localStorage.getItem("albidu_language");
- const browser=(navigator.language||"tr").slice(0,2).toLowerCase();
- const supported=["tr","en","de","fr","es"];
- const language=supported.includes(saved)?saved:(supported.includes(browser)?browser:"en");
- setLanguage(language);
-}
-$("languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
-$("footerLanguage").addEventListener("change",e=>setLanguage(e.target.value));
-detectLanguage();
-$("year").textContent=new Date().getFullYear();
+function showAuth() { $("authOverlay").classList.remove("hidden"); }
+function hideAuth() { $("authOverlay").classList.add("hidden"); }
 
-/* Ana sayfa örnek sekmeleri */
-const examples={
- writing:{
-  before:"Toplantı yarın. Herkesin ne yapacağı belli değil. Kısa bir görev listesi hazırla.",
-  after:"Toplantı için görev listesi:\n\n01 — Gündemi netleştir.\n02 — Sorumluları belirle.\n03 — Her görev için teslim tarihi ekle.\n04 — Sonuçları takip etmek için kısa bir kontrol toplantısı planla."
- },
- planning:{
-  before:"Bu hafta çok işim var. Önceliklerimi belirleyemiyorum. Bana bir plan hazırla.",
-  after:"Örnek haftalık plan:\n\nPazartesi — Öncelikleri ve teslim tarihlerini belirle.\nSalı — En önemli işi tamamla.\nÇarşamba — Devam eden işleri kontrol et.\nPerşembe — Eksikleri kapat.\nCuma — Sonuçları değerlendir ve yeni haftayı planla."
- },
- learning:{
-  before:"Enflasyon kavramını hiç bilmeyen birine basitçe anlat.",
-  after:"Enflasyon, ürün ve hizmetlerin genel fiyat seviyesinin zaman içinde yükselmesidir.\n\nÖrneğin geçen yıl 100 TL olan bir alışveriş sepeti bu yıl 120 TL olduysa fiyat seviyesi artmıştır.\n\nBu örnekte artış yüzde 20'dir."
- }
-};
-document.querySelectorAll("[data-tab]").forEach(button=>{
- button.addEventListener("click",()=>{
-  document.querySelectorAll("[data-tab]").forEach(b=>{
-   b.classList.remove("active");b.setAttribute("aria-selected","false");
+function setAuthMode(mode) {
+  authMode = mode;
+  $("loginTab").classList.toggle("active", mode === "login");
+  $("registerTab").classList.toggle("active", mode === "register");
+  $("authSubmit").textContent = mode === "login" ? "Giriş yap" : "Hesap oluştur";
+  $("authPassword").autocomplete = mode === "login" ? "current-password" : "new-password";
+  setAuthMessage("");
+}
+
+function updateUser(user) {
+  currentUser = user || null;
+  $("userEmail").textContent = user?.email || "Oturum açılmadı";
+  if (user) {
+    hideAuth();
+    loadConversations();
+  } else {
+    showAuth();
+  }
+}
+
+async function initAuth() {
+  if (!window.supabase) {
+    setAuthMessage("Supabase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.");
+    showAuth();
+    return;
+  }
+  if (!SUPABASE_URL || !SUPABASE_KEY || SUPABASE_KEY === "BURAYA_SUPABASE_PUBLISHABLE_KEY_YAPISTIRIN") {
+    setAuthMessage("Kurulum eksik: Supabase publishable key alanını doldurun.");
+    showAuth();
+    return;
+  }
+  try {
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    updateUser(data.session?.user || null);
+    supabaseClient.auth.onAuthStateChange((_event, session) => updateUser(session?.user || null));
+  } catch (error) {
+    console.error("Supabase başlatma hatası:", error);
+    setAuthMessage("Kimlik doğrulama başlatılamadı: " + (error.message || "Bilinmeyen hata"));
+    showAuth();
+  }
+}
+
+$("loginTab").addEventListener("click", () => setAuthMode("login"));
+$("registerTab").addEventListener("click", () => setAuthMode("register"));
+
+$("authForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!supabaseClient) {
+    setAuthMessage("Supabase bağlantısı hazır değil. Sayfayı yenileyin ve anahtar alanını kontrol edin.");
+    return;
+  }
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+  const button = $("authSubmit");
+  button.disabled = true;
+  button.textContent = "İşleniyor…";
+  try {
+    if (authMode === "register") {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/" }
+      });
+      if (error) throw error;
+      if (data.session?.user) updateUser(data.session.user);
+      else setAuthMessage("Kayıt alındı. E-postanıza gelen doğrulama bağlantısına tıklayın, ardından giriş yapın.", false);
+    } else {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      updateUser(data.user);
+    }
+  } catch (error) {
+    setAuthMessage(error.message || "İşlem tamamlanamadı.");
+  } finally {
+    button.disabled = false;
+    button.textContent = authMode === "login" ? "Giriş yap" : "Hesap oluştur";
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) setAuthMessage("Çıkış yapılamadı: " + error.message);
+});
+
+function appendMessage(role, content) {
+  $("welcome").classList.add("hidden");
+  const row = document.createElement("div");
+  row.className = "message " + (role === "user" ? "user" : "assistant");
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  avatar.textContent = role === "user" ? "S" : "A";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = content;
+  row.append(avatar, bubble);
+  $("messages").appendChild(row);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  return bubble;
+}
+
+function saveConversation() {
+  if (!activeConversationId) return;
+  const first = currentMessages.find(m => m.role === "user")?.content || "Yeni sohbet";
+  const index = conversations.findIndex(c => c.id === activeConversationId);
+  const item = { id: activeConversationId, title: first.slice(0, 45), messages: currentMessages };
+  if (index >= 0) conversations[index] = item;
+  else conversations.unshift(item);
+  conversations = conversations.slice(0, 50);
+  try {
+    localStorage.setItem("albidu_conversations", JSON.stringify(conversations));
+  } catch (error) {
+    console.warn(error);
+  }
+  renderHistory();
+}
+
+function loadConversations() {
+  try {
+    conversations = JSON.parse(localStorage.getItem("albidu_conversations") || "[]");
+  } catch (error) {
+    conversations = [];
+  }
+  if (!Array.isArray(conversations)) conversations = [];
+  renderHistory();
+}
+
+function renderHistory() {
+  const box = $("history");
+  box.innerHTML = "";
+  conversations.forEach(conversation => {
+    const button = document.createElement("button");
+    button.textContent = conversation.title || "Yeni sohbet";
+    button.addEventListener("click", () => openConversation(conversation.id));
+    box.appendChild(button);
   });
-  button.classList.add("active");button.setAttribute("aria-selected","true");
-  const item=examples[button.dataset.tab];
-  $("exampleBefore").textContent=item.before;
-  $("exampleAfter").textContent=item.after;
- });
+}
+
+function openConversation(id) {
+  const conversation = conversations.find(c => c.id === id);
+  if (!conversation) return;
+  activeConversationId = id;
+  currentMessages = Array.isArray(conversation.messages) ? conversation.messages.slice() : [];
+  $("messages").innerHTML = "";
+  $("welcome").classList.toggle("hidden", currentMessages.length > 0);
+  currentMessages.forEach(message => appendMessage(message.role, message.content));
+  $("sidebar").classList.remove("open");
+}
+
+function newConversation() {
+  activeConversationId = Date.now().toString();
+  currentMessages = [];
+  $("messages").innerHTML = "";
+  $("welcome").classList.remove("hidden");
+  $("status").textContent = "";
+  saveConversation();
+  $("prompt").focus();
+}
+
+async function sendMessage() {
+  const input = $("prompt");
+  const prompt = input.value.trim();
+  if (!prompt || isSending) return;
+  if (!currentUser || !supabaseClient) {
+    showAuth();
+    return;
+  }
+  if (!activeConversationId) activeConversationId = Date.now().toString();
+
+  isSending = true;
+  $("sendBtn").disabled = true;
+  input.value = "";
+  input.style.height = "auto";
+
+  const previousHistory = currentMessages.slice(-20);
+  currentMessages.push({ role: "user", content: prompt });
+  appendMessage("user", prompt);
+  saveConversation();
+
+  const answerBubble = appendMessage("assistant", "");
+  $("status").textContent = "AlBiDu AI yanıt hazırlıyor…";
+  let answer = "";
+
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error("Oturum bulunamadı. Lütfen yeniden giriş yapın.");
+
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + session.access_token
+      },
+      body: JSON.stringify({ message: prompt, history: previousHistory, memory: "" })
+    });
+
+    if (!response.ok) {
+      let detail = "Sunucu isteği başarısız oldu (" + response.status + ").";
+      try {
+        const result = await response.json();
+        detail = result.error || result.message || detail;
+      } catch (_) {}
+      throw new Error(detail);
+    }
+
+    if (!response.body) throw new Error("Sunucudan yanıt akışı alınamadı.");
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    function handleSSE(eventText) {
+      const dataText = eventText.split(/\r?\n/)
+        .filter(line => line.startsWith("data:"))
+        .map(line => line.slice(5).trim())
+        .join("\n");
+
+      if (!dataText || dataText === "[DONE]") return;
+
+      try {
+        const item = JSON.parse(dataText);
+        if (item.error) throw new Error(item.error);
+
+        const piece = item.response ?? item.content ?? item.text ?? item.delta ?? item.choices?.[0]?.delta?.content ?? "";
+        if (typeof piece === "string" && piece) {
+          answer += piece;
+          answerBubble.textContent = answer;
+          $("chat").scrollTop = $("chat").scrollHeight;
+        }
+      } catch (error) {
+        if (error instanceof SyntaxError) return;
+        throw error;
+      }
+    }
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() || "";
+      events.forEach(handleSSE);
+    }
+
+    buffer += decoder.decode();
+    if (buffer.trim()) handleSSE(buffer);
+    if (!answer) throw new Error("Sunucudan okunabilir yanıt alınamadı.");
+
+    currentMessages.push({ role: "assistant", content: answer });
+    saveConversation();
+    $("status").textContent = "";
+  } catch (error) {
+    const message = "Bir hata oluştu: " + (error.message || "Bilinmeyen hata");
+    answerBubble.textContent = message;
+    currentMessages.push({ role: "assistant", content: message });
+    saveConversation();
+    $("status").textContent = message;
+    console.error(error);
+  } finally {
+    isSending = false;
+    $("sendBtn").disabled = false;
+    input.focus();
+  }
+}
+
+$("sendBtn").addEventListener("click", sendMessage);
+$("prompt").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
 });
-document.querySelectorAll(".chip").forEach(button=>{
- button.addEventListener("click",()=>{
-  $("heroPrompt").value=button.textContent;
-  $("heroPrompt").focus();
- });
-});
-document.querySelectorAll(".use-card").forEach(card=>{
- card.addEventListener("click",()=>{
-  $("heroPrompt").value=card.dataset.prompt;
-  window.scrollTo({top:0,behavior:"smooth"});
-  $("heroPrompt").focus();
- });
-});
-$("tryButton").addEventListener("click",()=>{
- const value=$("heroPrompt").value.trim();
- if(!value){$("heroPrompt").focus();return;}
- openAuth("register");
- $("authSubtitle").textContent="İsteğinizi AlBiDu AI ile sürdürmek için hesabınızla devam edin.";
-});
-$("heroPrompt").addEventListener("keydown",e=>{
- if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("tryButton").click();}
-});
-$("heroMic").addEventListener("click",()=>{
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SpeechRecognition){alert("Tarayıcınız sesli girişi desteklemiyor.");return;}
- const recognition=new SpeechRecognition();
- recognition.lang=document.documentElement.lang||"tr";
- recognition.onresult=e=>$("heroPrompt").value=e.results[0][0].transcript;
- recognition.start();
+$("prompt").addEventListener("input", event => {
+  event.target.style.height = "auto";
+  event.target.style.height = Math.min(event.target.scrollHeight, 180) + "px";
 });
 
-/* Mobil menü */
-$("mobileMenuBtn").addEventListener("click",()=>$("mobileNav").classList.toggle("open"));
-$("mobileNav").querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>$("mobileNav").classList.remove("open")));
-
-/* Fiyat geçişi */
-document.querySelectorAll("[data-period]").forEach(button=>{
- button.addEventListener("click",()=>{
-  document.querySelectorAll("[data-period]").forEach(b=>b.classList.remove("active"));
-  button.classList.add("active");
-  const yearly=button.dataset.period==="yearly";
-  document.querySelector('[data-price="monthly"]').innerHTML=yearly?'₺249 <small>/ ay, yıllık ödemede</small>':'₺299 <small>/ ay</small>';
-  document.querySelector('[data-price="yearly"]').innerHTML=yearly?'₺2.799 <small>/ yıl</small>':'₺2.799 <small>/ yıl</small>';
- });
+/* Ara: sohbet geçmişini filtreler */
+$("searchToggle").addEventListener("click", () => {
+  const field = $("historySearch");
+  field.style.display = field.style.display === "none" ? "block" : "none";
+  if (field.style.display === "block") field.focus();
 });
 
-/* Çerez tercih banner'ı. Bu sürümde izleme/analitik başlatılmaz. */
-if(!localStorage.getItem("albidu_cookie_choice"))$("cookieBanner").classList.add("show");
-function cookieChoice(value){
- localStorage.setItem("albidu_cookie_choice",value);
- $("cookieBanner").classList.remove("show");
-}
-$("cookieAccept").addEventListener("click",()=>cookieChoice("accepted"));
-$("cookieReject").addEventListener("click",()=>cookieChoice("rejected"));
-
-/* Supabase kimlik doğrulama */
-function openAuth(mode){
- authMode=mode||"login";
- updateAuthUI();
- $("authModal").classList.add("show");
-}
-function closeAuth(){$("authModal").classList.remove("show");}
-function updateAuthUI(){
- $("loginTab").classList.toggle("btn-primary",authMode==="login");
- $("registerTab").classList.toggle("btn-primary",authMode==="register");
- $("authTitle").textContent=authMode==="login"?"Hoş geldiniz":"AlBiDu AI'ya katılın";
- $("authSubtitle").textContent=authMode==="login"?"Hesabınızla devam edin.":"Yeni hesabınızı oluşturun.";
- $("authSubmit").textContent=authMode==="login"?"Giriş yap":"Hesap oluştur";
- $("authPassword").autocomplete=authMode==="login"?"current-password":"new-password";
- $("authMessage").textContent="";
-}
-document.querySelectorAll("[data-auth]").forEach(button=>{
- button.addEventListener("click",()=>openAuth(button.dataset.auth));
-});
-$("authClose").addEventListener("click",closeAuth);
-$("authModal").addEventListener("click",e=>{if(e.target===$("authModal"))closeAuth();});
-$("loginTab").addEventListener("click",()=>{authMode="login";updateAuthUI();});
-$("registerTab").addEventListener("click",()=>{authMode="register";updateAuthUI();});
-
-function showWorkspace(user){
- currentUser=user;
- $("publicSite").style.display="none";
- $("workspace").style.display="block";
- $("userEmail").textContent=user.email||"";
- closeAuth();
-}
-function showPublicSite(){
- currentUser=null;
- $("workspace").style.display="none";
- $("publicSite").style.display="block";
-}
-async function initAuth(){
- if(!window.supabase){
-  console.error("Supabase kütüphanesi yüklenemedi.");
-  return;
- }
- if(!SUPABASE_KEY||SUPABASE_KEY==="GİZLİ"){
-  console.warn("Supabase Publishable Key henüz girilmemiş.");
-  return;
- }
- try{
-  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  const {data,error}=await supabaseClient.auth.getSession();
-  if(error)throw error;
-  if(data.session?.user)showWorkspace(data.session.user);
-  supabaseClient.auth.onAuthStateChange((_event,session)=>{
-   if(session?.user)showWorkspace(session.user);
-   else showPublicSite();
+$("historySearch").addEventListener("input", event => {
+  const q = event.target.value.trim().toLocaleLowerCase("tr");
+  document.querySelectorAll("#history button").forEach(button => {
+    button.style.display = button.textContent.toLocaleLowerCase("tr").includes(q) ? "block" : "none";
   });
- }catch(error){
-  console.error("Supabase başlatma hatası:",error);
- }
-}
-$("authForm").addEventListener("submit",async event=>{
- event.preventDefault();
- if(!supabaseClient){
-  $("authMessage").textContent="Supabase bağlantısı hazır değil. Publishable Key alanını kontrol edin.";
-  return;
- }
- const email=$("authEmail").value.trim();
- const password=$("authPassword").value;
- const button=$("authSubmit");
- button.disabled=true;button.textContent="İşleniyor…";
- try{
-  if(authMode==="register"){
-   const {data,error}=await supabaseClient.auth.signUp({
-    email,password,
-    options:{emailRedirectTo:"https://aslanoglu83-cloud.github.io/albidu-ai/"}
-   });
-   if(error)throw error;
-   if(data.session?.user)showWorkspace(data.session.user);
-   else $("authMessage").textContent="Kayıt alındı. E-postanıza gelen doğrulama bağlantısını açın.";
-  }else{
-   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
-   if(error)throw error;
-   showWorkspace(data.user);
-  }
- }catch(error){
-  $("authMessage").textContent=error.message||"İşlem tamamlanamadı.";
- }finally{
-  button.disabled=false;updateAuthUI();
- }
-});
-$("logoutBtn").addEventListener("click",async()=>{
- if(!supabaseClient)return;
- const {error}=await supabaseClient.auth.signOut();
- if(error)$("workspaceStatus").textContent="Çıkış yapılamadı: "+error.message;
 });
 
-/* Sohbet ekranı: mevcut Worker API sözleşmesi korunur. */
-function addWorkspaceMessage(role,content){
- $("workspaceWelcome").classList.add("hidden");
- const bubble=document.createElement("div");
- bubble.className="w-msg "+role;
- bubble.textContent=content;
- $("workspaceChat").appendChild(bubble);
- bubble.scrollIntoView({behavior:"smooth",block:"end"});
- return bubble;
-}
-async function sendWorkspaceMessage(){
- const input=$("workspacePrompt");
- const prompt=input.value.trim();
- if(!prompt||isSending)return;
- if(!currentUser||!supabaseClient){openAuth("login");return;}
- isSending=true;
- $("workspaceSend").disabled=true;
- const previousHistory=currentMessages.slice(-20);
- currentMessages.push({role:"user",content:prompt});
- addWorkspaceMessage("user",prompt);
- input.value="";
- const answerBubble=addWorkspaceMessage("assistant","");
- $("workspaceStatus").textContent="AlBiDu AI yanıt hazırlıyor…";
- let answer="";
- try{
-  const {data:{session}}=await supabaseClient.auth.getSession();
-  if(!session?.access_token)throw new Error("Oturum bulunamadı. Yeniden giriş yapın.");
-  const response=await fetch(API_URL,{
-   method:"POST",
-   headers:{
-    "Content-Type":"application/json",
-    "Authorization":"Bearer "+session.access_token
-   },
-   body:JSON.stringify({message:prompt,history:previousHistory,memory:""})
+/* Sol menü bölümleri */
+document.querySelectorAll("[data-section]").forEach(button => button.addEventListener("click", () => {
+  const section = button.dataset.section;
+  $("panelTitle").textContent = section;
+
+  const descriptions = {
+    "Projeler": "Projeler alanı için arayüz hazır. Proje oluşturma ve kalıcı kayıt bağlantısı sonraki geliştirme adımında etkinleştirilecek.",
+    "Kitaplığımız": "Dosyalar ve kayıtlı içerikler için kitaplık alanı. Kalıcı kitaplık bağlantısı henüz etkin değil.",
+    "Code": "Kod çalışma alanı. Kod düzenleme ve çalıştırma özellikleri henüz bağlanmadı.",
+    "Keşfet": "AlBiDu AI yeteneklerini ve hazır kullanım alanlarını keşfetme bölümü.",
+    "Eklentiler": "Eklenti kataloğu ve bağlantı yönetimi. Eklenti bağlantıları henüz etkin değil.",
+    "Sabitlenmiş": "Sabitlenen içerikler burada listelenecek. Sabitleme kaydı henüz etkin değil.",
+    "Sohbetler ve görevler": "Sohbet geçmişi bu alanda. Görev yönetimi henüz etkin değil."
+  };
+
+  $("panelDescription").textContent = descriptions[section] || "";
+  $("workspacePanel").classList.remove("hidden");
+  $("panelToggle").textContent = "Yan paneli gizle";
+
+  document.querySelectorAll("[data-section]").forEach(item => {
+    item.classList.toggle("active", item === button);
   });
-  if(!response.ok){
-   let detail="Sunucu isteği başarısız ("+response.status+").";
-   try{const result=await response.json();detail=result.error||result.message||detail;}catch(_){}
-   throw new Error(detail);
-  }
-  if(!response.body)throw new Error("Sunucudan yanıt akışı alınamadı.");
-  const reader=response.body.getReader();
-  const decoder=new TextDecoder();
-  let buffer="";
-  function handleSSE(eventText){
-   const dataText=eventText.split(/\r?\n/)
-    .filter(line=>line.startsWith("data:"))
-    .map(line=>line.slice(5).trim()).join("\n");
-   if(!dataText||dataText==="[DONE]")return;
-   let item;
-   try{item=JSON.parse(dataText);}catch(_){return;}
-   if(item.error)throw new Error(item.error);
-   const piece=item.response??item.content??item.text??item.delta??item.choices?.[0]?.delta?.content??"";
-   if(typeof piece==="string"&&piece){
-    answer+=piece;answerBubble.textContent=answer;
-   }
-  }
-  while(true){
-   const {value,done}=await reader.read();
-   if(done)break;
-   buffer+=decoder.decode(value,{stream:true});
-   const events=buffer.split(/\r?\n\r?\n/);
-   buffer=events.pop()||"";
-   for(const eventText of events)handleSSE(eventText);
-  }
-  buffer+=decoder.decode();
-  if(buffer.trim())handleSSE(buffer);
-  if(!answer)throw new Error("Sunucudan okunabilir yanıt alınamadı.");
-  currentMessages.push({role:"assistant",content:answer});
-  $("workspaceStatus").textContent="";
- }catch(error){
-  const message="Bir hata oluştu: "+(error.message||"Bilinmeyen hata");
-  answerBubble.textContent=message;
-  $("workspaceStatus").textContent=message;
-  console.error(error);
- }finally{
-  isSending=false;$("workspaceSend").disabled=false;input.focus();
- }
-}
-$("workspaceSend").addEventListener("click",sendWorkspaceMessage);
-$("workspacePrompt").addEventListener("keydown",e=>{
- if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendWorkspaceMessage();}
+}));
+
+/* Kenar çubuğunu daralt / genişlet */
+$("collapseSidebar").addEventListener("click", () => {
+  const collapsed = $("sidebar").classList.toggle("collapsed");
+  $("app").classList.toggle("sidebar-is-collapsed", collapsed);
+  $("collapseSidebar").title = collapsed ? "Kenar çubuğunu genişlet" : "Kenar çubuğunu gizle";
 });
+
+/* Sağ yan panel */
+$("panelToggle").addEventListener("click", () => {
+  const panel = $("workspacePanel");
+  panel.classList.toggle("hidden");
+  $("panelToggle").textContent = panel.classList.contains("hidden") ? "Yan paneli göster" : "Yan paneli gizle";
+});
+
+/* Paylaş */
+$("shareBtn").addEventListener("click", async () => {
+  const shareData = {
+    title: "AlBiDu AI",
+    text: "AlBiDu AI çalışma alanı",
+    url: location.href
+  };
+
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData);
+    } else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(location.href);
+      $("status").textContent = "Sayfa bağlantısı panoya kopyalandı.";
+    } else {
+      $("status").textContent = "Bu tarayıcıda paylaşım desteklenmiyor.";
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") $("status").textContent = "Paylaşım başlatılamadı.";
+  }
+});
+
+/* Sağ üstteki ters eğik çizgi */
+$("extraBtn").addEventListener("click", () => {
+  $("status").textContent = "Ek seçenekler için kısayol alanı.";
+});
+
+$("newChat").addEventListener("click", newConversation);
+$("clearChat").addEventListener("click", newConversation);
+$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("plusBtn").addEventListener("click", () => $("plusMenu").classList.toggle("open"));
+
+document.addEventListener("click", event => {
+  if (!$("plusMenu").contains(event.target) && event.target.id !== "plusBtn") {
+    $("plusMenu").classList.remove("open");
+  }
+});
+
+document.querySelectorAll(".suggestions button").forEach(button => button.addEventListener("click", () => {
+  $("prompt").value = button.textContent;
+  $("prompt").focus();
+}));
+
+document.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => {
+  const action = button.dataset.action;
+  if (action === "camera") $("cameraInput").click();
+  else if (action === "photos") $("photoInput").click();
+  else if (action === "files") $("fileInput").click();
+  else if (action === "upgrade") $("status").textContent = "Üyelik planları bölümü henüz etkinleştirilmedi.";
+  else if (action === "plugins") $("status").textContent = "Eklentiler bölümü henüz etkinleştirilmedi.";
+  $("plusMenu").classList.remove("open");
+}));
+
+["cameraInput", "photoInput", "fileInput"].forEach(id => $(id).addEventListener("change", event => {
+  const files = Array.from(event.target.files || []);
+  if (files.length) {
+    $("status").textContent = files.map(file => file.name).join(", ") + " seçildi. Dosya analizi bağlantısı henüz etkinleştirilmedi.";
+  }
+  event.target.value = "";
+}));
+
+loadConversations();
 initAuth();
 </script>
 </body>
