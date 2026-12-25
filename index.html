@@ -76,17 +76,25 @@ button{cursor:pointer}
 .history-item:hover{background:var(--panel2);color:white}
 .side-bottom{border-top:1px solid var(--border);padding-top:10px}
 .user-box{
-  display:flex;align-items:center;gap:10px;padding:12px 8px;
+  display:flex;align-items:center;gap:9px;padding:12px 5px;
   border-top:1px solid var(--border);margin-top:8px;min-width:0;
 }
 .avatar{
   width:34px;height:34px;border-radius:50%;display:grid;
   place-items:center;flex-shrink:0;background:#6657cb;
-  color:white;font-weight:700;
+  color:white;font-weight:700;overflow:hidden;
+}
+.avatar img{
+  width:100%;height:100%;object-fit:cover;border-radius:50%;
 }
 .user-info{min-width:0;flex:1}
-.user-info strong{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis}
-.user-info small{font-size:10px;color:var(--muted)}
+.user-info strong{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-info small{font-size:10px;color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-open-btn{
+  border:0;background:transparent;color:#cbd4e3;
+  border-radius:8px;padding:7px;font-size:17px;flex-shrink:0;
+}
+.profile-open-btn:hover{background:var(--panel2)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
 .topbar{
   height:62px;min-height:62px;display:flex;align-items:center;
@@ -170,11 +178,11 @@ button{cursor:pointer}
 }
 .workspace-panel h3{font-size:17px}
 .workspace-panel p{font-size:13px;color:var(--muted);line-height:1.7}
-.auth-overlay{
+.auth-overlay,.profile-overlay{
   position:fixed;inset:0;background:#080c16ed;z-index:20;
   display:flex;align-items:center;justify-content:center;padding:20px;
 }
-.auth-card{
+.auth-card,.profile-card{
   width:min(420px,100%);background:#171f30;border:1px solid var(--border);
   border-radius:20px;padding:30px;box-shadow:0 25px 90px #0008;
 }
@@ -188,17 +196,44 @@ button{cursor:pointer}
   padding:10px;border-radius:8px;font-size:13px;
 }
 .auth-tabs button.active{background:#303957;color:white}
-.auth-card label{display:block;font-size:12px;color:#c7d0df;margin:14px 0 7px}
-.auth-card input{
+.auth-card label,.profile-card label{
+  display:block;font-size:12px;color:#c7d0df;margin:14px 0 7px;
+}
+.auth-card input,.profile-card input{
   width:100%;background:#0f1726;border:1px solid var(--border);
   color:white;border-radius:9px;padding:13px;outline:none;
 }
-.auth-card input:focus{border-color:var(--accent)}
-.auth-submit{
+.auth-card input:focus,.profile-card input:focus{border-color:var(--accent)}
+.auth-submit,.profile-save{
   width:100%;border:0;border-radius:10px;padding:13px;
   margin-top:22px;background:var(--accent2);color:white;font-weight:700;
 }
-.auth-message{font-size:12px;line-height:1.6;margin-top:14px;min-height:18px}
+.auth-submit:disabled,.profile-save:disabled{opacity:.5;cursor:not-allowed}
+.auth-message,.profile-message{font-size:12px;line-height:1.6;margin-top:14px;min-height:18px}
+.profile-card{width:min(460px,100%)}
+.profile-header{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-bottom:20px;
+}
+.profile-header h2{font-size:20px;margin:0}
+.profile-close{
+  border:1px solid var(--border);background:var(--panel2);
+  color:white;border-radius:9px;padding:7px 11px;font-size:16px;
+}
+.profile-preview{
+  display:flex;align-items:center;gap:14px;padding:13px;
+  border:1px solid var(--border);background:#111a29;border-radius:12px;
+}
+.profile-preview .avatar{width:54px;height:54px;font-size:18px}
+.profile-preview strong{display:block;font-size:13px}
+.profile-preview small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.profile-help{font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px}
+.profile-actions{display:flex;gap:9px;margin-top:12px}
+.profile-actions button{
+  flex:1;border:1px solid var(--border);background:var(--panel2);
+  color:#dce2ee;border-radius:9px;padding:10px;font-size:12px;
+}
+.profile-actions button:hover{background:#34415b}
 .plus-menu{
   position:absolute;bottom:72px;left:0;background:#202a3d;
   border:1px solid var(--border);border-radius:12px;padding:7px;
@@ -233,6 +268,7 @@ button{cursor:pointer}
   .welcome{min-height:55vh}
   .workspace-panel{width:85%;min-width:0}
   .composer-wrap{padding:12px 9px}
+  .profile-card{padding:22px}
 }
 </style>
 </head>
@@ -269,8 +305,9 @@ button{cursor:pointer}
       <div class="avatar" id="userAvatar">U</div>
       <div class="user-info">
         <strong id="userEmailText">Oturum açılmadı</strong>
-        <small>AlBiDu AI hesabı</small>
+        <small id="userEmailSub">AlBiDu AI hesabı</small>
       </div>
+      <button id="profileBtn" class="profile-open-btn" title="Profili düzenle" aria-label="Profili düzenle">⚙</button>
       <button id="logoutBtn" class="icon-button" title="Çıkış yap">↪</button>
     </div>
   </aside>
@@ -365,6 +402,48 @@ button{cursor:pointer}
   </div>
 </div>
 
+<!-- PROFİL PENCERESİ -->
+<div class="profile-overlay hidden" id="profileOverlay">
+  <div class="profile-card">
+    <div class="profile-header">
+      <h2>Profil bilgileri</h2>
+      <button type="button" class="profile-close" id="profileClose" aria-label="Kapat">✕</button>
+    </div>
+
+    <div class="profile-preview">
+      <div class="avatar" id="profilePreviewAvatar">U</div>
+      <div>
+        <strong id="profilePreviewName">Kullanıcı</strong>
+        <small id="profilePreviewEmail"></small>
+      </div>
+    </div>
+
+    <form id="profileForm">
+      <label for="profileFullName">Ad soyad</label>
+      <input id="profileFullName" type="text" maxlength="120" placeholder="Adınız ve soyadınız">
+
+      <label for="profileEmail">E-posta adresi</label>
+      <input id="profileEmail" type="email" readonly>
+
+      <label for="profileAvatarUrl">Profil fotoğrafı bağlantısı</label>
+      <input id="profileAvatarUrl" type="url" maxlength="1000" placeholder="https://ornek.com/fotograf.jpg">
+
+      <div class="profile-help">
+        Profil fotoğrafı için herkese açık bir HTTPS görsel bağlantısı kullanabilirsiniz.
+        Bu aşamada fotoğraf dosyası yükleme henüz etkin değildir.
+      </div>
+
+      <div class="profile-actions">
+        <button type="button" id="removeAvatarBtn">Fotoğrafı kaldır</button>
+        <button type="button" id="profileCancel">Vazgeç</button>
+      </div>
+
+      <button class="profile-save" id="profileSave" type="submit">Değişiklikleri kaydet</button>
+      <div class="profile-message" id="profileMessage"></div>
+    </form>
+  </div>
+</div>
+
 <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
 <input type="file" id="photoInput" accept="image/*" multiple hidden>
 <input type="file" id="fileInput" multiple hidden>
@@ -385,6 +464,10 @@ const $ = id => document.getElementById(id);
 let supabaseClient = null;
 let authMode = "login";
 let currentUser = null;
+let currentProfile = {
+  full_name: "",
+  avatar_url: ""
+};
 let currentMessages = [];
 let conversations = [];
 let activeConversationId = null;
@@ -409,6 +492,13 @@ function setStatus(message) {
 
 function setAuthMessage(message, isError = true) {
   const el = $("authMessage");
+  if (!el) return;
+  el.textContent = message || "";
+  el.style.color = isError ? "#ffbdc5" : "#8ee4c8";
+}
+
+function setProfileMessage(message, isError = true) {
+  const el = $("profileMessage");
   if (!el) return;
   el.textContent = message || "";
   el.style.color = isError ? "#ffbdc5" : "#8ee4c8";
@@ -457,7 +547,6 @@ function resetSendingState() {
 function renderWelcome() {
   const box = $("messages");
   if (!box || !originalWelcomeHTML) return;
-
   box.innerHTML = originalWelcomeHTML;
   shouldAutoScroll = true;
 }
@@ -472,13 +561,77 @@ function clearUserData() {
   currentMessages = [];
   activeConversationId = null;
   persistedMessageIds = new Set();
+  currentProfile = { full_name: "", avatar_url: "" };
+
   conversationLoadGeneration++;
   loadedUserId = null;
 
   renderWelcome();
-
+  renderUserIdentity();
   resetSendingState();
+  closeProfile();
   setStatus("");
+}
+
+function safeAvatarUrl(value) {
+  const url = String(value || "").trim();
+  if (!url) return "";
+
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    return parsed.href;
+  } catch (_) {
+    return "";
+  }
+}
+
+function setAvatarElement(element, name, avatarUrl) {
+  if (!element) return;
+
+  const safeUrl = safeAvatarUrl(avatarUrl);
+  element.innerHTML = "";
+
+  if (safeUrl) {
+    const img = document.createElement("img");
+    img.src = safeUrl;
+    img.alt = "Profil fotoğrafı";
+    img.referrerPolicy = "no-referrer";
+
+    img.onerror = () => {
+      element.innerHTML = "";
+      element.textContent = String(name || "U").trim().charAt(0).toLocaleUpperCase("tr-TR") || "U";
+    };
+
+    element.appendChild(img);
+  } else {
+    element.textContent = String(name || "U").trim().charAt(0).toLocaleUpperCase("tr-TR") || "U";
+  }
+}
+
+function renderUserIdentity() {
+  const email = currentUser?.email || "";
+  const fullName = currentProfile.full_name || "";
+  const displayName = fullName || email || "Oturum açılmadı";
+
+  if ($("userEmailText")) $("userEmailText").textContent = displayName;
+  if ($("userEmailSub")) $("userEmailSub").textContent = email || "AlBiDu AI hesabı";
+
+  setAvatarElement($("userAvatar"), displayName, currentProfile.avatar_url);
+
+  if ($("profilePreviewName")) {
+    $("profilePreviewName").textContent = displayName;
+  }
+
+  if ($("profilePreviewEmail")) {
+    $("profilePreviewEmail").textContent = email;
+  }
+
+  setAvatarElement(
+    $("profilePreviewAvatar"),
+    displayName,
+    currentProfile.avatar_url
+  );
 }
 
 /* =========================================================
@@ -514,6 +667,197 @@ $("messages").addEventListener("scroll", () => {
 });
 
 /* =========================================================
+   PROFİL - SUPABASE'DEN YÜKLEME
+========================================================= */
+
+async function loadProfile(generation = authGeneration) {
+  if (!currentUser || !supabaseClient) return;
+
+  const ownerId = currentUser.id;
+
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("id,email,full_name,avatar_url")
+    .eq("id", ownerId)
+    .maybeSingle();
+
+  if (
+    generation !== authGeneration ||
+    !isCurrentUser(ownerId)
+  ) return;
+
+  if (error) {
+    console.error("Profil yükleme hatası:", error);
+    setStatus("Profil bilgileri yüklenemedi: " + error.message);
+    return;
+  }
+
+  if (data) {
+    currentProfile = {
+      full_name: data.full_name || "",
+      avatar_url: safeAvatarUrl(data.avatar_url)
+    };
+  } else {
+    /*
+      Kullanıcı profili henüz oluşmamışsa
+      kendi kullanıcı kaydı için oluşturulur.
+    */
+    const { data: created, error: createError } = await supabaseClient
+      .from("profiles")
+      .upsert({
+        id: ownerId,
+        email: currentUser.email || null,
+        full_name: "",
+        avatar_url: null
+      }, { onConflict: "id" })
+      .select("id,email,full_name,avatar_url")
+      .single();
+
+    if (
+      generation !== authGeneration ||
+      !isCurrentUser(ownerId)
+    ) return;
+
+    if (createError) {
+      console.error("Profil oluşturma hatası:", createError);
+      setStatus("Profil kaydı oluşturulamadı: " + createError.message);
+      return;
+    }
+
+    currentProfile = {
+      full_name: created?.full_name || "",
+      avatar_url: safeAvatarUrl(created?.avatar_url)
+    };
+  }
+
+  renderUserIdentity();
+}
+
+/* =========================================================
+   PROFİL - EKRANI AÇMA VE KAPATMA
+========================================================= */
+
+function openProfile() {
+  if (!currentUser) {
+    showAuth();
+    return;
+  }
+
+  $("profileFullName").value = currentProfile.full_name || "";
+  $("profileEmail").value = currentUser.email || "";
+  $("profileAvatarUrl").value = currentProfile.avatar_url || "";
+
+  setProfileMessage("");
+  renderUserIdentity();
+
+  $("profileOverlay").classList.remove("hidden");
+  $("profileFullName").focus();
+}
+
+function closeProfile() {
+  $("profileOverlay")?.classList.add("hidden");
+}
+
+$("profileBtn").addEventListener("click", openProfile);
+$("profileClose").addEventListener("click", closeProfile);
+$("profileCancel").addEventListener("click", closeProfile);
+
+$("profileOverlay").addEventListener("click", event => {
+  if (event.target === $("profileOverlay")) {
+    closeProfile();
+  }
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeProfile();
+    $("plusMenu")?.classList.add("hidden");
+  }
+});
+
+/* =========================================================
+   PROFİL - KAYDETME
+========================================================= */
+
+$("profileForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!currentUser || !supabaseClient) {
+    setProfileMessage("Profil kaydetmek için giriş yapmalısınız.");
+    return;
+  }
+
+  const ownerId = currentUser.id;
+  const generation = authGeneration;
+
+  const fullName = $("profileFullName").value.trim();
+  const rawAvatarUrl = $("profileAvatarUrl").value.trim();
+  const avatarUrl = safeAvatarUrl(rawAvatarUrl);
+
+  if (fullName.length > 120) {
+    setProfileMessage("Ad soyad en fazla 120 karakter olabilir.");
+    return;
+  }
+
+  if (rawAvatarUrl && !avatarUrl) {
+    setProfileMessage("Profil fotoğrafı için geçerli bir HTTP veya HTTPS bağlantısı girin.");
+    return;
+  }
+
+  const button = $("profileSave");
+  button.disabled = true;
+  button.textContent = "Kaydediliyor…";
+  setProfileMessage("");
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .upsert({
+        id: ownerId,
+        email: currentUser.email || null,
+        full_name: fullName || null,
+        avatar_url: avatarUrl || null
+      }, { onConflict: "id" })
+      .select("id,email,full_name,avatar_url")
+      .single();
+
+    if (error) throw error;
+
+    if (
+      generation !== authGeneration ||
+      !isCurrentUser(ownerId)
+    ) {
+      throw new Error("Oturum değişti. Profil sonucu uygulanmadı.");
+    }
+
+    currentProfile = {
+      full_name: data.full_name || "",
+      avatar_url: safeAvatarUrl(data.avatar_url)
+    };
+
+    renderUserIdentity();
+    setProfileMessage("Profil bilgileriniz başarıyla kaydedildi.", false);
+
+  } catch (error) {
+    console.error("Profil kaydetme hatası:", error);
+    setProfileMessage(error.message || "Profil kaydedilemedi.");
+
+  } finally {
+    button.disabled = false;
+    button.textContent = "Değişiklikleri kaydet";
+  }
+});
+
+/* =========================================================
+   PROFİL FOTOĞRAFINI KALDIRMA
+========================================================= */
+
+$("removeAvatarBtn").addEventListener("click", () => {
+  $("profileAvatarUrl").value = "";
+  setProfileMessage("Fotoğraf kaldırma işlemini tamamlamak için değişiklikleri kaydedin.", false);
+});
+
+/* =========================================================
    OTURUM YÖNETİMİ
 ========================================================= */
 
@@ -527,19 +871,10 @@ async function updateUser(user) {
   const generation = ++authGeneration;
   currentUser = nextUser;
 
-  const email = nextUser?.email || "Oturum açılmadı";
-
-  if ($("userEmailText")) $("userEmailText").textContent = email;
-
-  if ($("userAvatar")) {
-    $("userAvatar").textContent = nextUser?.email
-      ? nextUser.email.trim().charAt(0).toLocaleUpperCase("tr-TR")
-      : "U";
-  }
-
   clearUserData();
 
   if (!nextUser) {
+    renderUserIdentity();
     showAuth();
     return;
   }
@@ -547,7 +882,12 @@ async function updateUser(user) {
   hideAuth();
   loadedUserId = nextId;
 
-  await loadConversations(generation);
+  renderUserIdentity();
+
+  await Promise.all([
+    loadConversations(generation),
+    loadProfile(generation)
+  ]);
 }
 
 async function initAuth() {
@@ -698,7 +1038,9 @@ function appendMessage(role, content, forceScroll = false) {
 
   const avatar = document.createElement("div");
   avatar.className = "avatar";
-  avatar.textContent = role === "user" ? "S" : "A";
+  avatar.textContent = role === "user"
+    ? (currentProfile.full_name || currentUser?.email || "S").trim().charAt(0).toLocaleUpperCase("tr-TR")
+    : "A";
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
@@ -765,10 +1107,6 @@ async function saveConversation() {
       };
     });
 
-    /*
-      UPSERT: Aynı mesajın tekrar gönderilmesi halinde
-      primary key çakışmasını önler.
-    */
     const { error: messageError } = await supabaseClient
       .from("messages")
       .upsert(rows, { onConflict: "id" });
@@ -984,13 +1322,20 @@ async function newConversation() {
    YANITTAN METİN ÇIKARMA
 ========================================================= */
 
-function extractResponseText(value) {
+function extractResponseText(value, depth = 0) {
+  if (depth > 12 || value == null) return "";
+
   if (typeof value === "string") return value;
-  if (!value || typeof value !== "object") return "";
+
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
 
   if (Array.isArray(value)) {
-    return value.map(extractResponseText).join("");
+    return value.map(item => extractResponseText(item, depth + 1)).join("");
   }
+
+  if (typeof value !== "object") return "";
 
   const candidates = [
     value.response,
@@ -1005,7 +1350,7 @@ function extractResponseText(value) {
   ];
 
   for (const candidate of candidates) {
-    const result = extractResponseText(candidate);
+    const result = extractResponseText(candidate, depth + 1);
     if (result) return result;
   }
 
@@ -1057,10 +1402,6 @@ async function sendMessage() {
   currentMessages.push(userMessage);
   appendMessage("user", prompt, true);
 
-  /*
-    Önce kullanıcı mesajı veritabanına yazılır.
-    Kayıt başarısızsa API isteği gönderilmez.
-  */
   try {
     await saveConversation();
 
@@ -1137,7 +1478,6 @@ async function sendMessage() {
 
       answer = extractResponseText(result);
       answerBubble.textContent = answer;
-
       scrollMessagesToBottom(false);
 
     } else if (response.body) {
@@ -1418,12 +1758,6 @@ $("plusBtn").addEventListener("click", () => {
 /* =========================================================
    ÖNERİLEN MESAJLAR
 ========================================================= */
-
-/*
-  Olay dinleyicisi messages alanına bağlanır.
-  Böylece karşılama ekranı yeniden oluşturulduğunda
-  öneri butonları da çalışmaya devam eder.
-*/
 
 $("messages").addEventListener("click", event => {
   const button = event.target.closest(".suggestions button");
