@@ -281,7 +281,82 @@ async function loadUserProfile(user) {
   }
 }
 
-function updateUser(user) {
+
+async function updateUser(user) {
+  const previousUserId = currentUser?.id || null;
+  currentUser = user || null;
+
+  const email = user?.email || "Oturum açılmadı";
+  const metadata = user?.user_metadata || {};
+  const providerData = (user?.identities || []).map(item => item.identity_data || {});
+
+  const avatarUrl =
+    metadata.avatar_url ||
+    metadata.picture ||
+    metadata.photo_url ||
+    providerData.map(item => item.avatar_url || item.picture || item.photo_url).find(Boolean) ||
+    "";
+
+  const displayName =
+    metadata.full_name ||
+    metadata.name ||
+    metadata.display_name ||
+    (user?.email ? user.email.split("@")[0] : "AlBiDu AI hesabı");
+
+  $("userEmail").textContent = email;
+  $("userDisplayName").textContent = displayName;
+
+  $("userAvatarInitials").textContent =
+    (displayName || email || "A").trim().charAt(0).toLocaleUpperCase("tr-TR");
+
+  const avatarImage = $("userAvatarImage");
+
+  avatarImage.onerror = () => {
+    avatarImage.hidden = true;
+    $("userAvatarInitials").hidden = false;
+  };
+
+  if (avatarUrl) {
+    avatarImage.src = avatarUrl;
+    avatarImage.hidden = false;
+    $("userAvatarInitials").hidden = true;
+  } else {
+    avatarImage.removeAttribute("src");
+    avatarImage.hidden = true;
+    $("userAvatarInitials").hidden = false;
+  }
+
+  if (user) {
+    hideAuth();
+
+    if (previousUserId !== user.id) {
+      conversations = [];
+      currentMessages = [];
+      activeConversationId = null;
+      $("messages").innerHTML = "";
+      $("welcome").classList.remove("hidden");
+      renderHistory();
+
+      await loadConversations();
+    }
+
+    settingsLoadedFor = null;
+    loadUserSettings();
+    loadUserProfile(user);
+  } else {
+    conversations = [];
+    currentMessages = [];
+    activeConversationId = null;
+
+    $("messages").innerHTML = "";
+    $("welcome").classList.remove("hidden");
+    $("history").innerHTML = "";
+
+    settingsLoadedFor = null;
+    showAuth();
+  }
+}
+
   currentUser = user || null;
   const email = user?.email || "Oturum açılmadı";
   const metadata = user?.user_metadata || {};
@@ -395,44 +470,160 @@ function appendMessage(role, content) {
   $("chat").scrollTop = $("chat").scrollHeight;
   return bubble;
 }
+
+function createConversationId() {
+  if (window.crypto?.randomUUID) return crypto.randomUUID();
+
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === "x" ? r : (r & 3 | 8)).toString(16);
+  });
+}
+
 function saveConversation() {
-  if (!activeConversationId) return;
+  if (!activeConversationId || !currentUser || !supabaseClient) return Promise.resolve();
+
+  const ownerId = currentUser.id;
+  const conversationId = activeConversationId;
   const first = currentMessages.find(m => m.role === "user")?.content || "Yeni sohbet";
-  const index = conversations.findIndex(c => c.id === activeConversationId);
-  const item = { id: activeConversationId, title: first.slice(0, 45), messages: currentMessages };
+
+  const item = {
+    id: conversationId,
+    title: first.slice(0, 45),
+    messages: currentMessages.map(m => ({
+      role: m.role,
+      content: m.content
+    }))
+  };
+
+  const index = conversations.findIndex(c => c.id === conversationId);
+
   if (index >= 0) conversations[index] = item;
   else conversations.unshift(item);
+
   conversations = conversations.slice(0, 50);
-  try { localStorage.setItem("albidu_conversations", JSON.stringify(conversations)); } catch (error) { console.warn(error); }
   renderHistory();
+
+  const saveTask = async () => {
+    if (!currentUser || currentUser.id !== ownerId) return;
+
+    const { error } = await supabaseClient
+      .from("conversations")
+      .upsert({
+        id: conversationId,
+        user_id: ownerId,
+        title: item.title,
+        messages: item.messages,
+        updated_at: new Date().toISOString()
+      }, {
+        onConflict: "id"
+      });
+
+    if (error) {
+      console.error("Sohbet kaydetme hatası:", error);
+      if (currentUser?.id === ownerId) {
+        $("status").textContent = "Sohbet kaydedilemedi: " + error.message;
+      }
+    }
+  };
+
+  conversationSaveQueue = conversationSaveQueue
+    .catch(() => {})
+    .then(saveTask);
+
+  return conversationSaveQueue;
 }
-function loadConversations() {
-  try { conversations = JSON.parse(localStorage.getItem("albidu_conversations") || "[]"); }
-  catch (error) { conversations = []; }
-  if (!Array.isArray(conversations)) conversations = [];
-  renderHistory();
+
+async function loadConversations() {
+  if (!currentUser || !supabaseClient) {
+    conversations = [];
+    renderHistory();
+    return;
+  }
+
+  const ownerId = currentUser.id;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("conversations")
+      .select("id,title,messages,created_at,updated_at")
+      .eq("user_id", ownerId)
+      .order("updated_at", { ascending: false })
+      .limit(50);
+
+    if (error) throw error;
+
+    if (!currentUser || currentUser.id !== ownerId) return;
+
+    conversations = Array.isArray(data) ? data : [];
+    renderHistory();
+
+    if (activeConversationId) {
+      const active = conversations.find(c => c.id === activeConversationId);
+
+      if (!active) {
+        activeConversationId = null;
+        currentMessages = [];
+        $("messages").innerHTML = "";
+        $("welcome").classList.remove("hidden");
+      }
+    }
+  } catch (error) {
+    console.error("Sohbetler yüklenemedi:", error);
+    $("status").textContent = "Sohbet geçmişi yüklenemedi: " + error.message;
+  }
 }
+
 function renderHistory() {
   const box = $("history");
   box.innerHTML = "";
+
   conversations.forEach(conversation => {
     const button = document.createElement("button");
     button.textContent = conversation.title || "Yeni sohbet";
+
+    if (conversation.id === activeConversationId) {
+      button.classList.add("active");
+    }
+
     button.addEventListener("click", () => openConversation(conversation.id));
     box.appendChild(button);
   });
 }
+
 function openConversation(id) {
   const conversation = conversations.find(c => c.id === id);
   if (!conversation) return;
+
   activeConversationId = id;
-  currentMessages = Array.isArray(conversation.messages) ? conversation.messages.slice() : [];
+  currentMessages = Array.isArray(conversation.messages)
+    ? conversation.messages.slice()
+    : [];
+
   $("messages").innerHTML = "";
   $("welcome").classList.toggle("hidden", currentMessages.length > 0);
-  currentMessages.forEach(message => appendMessage(message.role, message.content));
+
+  currentMessages.forEach(message => {
+    appendMessage(message.role, message.content);
+  });
+
+  renderHistory();
   $("sidebar").classList.remove("open");
 }
+
 function newConversation() {
+  activeConversationId = createConversationId();
+  currentMessages = [];
+
+  $("messages").innerHTML = "";
+  $("welcome").classList.remove("hidden");
+  $("status").textContent = "";
+
+  saveConversation();
+  renderHistory();
+  $("prompt").focus();
+}
+
   activeConversationId = Date.now().toString();
   currentMessages = [];
   $("messages").innerHTML = "";
@@ -447,7 +638,7 @@ async function sendMessage() {
   const prompt = input.value.trim();
   if (!prompt || isSending) return;
   if (!currentUser || !supabaseClient) { showAuth(); return; }
-  if (!activeConversationId) activeConversationId = Date.now().toString();
+ if (!activeConversationId) activeConversationId = createConversationId();
   isSending = true;
   $("sendBtn").disabled = true;
   input.value = "";
