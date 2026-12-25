@@ -240,7 +240,7 @@ let currentMessages = [];
 let conversations = [];
 let activeConversationId = null;
 let isSending = false;
-
+let conversationSaveQueue = Promise.resolve();
 function setAuthMessage(message, isError = true) {
   $("authMessage").textContent = message;
   $("authMessage").style.color = isError ? "#ffbdc5" : "#8ee4c8";
