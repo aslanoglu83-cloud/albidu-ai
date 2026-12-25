@@ -1,64 +1,55 @@
-async function loadUserProfile(user) {
-  if (!supabaseClient || !user?.id) return;
+async function loadUserSettings() {
+  if (!supabaseClient || !currentUser) return;
+
+  const userId = currentUser.id;
+
+  if (settingsLoadedFor === userId) return;
+
+  settingsLoadedFor = userId;
 
   try {
     const { data, error } = await supabaseClient
-      .from("profiles")
-      .select("full_name,avatar_url")
-      .eq("id", user.id)
+      .from("user_settings")
+      .select("settings")
+      .eq("user_id", userId)
       .maybeSingle();
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== user.id) return;
+    if (!currentUser || currentUser.id !== userId) return;
 
-    const metadata = user.user_metadata || {};
+    userSettings = {
+      ...structuredClone(DEFAULT_SETTINGS),
+      ...(data?.settings || {})
+    };
 
-    const fullName =
-      data?.full_name ||
-      metadata.full_name ||
-      metadata.name ||
-      "";
-
-    const displayName =
-      userSettings.account?.displayName ||
-      metadata.display_name ||
-      metadata.nickname ||
-      fullName ||
-      user.email?.split("@")[0] ||
-      "AlBiDu AI hesabı";
-
-    userSettings.account.fullName = fullName;
-    userSettings.account.displayName = displayName;
-
-    $("userDisplayName").textContent = displayName;
-
-    const avatarUrl =
-      data?.avatar_url ||
-      metadata.avatar_url ||
-      metadata.picture ||
-      "";
-
-    const image = $("userAvatarImage");
-    const initials = $("userAvatarInitials");
-
-    initials.textContent = displayName.trim().charAt(0).toLocaleUpperCase("tr-TR");
-
-    if (avatarUrl) {
-      image.onerror = () => {
-        image.hidden = true;
-        initials.hidden = false;
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      userSettings[key] = {
+        ...structuredClone(DEFAULT_SETTINGS[key]),
+        ...(data?.settings?.[key] || {})
       };
-
-      image.src = avatarUrl;
-      image.hidden = false;
-      initials.hidden = true;
-    } else {
-      image.removeAttribute("src");
-      image.hidden = true;
-      initials.hidden = false;
     }
 
+    await loadUserProfile(currentUser);
+
+    if (!currentUser || currentUser.id !== userId) return;
+
+    renderSettingsControls();
+    applyAppearance();
+
+    setSettingsStatus(
+      data
+        ? "Ayarlar hesabınızdan yüklendi."
+        : "Varsayılan ayarlar yüklendi."
+    );
+
   } catch (error) {
-    console.error("PROFILE_LOAD_ERROR:", error);
+    settingsLoadedFor = null;
+
+    console.error("SETTINGS_LOAD_ERROR:", error);
+
+    setSettingsStatus(
+      "Ayarlar yüklenemedi: " + (error.message || "Bilinmeyen hata"),
+      true
+    );
   }
 }
