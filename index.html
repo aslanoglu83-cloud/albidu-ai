@@ -612,18 +612,7 @@ function openConversation(id) {
 }
 
 function newConversation() {
-  activeConversationId = createConversationId();
-  currentMessages = [];
-
-  $("messages").innerHTML = "";
-  $("welcome").classList.remove("hidden");
-  $("status").textContent = "";
-
-  saveConversation();
-  renderHistory();
-  $("prompt").focus();
-}
-
+  
   activeConversationId = Date.now().toString();
   currentMessages = [];
   $("messages").innerHTML = "";
