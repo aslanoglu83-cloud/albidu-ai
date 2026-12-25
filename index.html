@@ -1,3 +1,4 @@
+
 async function saveUserSettings() {
   if (!supabaseClient || !currentUser) {
     setSettingsStatus("Kaydetmek için giriş yapın.", true);
@@ -7,18 +8,25 @@ async function saveUserSettings() {
   const userId = currentUser.id;
 
   clearTimeout(settingsSaveTimer);
-  setSettingsStatus("Profil ve ayarlar kaydediliyor…");
+  setSettingsStatus("Ayarlar kaydediliyor…");
 
   try {
-    const fullName = String(
-      userSettings.account.fullName || ""
-    ).trim();
+    // Kullanıcı ayarlarının güvenli kopyasını oluştur.
+    const account = userSettings.account || {};
 
-    const displayName = String(
-      userSettings.account.displayName || ""
-    ).trim();
+    const fullName = String(account.fullName || "").trim();
+    const displayName = String(account.displayName || "").trim();
 
-    // 1. Profil bilgilerini profiles tablosuna kaydet.
+    const settingsPayload = {
+      ...userSettings,
+      account: {
+        ...account,
+        fullName,
+        displayName
+      }
+    };
+
+    // Önce profil kaydını gerçekleştir.
     const { error: profileError } = await supabaseClient
       .from("profiles")
       .upsert({
@@ -31,14 +39,15 @@ async function saveUserSettings() {
 
     if (profileError) throw profileError;
 
+    // İşlem sırasında hesap değişmişse devam etme.
     if (!currentUser || currentUser.id !== userId) return;
 
-    // 2. Tüm kullanıcı ayarlarını kaydet.
+    // Ardından kullanıcı ayarlarını kaydet.
     const { error: settingsError } = await supabaseClient
       .from("user_settings")
       .upsert({
         user_id: userId,
-        settings: userSettings,
+        settings: settingsPayload,
         updated_at: new Date().toISOString()
       }, {
         onConflict: "user_id"
@@ -46,12 +55,19 @@ async function saveUserSettings() {
 
     if (settingsError) throw settingsError;
 
-    // 3. Kenar çubuğundaki görünen adı güncelle.
-    $("userDisplayName").textContent =
-      displayName ||
-      fullName ||
-      currentUser.email?.split("@")[0] ||
-      "AlBiDu AI hesabı";
+    // Bellekteki ayarları güncelle.
+    userSettings = settingsPayload;
+
+    // Kenar çubuğundaki kullanıcı adını güncelle.
+    const nameElement = $("userDisplayName");
+
+    if (nameElement) {
+      nameElement.textContent =
+        displayName ||
+        fullName ||
+        currentUser.email?.split("@")[0] ||
+        "AlBiDu AI hesabı";
+    }
 
     setSettingsStatus("Profil ve ayarlar başarıyla kaydedildi.");
 
@@ -59,7 +75,8 @@ async function saveUserSettings() {
     console.error("PROFILE_SETTINGS_SAVE_ERROR:", error);
 
     setSettingsStatus(
-      "Kaydetme başarısız: " + (error.message || "Bilinmeyen hata"),
+      "Kaydetme başarısız: " +
+      (error?.message || "Bilinmeyen hata"),
       true
     );
   }
