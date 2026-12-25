@@ -1,83 +1,69 @@
 
-async function saveUserSettings() {
-  if (!supabaseClient || !currentUser) {
-    setSettingsStatus("Kaydetmek için giriş yapın.", true);
-    return;
-  }
-
-  const userId = currentUser.id;
-
-  clearTimeout(settingsSaveTimer);
-  setSettingsStatus("Ayarlar kaydediliyor…");
+async function loadUserProfile(user) {
+  if (!supabaseClient || !user?.id) return;
 
   try {
-    // Kullanıcı ayarlarının güvenli kopyasını oluştur.
-    const account = userSettings.account || {};
-
-    const fullName = String(account.fullName || "").trim();
-    const displayName = String(account.displayName || "").trim();
-
-    const settingsPayload = {
-      ...userSettings,
-      account: {
-        ...account,
-        fullName,
-        displayName
-      }
-    };
-
-    // Önce profil kaydını gerçekleştir.
-    const { error: profileError } = await supabaseClient
+    const { data, error } = await supabaseClient
       .from("profiles")
-      .upsert({
-        id: userId,
-        full_name: fullName,
-        updated_at: new Date().toISOString()
-      }, {
-        onConflict: "id"
-      });
+      .select("full_name,avatar_url")
+      .eq("id", user.id)
+      .maybeSingle();
 
-    if (profileError) throw profileError;
+    if (error) throw error;
+    if (!currentUser || currentUser.id !== user.id) return;
 
-    // İşlem sırasında hesap değişmişse devam etme.
-    if (!currentUser || currentUser.id !== userId) return;
+    const metadata = user.user_metadata || {};
 
-    // Ardından kullanıcı ayarlarını kaydet.
-    const { error: settingsError } = await supabaseClient
-      .from("user_settings")
-      .upsert({
-        user_id: userId,
-        settings: settingsPayload,
-        updated_at: new Date().toISOString()
-      }, {
-        onConflict: "user_id"
-      });
+    const fullName =
+      data?.full_name ||
+      metadata.full_name ||
+      metadata.name ||
+      "";
 
-    if (settingsError) throw settingsError;
+    const displayName =
+      userSettings.account?.displayName ||
+      metadata.display_name ||
+      metadata.nickname ||
+      fullName ||
+      user.email?.split("@")[0] ||
+      "AlBiDu AI hesabı";
 
-    // Bellekteki ayarları güncelle.
-    userSettings = settingsPayload;
+    userSettings.account ||= {};
+    userSettings.account.fullName = fullName;
+    userSettings.account.displayName = displayName;
 
-    // Kenar çubuğundaki kullanıcı adını güncelle.
     const nameElement = $("userDisplayName");
+    if (nameElement) nameElement.textContent = displayName;
 
-    if (nameElement) {
-      nameElement.textContent =
-        displayName ||
-        fullName ||
-        currentUser.email?.split("@")[0] ||
-        "AlBiDu AI hesabı";
+    const image = $("userAvatarImage");
+    const initials = $("userAvatarInitials");
+
+    if (!image || !initials) return;
+
+    initials.textContent =
+      displayName.trim().charAt(0).toLocaleUpperCase("tr-TR");
+
+    const avatarUrl =
+      data?.avatar_url ||
+      metadata.avatar_url ||
+      metadata.picture ||
+      "";
+
+    if (avatarUrl) {
+      image.onerror = () => {
+        image.hidden = true;
+        initials.hidden = false;
+      };
+
+      image.src = avatarUrl;
+      image.hidden = false;
+      initials.hidden = true;
+    } else {
+      image.removeAttribute("src");
+      image.hidden = true;
+      initials.hidden = false;
     }
-
-    setSettingsStatus("Profil ve ayarlar başarıyla kaydedildi.");
-
   } catch (error) {
-    console.error("PROFILE_SETTINGS_SAVE_ERROR:", error);
-
-    setSettingsStatus(
-      "Kaydetme başarısız: " +
-      (error?.message || "Bilinmeyen hata"),
-      true
-    );
+    console.error("PROFILE_LOAD_ERROR:", error);
   }
 }
