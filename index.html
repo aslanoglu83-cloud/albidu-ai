@@ -9,7 +9,7 @@
 <style>
 :root{--bg:#071329;--panel:#0d1b35;--panel2:#122545;--line:#263d60;--text:#edf4ff;--muted:#9db0cc;--accent:#8b7cff;--cyan:#55d3d0;--danger:#ff9ba5}
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(circle at 80% 0%,#17244d 0,transparent 35%),var(--bg);color:var(--text)}button,input,textarea{font:inherit}button{cursor:pointer;color:inherit}
-.app{height:100dvh;display:grid;grid-template-columns:270px minmax(0,1fr);overflow:hidden}.sidebar{background:rgba(7,17,36,.96);border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:0}.brand{display:flex;align-items:center;gap:11px;padding:5px 3px 15px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#071329;font-weight:900;font-size:19px}.brand strong{font-size:19px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.primary,.secondary,.icon-btn{border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--panel2);padding:11px 13px}.primary{background:linear-gradient(120deg,#7669ed,#459be5);border:0;font-weight:700}.primary:disabled{opacity:.55}.nav-list{display:grid;gap:4px}.nav-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 11px;border:1px solid transparent;border-radius:10px;background:transparent;color:#d4e0f2;text-align:left;font-size:13px}.nav-item:hover,.nav-item.active{background:#142747;border-color:#263d60}.nav-icon{width:20px;display:inline-grid;place-items:center;color:#aebfe0;font-size:16px}.nav-label{flex:1}.nav-divider{height:1px;background:var(--line);margin:8px 2px}.sidebar.collapsed{width:76px;padding:15px 10px}.sidebar.collapsed .brand-copy,.sidebar.collapsed .nav-label,.sidebar.collapsed .sidebar-bottom .user-chip,.sidebar.collapsed .sidebar-bottom #logoutBtn,.sidebar.collapsed .nav-caption{display:none}.sidebar.collapsed .brand{justify-content:center}.sidebar.collapsed .nav-item{justify-content:center;padding:11px 5px}.sidebar.collapsed .nav-icon{font-size:18px}.app.sidebar-is-collapsed{grid-template-columns:76px minmax(0,1fr)}.workspace-panel{width:300px;flex:0 0 300px;border-left:1px solid var(--line);background:#0a1931;padding:20px;overflow:auto}.workspace-panel.hidden{display:none}.workspace-panel h3{margin:0 0 8px}.workspace-panel p{color:var(--muted);font-size:13px;line-height:1.6}.workspace-panel input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#08162d;color:var(--text)}.main-content{display:flex;flex:1;min-height:0;min-width:0}.main-content .main{flex:1;min-width:0}.top-actions button{white-space:nowrap}.top-actions .icon-btn{padding:9px 11px}.sidebar-section{color:#7186a7;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:8px 4px 0}.history{overflow:auto;display:flex;flex-direction:column;gap:5px}.history button{background:transparent;border:0;color:#c9d6ea;text-align:left;padding:10px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.history button:hover,.secondary:hover,.icon-btn:hover{background:#1a3155}.sidebar-bottom{margin-top:auto;display:grid;gap:9px}.user-chip{border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.app{height:100dvh;display:grid;grid-template-columns:270px minmax(0,1fr);overflow:hidden}.sidebar{background:rgba(7,17,36,.96);border-right:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:0}.brand{display:flex;align-items:center;gap:11px;padding:5px 3px 15px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;color:#071329;font-weight:900;font-size:19px}.brand strong{font-size:19px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.primary,.secondary,.icon-btn{border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--panel2);padding:11px 13px}.primary{background:linear-gradient(120deg,#7669ed,#459be5);border:0;font-weight:700}.primary:disabled{opacity:.55}.nav-list{display:grid;gap:4px}.nav-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 11px;border:1px solid transparent;border-radius:10px;background:transparent;color:#d4e0f2;text-align:left;font-size:13px}.nav-item:hover,.nav-item.active{background:#142747;border-color:#263d60}.nav-icon{width:20px;display:inline-grid;place-items:center;color:#aebfe0;font-size:16px}.nav-label{flex:1}.nav-divider{height:1px;background:var(--line);margin:8px 2px}.sidebar.collapsed{width:76px;padding:15px 10px}.sidebar.collapsed .brand-copy,.sidebar.collapsed .nav-label,.sidebar.collapsed .sidebar-bottom .user-chip,.sidebar.collapsed .sidebar-bottom .user-profile,.sidebar.collapsed .sidebar-bottom #logoutBtn,.sidebar.collapsed .nav-caption{display:none}.sidebar.collapsed .brand{justify-content:center}.sidebar.collapsed .nav-item{justify-content:center;padding:11px 5px}.sidebar.collapsed .nav-icon{font-size:18px}.app.sidebar-is-collapsed{grid-template-columns:76px minmax(0,1fr)}.workspace-panel{width:300px;flex:0 0 300px;border-left:1px solid var(--line);background:#0a1931;padding:20px;overflow:auto}.workspace-panel.hidden{display:none}.workspace-panel h3{margin:0 0 8px}.workspace-panel p{color:var(--muted);font-size:13px;line-height:1.6}.workspace-panel input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#08162d;color:var(--text)}.main-content{display:flex;flex:1;min-height:0;min-width:0}.main-content .main{flex:1;min-width:0}.top-actions button{white-space:nowrap}.top-actions .icon-btn{padding:9px 11px}.sidebar-section{color:#7186a7;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:8px 4px 0}.history{overflow:auto;display:flex;flex-direction:column;gap:5px}.history button{background:transparent;border:0;color:#c9d6ea;text-align:left;padding:10px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.history button:hover,.secondary:hover,.icon-btn:hover{background:#1a3155}.sidebar-bottom{margin-top:auto;display:grid;gap:9px}.user-chip{border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.user-profile{display:flex;align-items:center;gap:10px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:9px;background:#0b1a33}.user-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,#8b7cff,#55d3d0);color:#071329;font-weight:850}.user-avatar img{width:100%;height:100%;object-fit:cover;display:block}.user-profile-info{min-width:0;flex:1}.user-profile-info strong{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}.user-profile-info small{display:block;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.user-profile .logout-mini{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:9px;background:#172b4c;color:var(--text)}
 .main{min-width:0;display:flex;flex-direction:column;height:100dvh}.topbar{height:66px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#08162de8}.topbar-title{font-weight:750}.top-actions{display:flex;gap:8px;align-items:center}.mobile-menu{display:none}.chat{flex:1;overflow:auto;padding:26px 18px 18px;scroll-behavior:smooth}.welcome{max-width:760px;margin:8vh auto 0;text-align:center}.orb{width:64px;height:64px;border-radius:22px;margin:0 auto 18px;background:linear-gradient(135deg,#7d70f5,#52d1cb);display:grid;place-items:center;color:#081329;font-size:27px;font-weight:900}.welcome h1{font-size:clamp(25px,4vw,38px);margin:0 0 12px}.welcome p{color:var(--muted);line-height:1.65;margin:0 auto 24px;max-width:590px}.suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:650px;margin:auto}.suggestions button{background:#0d1d39;border:1px solid var(--line);border-radius:14px;color:#dce7f7;padding:14px;text-align:left}.suggestions button:hover{border-color:var(--accent)}.messages{max-width:850px;margin:0 auto;display:flex;flex-direction:column;gap:18px}.message{display:flex;gap:12px;align-items:flex-start}.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:11px;background:#1a3154;display:grid;place-items:center;font-size:13px;font-weight:800}.message.user{flex-direction:row-reverse}.message.user .avatar{background:#6258c8}.bubble{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 13px;max-width:min(85%,760px);border-radius:14px;background:#10213e;border:1px solid #233c60}.message.user .bubble{background:#29275c;border-color:#514b9b}.composer-wrap{position:relative;padding:12px 18px 18px;background:linear-gradient(transparent,#071329 25%)}.composer{position:relative;max-width:850px;margin:auto;border:1px solid #2a4267;background:#0e1e39;border-radius:18px;padding:10px;box-shadow:0 12px 45px #0004}.input-row{display:flex;align-items:flex-end;gap:8px}.composer textarea{display:block;flex:1;min-width:0;resize:none;min-height:46px;max-height:180px;background:transparent;border:0;outline:0;color:var(--text);padding:9px;line-height:1.5}.composer textarea::placeholder{color:#8297b7}.action-btn{width:42px;height:42px;flex:0 0 42px;border:1px solid var(--line);border-radius:12px;background:#172b4c;font-size:19px}.send-btn{background:linear-gradient(135deg,#8b7cff,#54c9ca);border:0;color:#071329;font-weight:900}.send-btn:disabled{opacity:.45;cursor:not-allowed}.composer-note{text-align:center;color:#8297b7;font-size:10px;padding-top:7px}.menu{display:none;position:absolute;bottom:calc(100% + 9px);left:10px;width:230px;padding:8px;background:#142442;border:1px solid var(--line);border-radius:15px;box-shadow:0 12px 35px #0008;z-index:8}.menu.open{display:block}.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:0;border-radius:10px;background:transparent;text-align:left;font-size:14px}.menu button:hover{background:#263b60}.menu-divider{height:1px;background:var(--line);margin:5px}
 .auth-overlay{position:fixed;inset:0;z-index:30;background:#030a18ed;display:grid;place-items:center;padding:18px}.auth-overlay.hidden{display:none}.hidden{display:none!important}.auth-card{width:min(430px,100%);background:#0d1b35;border:1px solid #294064;border-radius:22px;padding:25px;box-shadow:0 25px 90px #0009}.auth-brand{text-align:center;margin-bottom:18px}.auth-brand .logo{margin:0 auto 12px}.auth-brand h2{margin:0 0 6px}.auth-brand p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:18px 0}.auth-tabs button{padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a172e;color:var(--muted)}.auth-tabs button.active{background:#28366a;color:white;border-color:#6e70db}.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:12px;color:#b8c8df}.field input{width:100%;padding:12px 13px;border-radius:11px;border:1px solid #2b4265;background:#08162d;color:white;outline:0}.field input:focus{border-color:var(--accent)}.auth-submit{width:100%;margin-top:8px;padding:13px}.auth-message{min-height:20px;color:#ffbdc5;font-size:12px;line-height:1.5;margin-top:12px}.auth-note{color:#8196b5;font-size:11px;line-height:1.5;text-align:center;margin-top:12px}.status{max-width:850px;margin:0 auto;color:#a9bad4;font-size:12px;min-height:18px;padding:4px 18px 8px}#cameraInput,#photoInput,#fileInput{display:none}
 @media(max-width:900px){.workspace-panel{position:fixed;z-index:19;right:0;top:66px;bottom:0;width:min(320px,90vw);box-shadow:-20px 0 50px #0007}}
@@ -72,8 +72,11 @@ html[data-theme="light"] .setting-control input,html[data-theme="light"] .settin
     <div class="sidebar-bottom">
       <button class="nav-item" id="settingsOpen"><span class="nav-icon">⚙</span><span class="nav-label">Ayarlar</span></button>
       <button class="nav-item" id="collapseSidebar" title="Kenar çubuğunu gizle"><span class="nav-icon">⇤</span><span class="nav-label">Kenar çubuğunu gizle</span></button>
-      <div class="user-chip" id="userEmail">Oturum kontrol ediliyor…</div>
-      <button class="secondary" id="logoutBtn">Oturumu kapat</button>
+      <div class="user-profile" id="userProfile">
+        <div class="user-avatar"><img id="userAvatarImage" alt="Profil fotoğrafı" hidden><span id="userAvatarInitials">A</span></div>
+        <div class="user-profile-info"><strong id="userDisplayName">AlBiDu AI hesabı</strong><small id="userEmail">Oturum kontrol ediliyor…</small></div>
+        <button class="logout-mini" id="logoutBtn" type="button" title="Oturumu kapat" aria-label="Oturumu kapat">↪</button>
+      </div>
     </div>
   </aside>
   <div class="main-content">
@@ -252,14 +255,61 @@ function setAuthMode(mode) {
   $("authPassword").autocomplete = mode === "login" ? "current-password" : "new-password";
   setAuthMessage("");
 }
+async function loadUserProfile(user) {
+  if (!supabaseClient || !user?.id) return;
+  try {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .select("full_name,avatar_url")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!currentUser || currentUser.id !== user.id || !data) return;
+    const name = data.full_name || user.user_metadata?.full_name || user.user_metadata?.name;
+    const avatarUrl = data.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture;
+    if (name) $("userDisplayName").textContent = name;
+    if (avatarUrl) {
+      const image = $("userAvatarImage");
+      image.onerror = () => { image.hidden = true; $("userAvatarInitials").hidden = false; };
+      image.src = avatarUrl;
+      image.hidden = false;
+      $("userAvatarInitials").hidden = true;
+    }
+  } catch (error) {
+    // Profil tablosu okunamasa da oturum, e-posta ve varsayılan avatar çalışmaya devam eder.
+    console.warn("Profil bilgileri yüklenemedi:", error.message || error);
+  }
+}
+
 function updateUser(user) {
   currentUser = user || null;
-  $("userEmail").textContent = user?.email || "Oturum açılmadı";
+  const email = user?.email || "Oturum açılmadı";
+  const metadata = user?.user_metadata || {};
+  const providerData = (user?.identities || []).map(item => item.identity_data || {});
+  const avatarUrl = metadata.avatar_url || metadata.picture || metadata.photo_url ||
+    providerData.map(item => item.avatar_url || item.picture || item.photo_url).find(Boolean) || "";
+  const displayName = metadata.full_name || metadata.name || metadata.display_name ||
+    (user?.email ? user.email.split("@")[0] : "AlBiDu AI hesabı");
+  $("userEmail").textContent = email;
+  $("userDisplayName").textContent = displayName;
+  $("userAvatarInitials").textContent = (displayName || email || "A").trim().charAt(0).toLocaleUpperCase("tr-TR");
+  const avatarImage = $("userAvatarImage");
+  avatarImage.onerror = () => { avatarImage.hidden = true; $("userAvatarInitials").hidden = false; };
+  if (avatarUrl) {
+    avatarImage.src = avatarUrl;
+    avatarImage.hidden = false;
+    $("userAvatarInitials").hidden = true;
+  } else {
+    avatarImage.removeAttribute("src");
+    avatarImage.hidden = true;
+    $("userAvatarInitials").hidden = false;
+  }
   if (user) {
     hideAuth();
     loadConversations();
     settingsLoadedFor=null;
     loadUserSettings();
+    loadUserProfile(user);
   } else {
     settingsLoadedFor=null;
     showAuth();
