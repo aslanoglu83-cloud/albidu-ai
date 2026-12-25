@@ -1,4 +1,8 @@
 
+/* =====================================================
+   ALBIDU AI - PROFİL VE KULLANICI AYARLARI
+   ===================================================== */
+
 async function loadUserProfile(user) {
   if (!supabaseClient || !user?.id) return;
 
@@ -63,7 +67,75 @@ async function loadUserProfile(user) {
       image.hidden = true;
       initials.hidden = false;
     }
+
   } catch (error) {
     console.error("PROFILE_LOAD_ERROR:", error);
+  }
+}
+
+
+async function loadUserSettings() {
+  if (!supabaseClient || !currentUser) return;
+
+  const userId = currentUser.id;
+
+  if (settingsLoadedFor === userId) return;
+
+  settingsLoadedFor = userId;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("user_settings")
+      .select("settings")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!currentUser || currentUser.id !== userId) return;
+
+    const savedSettings = data?.settings || {};
+
+    userSettings = structuredClone(DEFAULT_SETTINGS);
+
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (
+        DEFAULT_SETTINGS[key] &&
+        typeof DEFAULT_SETTINGS[key] === "object" &&
+        !Array.isArray(DEFAULT_SETTINGS[key])
+      ) {
+        userSettings[key] = {
+          ...structuredClone(DEFAULT_SETTINGS[key]),
+          ...(savedSettings[key] || {})
+        };
+      } else if (key in savedSettings) {
+        userSettings[key] = savedSettings[key];
+      }
+    }
+
+    userSettings.account ||= {};
+
+    await loadUserProfile(currentUser);
+
+    if (!currentUser || currentUser.id !== userId) return;
+
+    renderSettingsControls();
+    applyAppearance();
+
+    setSettingsStatus(
+      data
+        ? "Ayarlar hesabınızdan yüklendi."
+        : "Varsayılan ayarlar yüklendi."
+    );
+
+  } catch (error) {
+    settingsLoadedFor = null;
+
+    console.error("SETTINGS_LOAD_ERROR:", error);
+
+    setSettingsStatus(
+      "Ayarlar yüklenemedi: " +
+      (error.message || "Bilinmeyen hata"),
+      true
+    );
   }
 }
