@@ -1,10 +1,14 @@
-
 /* =========================================================
    ALBIDU AI - FAZ 1
    SUPABASE HESAP BAZLI KALICI SOHBET SİSTEMİ
+   DÜZELTİLMİŞ SÜRÜM
    ========================================================= */
 
 "use strict";
+
+/* =========================================================
+   BAĞLANTI AYARLARI
+   ========================================================= */
 
 const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
@@ -12,32 +16,100 @@ const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
 
 const $ = id => document.getElementById(id);
 
+/* =========================================================
+   UYGULAMA DURUMU
+   ========================================================= */
+
 let supabaseClient = null;
 let authMode = "login";
 let currentUser = null;
 let currentMessages = [];
 let conversations = [];
 let activeConversationId = null;
+
 let persistedMessageIds = new Set();
+
 let isSending = false;
 let authGeneration = 0;
+let conversationLoadGeneration = 0;
+let loadedUserId = null;
+let activeRequestController = null;
+
+/* =========================================================
+   GENEL YARDIMCILAR
+   ========================================================= */
 
 function setStatus(message) {
-  $("status").textContent = message || "";
+  const element = $("status");
+  if (element) element.textContent = message || "";
 }
 
 function setAuthMessage(message, isError = true) {
-  $("authMessage").textContent = message;
-  $("authMessage").style.color = isError ? "#ffbdc5" : "#8ee4c8";
+  const element = $("authMessage");
+
+  if (!element) return;
+
+  element.textContent = message || "";
+  element.style.color = isError ? "#ffbdc5" : "#8ee4c8";
 }
 
 function showAuth() {
-  $("authOverlay").classList.remove("hidden");
+  $("authOverlay")?.classList.remove("hidden");
 }
 
 function hideAuth() {
-  $("authOverlay").classList.add("hidden");
+  $("authOverlay")?.classList.add("hidden");
 }
+
+function makeId() {
+  if (!window.crypto || !window.crypto.randomUUID) {
+    throw new Error(
+      "Güvenli kimlik üretimi desteklenmiyor. Güncel bir tarayıcı kullanın."
+    );
+  }
+
+  return window.crypto.randomUUID();
+}
+
+function isCurrentUser(ownerId) {
+  return Boolean(currentUser && currentUser.id === ownerId);
+}
+
+function resetSendingState() {
+  isSending = false;
+
+  if ($("sendBtn")) {
+    $("sendBtn").disabled = false;
+  }
+}
+
+function clearUserData() {
+  if (activeRequestController) {
+    activeRequestController.abort();
+    activeRequestController = null;
+  }
+
+  conversations = [];
+  currentMessages = [];
+  activeConversationId = null;
+  persistedMessageIds = new Set();
+
+  conversationLoadGeneration++;
+  loadedUserId = null;
+
+  resetSendingState();
+
+  if ($("history")) $("history").innerHTML = "";
+  if ($("messages")) $("messages").innerHTML = "";
+
+  $("welcome")?.classList.remove("hidden");
+
+  setStatus("");
+}
+
+/* =========================================================
+   OTURUM YÖNETİMİ
+   ========================================================= */
 
 function setAuthMode(mode) {
   authMode = mode;
@@ -54,60 +126,69 @@ function setAuthMode(mode) {
   setAuthMessage("");
 }
 
-function makeId() {
-  if (!window.crypto || !window.crypto.randomUUID) {
-    throw new Error("Güvenli kimlik üretimi desteklenmiyor. HTTPS üzerinden güncel bir tarayıcı kullanın.");
-  }
-
-  return window.crypto.randomUUID();
-}
-
-function clearUserData() {
-  conversations = [];
-  currentMessages = [];
-  activeConversationId = null;
-  persistedMessageIds = new Set();
-
-  $("history").innerHTML = "";
-  $("messages").innerHTML = "";
-  $("welcome").classList.remove("hidden");
-
-  setStatus("");
-}
-
 async function updateUser(user) {
-  const generation = ++authGeneration;
+  const nextUser = user || null;
+  const previousUserId = currentUser?.id || null;
+  const nextUserId = nextUser?.id || null;
 
-  currentUser = user || null;
+  currentUser = nextUser;
 
-  const email = user?.email || "Oturum açılmadı";
+  const email = nextUser?.email || "Oturum açılmadı";
 
   $("userEmailText").textContent = email;
-  $("userAvatar").textContent = user?.email
-    ? user.email.trim().charAt(0).toLocaleUpperCase("tr-TR")
+
+  $("userAvatar").textContent = nextUser?.email
+    ? nextUser.email.trim().charAt(0).toLocaleUpperCase("tr-TR")
     : "U";
 
   $("userEmail").title = email;
 
-  if (!user) {
-    clearUserData();
+  if (!nextUser) {
+    if (previousUserId || loadedUserId) {
+      authGeneration++;
+      clearUserData();
+    }
+
     showAuth();
     return;
   }
 
   hideAuth();
+
+  /*
+   * Aynı kullanıcı için tekrar tekrar oturum yükleme
+   * ve açık sohbeti gereksiz yere sıfırlama.
+   */
+
+  if (
+    previousUserId === nextUserId &&
+    loadedUserId === nextUserId
+  ) {
+    return;
+  }
+
+  authGeneration++;
+
+  const generation = authGeneration;
+
   clearUserData();
+
+  currentUser = nextUser;
+  loadedUserId = nextUserId;
 
   await loadConversations(generation);
 }
 
 /* =========================================================
-   KİMLİK DOĞRULAMA
+   SUPABASE BAŞLATMA
    ========================================================= */
 
 async function initAuth() {
   if (!window.supabase) {
-    setAuthMessage("Supabase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.");
+    setAuthMessage(
+      "Supabase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin."
+    );
+
     showAuth();
     return;
   }
@@ -118,20 +199,27 @@ async function initAuth() {
       SUPABASE_KEY
     );
 
-    const { data, error } = await supabaseClient.auth.getSession();
+    const { data, error } =
+      await supabaseClient.auth.getSession();
 
     if (error) throw error;
 
     await updateUser(data.session?.user || null);
 
-    supabaseClient.auth.onAuthStateChange((_event, session) => {
-      queueMicrotask(() => {
-        updateUser(session?.user || null).catch(error => {
-          console.error("Oturum güncelleme hatası:", error);
-          setStatus("Oturum bilgileri güncellenemedi: " + error.message);
+    supabaseClient.auth.onAuthStateChange(
+      (_event, session) => {
+        queueMicrotask(() => {
+          updateUser(session?.user || null).catch(error => {
+            console.error("Oturum güncelleme hatası:", error);
+
+            setStatus(
+              "Oturum bilgileri güncellenemedi: " +
+              (error.message || "Bilinmeyen hata")
+            );
+          });
         });
-      });
-    });
+      }
+    );
 
   } catch (error) {
     console.error("Supabase başlatma hatası:", error);
@@ -145,6 +233,10 @@ async function initAuth() {
   }
 }
 
+/* =========================================================
+   GİRİŞ VE KAYIT
+   ========================================================= */
+
 $("loginTab").addEventListener("click", () => {
   setAuthMode("login");
 });
@@ -157,7 +249,9 @@ $("authForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   if (!supabaseClient) {
-    setAuthMessage("Supabase bağlantısı hazır değil. Sayfayı yenileyin.");
+    setAuthMessage(
+      "Supabase bağlantısı hazır değil. Sayfayı yenileyin."
+    );
     return;
   }
 
@@ -169,14 +263,20 @@ $("authForm").addEventListener("submit", async event => {
   button.textContent = "İşleniyor…";
 
   try {
+    if (!email || !password) {
+      throw new Error("E-posta ve şifre alanlarını doldurun.");
+    }
+
     if (authMode === "register") {
-      const { data, error } = await supabaseClient.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: "https://aslanoglu83-cloud.github.io/albidu-ai/"
-        }
-      });
+      const { data, error } =
+        await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo:
+              "https://aslanoglu83-cloud.github.io/albidu-ai/"
+          }
+        });
 
       if (error) throw error;
 
@@ -202,23 +302,41 @@ $("authForm").addEventListener("submit", async event => {
     }
 
   } catch (error) {
-    setAuthMessage(error.message || "İşlem tamamlanamadı.");
+    setAuthMessage(
+      error.message || "İşlem tamamlanamadı."
+    );
+
   } finally {
     button.disabled = false;
+
     button.textContent =
-      authMode === "login" ? "Giriş yap" : "Hesap oluştur";
+      authMode === "login"
+        ? "Giriş yap"
+        : "Hesap oluştur";
   }
 });
+
+/* =========================================================
+   ÇIKIŞ
+   ========================================================= */
 
 $("logoutBtn").addEventListener("click", async () => {
   if (!supabaseClient) return;
 
-  const { error } = await supabaseClient.auth.signOut();
+  try {
+    const { error } =
+      await supabaseClient.auth.signOut();
 
-  if (error) {
-    setAuthMessage("Çıkış yapılamadı: " + error.message);
-  } else {
-    clearUserData();
+    if (error) throw error;
+
+    await updateUser(null);
+
+    setAuthMessage("Oturumunuz kapatıldı.", false);
+
+  } catch (error) {
+    setAuthMessage(
+      "Çıkış yapılamadı: " + error.message
+    );
   }
 });
 
@@ -230,18 +348,24 @@ function appendMessage(role, content) {
   $("welcome").classList.add("hidden");
 
   const row = document.createElement("div");
+
   row.className =
-    "message " + (role === "user" ? "user" : "assistant");
+    "message " +
+    (role === "user" ? "user" : "assistant");
 
   const avatar = document.createElement("div");
+
   avatar.className = "avatar";
-  avatar.textContent = role === "user" ? "S" : "A";
+  avatar.textContent =
+    role === "user" ? "S" : "A";
 
   const bubble = document.createElement("div");
+
   bubble.className = "bubble";
-  bubble.textContent = content;
+  bubble.textContent = content || "";
 
   row.append(avatar, bubble);
+
   $("messages").appendChild(row);
 
   $("chat").scrollTop = $("chat").scrollHeight;
@@ -255,15 +379,24 @@ function appendMessage(role, content) {
 
 async function saveConversation() {
   if (!currentUser || !activeConversationId || !supabaseClient) {
-    throw new Error("Sohbet kaydetmek için oturum açmanız gerekiyor.");
+    throw new Error(
+      "Sohbet kaydetmek için oturum açmanız gerekiyor."
+    );
   }
 
   const ownerId = currentUser.id;
   const conversationId = activeConversationId;
 
+  /*
+   * Asenkron işlemler sırasında mesaj dizisinin
+   * değişmesinden etkilenmemek için anlık kopya al.
+   */
+
+  const messageSnapshot = currentMessages.slice();
+
   const firstMessage =
-    currentMessages.find(message => message.role === "user")?.content ||
-    "Yeni sohbet";
+    messageSnapshot.find(message => message.role === "user")
+      ?.content || "Yeni sohbet";
 
   const title =
     firstMessage.replace(/\s+/g, " ").trim().slice(0, 70) ||
@@ -271,23 +404,37 @@ async function saveConversation() {
 
   const now = new Date().toISOString();
 
-  const { error: conversationError } = await supabaseClient
-    .from("conversations")
-    .upsert({
-      id: conversationId,
-      user_id: ownerId,
-      title,
-      updated_at: now
-    }, {
-      onConflict: "id"
-    });
+  const { error: conversationError } =
+    await supabaseClient
+      .from("conversations")
+      .upsert({
+        id: conversationId,
+        user_id: ownerId,
+        title,
+        updated_at: now
+      }, {
+        onConflict: "id"
+      });
 
   if (conversationError) {
     throw conversationError;
   }
 
-  const unsavedMessages = currentMessages.filter(message =>
-    message.id && !persistedMessageIds.has(message.id)
+  /*
+   * Hesap veya sohbet değiştiyse eski işlemle
+   * yeni kullanıcının mesajlarını kaydetme.
+   */
+
+  if (
+    !isCurrentUser(ownerId) ||
+    activeConversationId !== conversationId
+  ) {
+    return;
+  }
+
+  const unsavedMessages = messageSnapshot.filter(message =>
+    message.id &&
+    !persistedMessageIds.has(message.id)
   );
 
   if (unsavedMessages.length > 0) {
@@ -306,9 +453,10 @@ async function saveConversation() {
       };
     });
 
-    const { error: messageError } = await supabaseClient
-      .from("messages")
-      .insert(rows);
+    const { error: messageError } =
+      await supabaseClient
+        .from("messages")
+        .insert(rows);
 
     if (messageError) {
       throw messageError;
@@ -319,8 +467,10 @@ async function saveConversation() {
     });
   }
 
-  if (!currentUser || currentUser.id !== ownerId ||
-      activeConversationId !== conversationId) {
+  if (
+    !isCurrentUser(ownerId) ||
+    activeConversationId !== conversationId
+  ) {
     return;
   }
 
@@ -332,7 +482,7 @@ async function saveConversation() {
     id: conversationId,
     title,
     updated_at: now,
-    messages: currentMessages
+    messages: messageSnapshot
   };
 
   if (existingIndex >= 0) {
@@ -366,21 +516,27 @@ async function loadConversations(generation = authGeneration) {
     .order("updated_at", { ascending: false })
     .limit(100);
 
-  if (generation !== authGeneration ||
-      !currentUser ||
-      currentUser.id !== ownerId) {
+  if (
+    generation !== authGeneration ||
+    !isCurrentUser(ownerId)
+  ) {
     return;
   }
 
   if (error) {
-    console.error("Sohbet geçmişi yüklenemedi:", error);
+    console.error(
+      "Sohbet geçmişi yüklenemedi:",
+      error
+    );
 
     setStatus(
-      "Sohbet geçmişi yüklenemedi: " + error.message
+      "Sohbet geçmişi yüklenemedi: " +
+      error.message
     );
 
     conversations = [];
     renderHistory();
+
     return;
   }
 
@@ -390,11 +546,17 @@ async function loadConversations(generation = authGeneration) {
   }));
 
   renderHistory();
+
   setStatus("");
 }
 
+/* =========================================================
+   SOHBET GEÇMİŞİNİ GÖRÜNTÜLEME
+   ========================================================= */
+
 function renderHistory() {
   const box = $("history");
+
   box.innerHTML = "";
 
   conversations.forEach(conversation => {
@@ -409,12 +571,41 @@ function renderHistory() {
     button.addEventListener("click", () => {
       openConversation(conversation.id).catch(error => {
         console.error(error);
-        setStatus("Sohbet açılamadı: " + error.message);
+
+        setStatus(
+          "Sohbet açılamadı: " + error.message
+        );
       });
     });
 
     box.appendChild(button);
   });
+
+  /*
+   * Arama alanındaki mevcut filtreyi koru.
+   */
+
+  const search = $("historySearch");
+
+  if (search && search.value.trim()) {
+    filterHistory(search.value);
+  }
+}
+
+function filterHistory(value) {
+  const query = value
+    .trim()
+    .toLocaleLowerCase("tr");
+
+  document.querySelectorAll("#history button")
+    .forEach(button => {
+      button.style.display =
+        button.textContent
+          .toLocaleLowerCase("tr")
+          .includes(query)
+          ? "block"
+          : "none";
+    });
 }
 
 /* =========================================================
@@ -422,10 +613,13 @@ function renderHistory() {
    ========================================================= */
 
 async function openConversation(id) {
-  if (!currentUser || !supabaseClient || isSending) return;
+  if (!currentUser || !supabaseClient || isSending) {
+    return;
+  }
 
   const ownerId = currentUser.id;
   const generation = authGeneration;
+  const requestGeneration = ++conversationLoadGeneration;
 
   setStatus("Sohbet açılıyor…");
 
@@ -436,21 +630,37 @@ async function openConversation(id) {
     .eq("user_id", ownerId)
     .order("created_at", { ascending: true });
 
-  if (generation !== authGeneration ||
-      !currentUser ||
-      currentUser.id !== ownerId) {
+  /*
+   * Daha yeni bir sohbet açma işlemi başladıysa
+   * eski sorgunun sonucunu ekrana uygulama.
+   */
+
+  if (
+    generation !== authGeneration ||
+    requestGeneration !== conversationLoadGeneration ||
+    !isCurrentUser(ownerId)
+  ) {
     return;
   }
 
   if (error) {
     console.error("Sohbet açılamadı:", error);
-    setStatus("Sohbet yüklenemedi: " + error.message);
+
+    setStatus(
+      "Sohbet yüklenemedi: " + error.message
+    );
+
     return;
   }
 
-  const conversation = conversations.find(item => item.id === id);
+  const conversation = conversations.find(
+    item => item.id === id
+  );
 
-  if (!conversation) return;
+  if (!conversation) {
+    setStatus("Sohbet geçmişinde bu kayıt bulunamadı.");
+    return;
+  }
 
   activeConversationId = id;
 
@@ -461,7 +671,7 @@ async function openConversation(id) {
     created_at: row.created_at
   }));
 
-  conversation.messages = currentMessages;
+  conversation.messages = currentMessages.slice();
 
   persistedMessageIds = new Set(
     currentMessages.map(message => message.id)
@@ -479,6 +689,7 @@ async function openConversation(id) {
   });
 
   setStatus("");
+
   $("sidebar").classList.remove("open");
 }
 
@@ -493,9 +704,13 @@ async function newConversation() {
   }
 
   if (isSending) {
-    setStatus("Yanıt hazırlanırken yeni sohbet açılamaz.");
+    setStatus(
+      "Yanıt hazırlanırken yeni sohbet açılamaz."
+    );
     return;
   }
+
+  conversationLoadGeneration++;
 
   activeConversationId = makeId();
   currentMessages = [];
@@ -508,13 +723,55 @@ async function newConversation() {
 
   try {
     await saveConversation();
+
+    if (!currentUser) return;
+
+    $("prompt").focus();
+
   } catch (error) {
-    setStatus("Yeni sohbet kaydedilemedi: " + error.message);
-    console.error(error);
-    return;
+    console.error("Yeni sohbet kaydedilemedi:", error);
+
+    setStatus(
+      "Yeni sohbet kaydedilemedi: " + error.message
+    );
+  }
+}
+
+/* =========================================================
+   YANITTAN METİN ÇIKARMA
+   ========================================================= */
+
+function extractResponseText(value) {
+  if (typeof value === "string") {
+    return value;
   }
 
-  $("prompt").focus();
+  if (!value || typeof value !== "object") {
+    return "";
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(extractResponseText).join("");
+  }
+
+  const candidates = [
+    value.response,
+    value.output_text,
+    value.text,
+    value.content,
+    value.delta,
+    value.choices?.[0]?.delta?.content,
+    value.choices?.[0]?.message?.content,
+    value.message?.content
+  ];
+
+  for (const candidate of candidates) {
+    const result = extractResponseText(candidate);
+
+    if (result) return result;
+  }
+
+  return "";
 }
 
 /* =========================================================
@@ -541,34 +798,56 @@ async function sendMessage() {
 
   const ownerId = currentUser.id;
   const conversationId = activeConversationId;
+  const generation = authGeneration;
 
   input.value = "";
   input.style.height = "auto";
 
-  const previousHistory = currentMessages.slice(-20).map(message => ({
-    role: message.role,
-    content: message.content
-  }));
+  const previousHistory = currentMessages
+    .slice(-20)
+    .map(message => ({
+      role: message.role,
+      content: message.content
+    }));
 
-  currentMessages.push({
+  const userMessage = {
     id: makeId(),
     role: "user",
     content: prompt,
     created_at: new Date().toISOString()
-  });
+  };
+
+  currentMessages.push(userMessage);
 
   appendMessage("user", prompt);
 
+  /*
+   * Önce kullanıcı mesajı veritabanına kaydedilir.
+   * Kayıt başarısızsa Worker çağrısı yapılmaz.
+   */
+
   try {
     await saveConversation();
+
   } catch (error) {
+    console.error("Mesaj kayıt hatası:", error);
+
     setStatus(
-      "Mesaj veritabanına kaydedilemedi. Yapay zekâ isteği gönderilmedi. " +
+      "Mesaj veritabanına kaydedilemedi. " +
+      "Yapay zekâ isteği gönderilmedi. " +
       error.message
     );
 
-    isSending = false;
-    $("sendBtn").disabled = false;
+    resetSendingState();
+    return;
+  }
+
+  if (
+    generation !== authGeneration ||
+    !isCurrentUser(ownerId) ||
+    activeConversationId !== conversationId
+  ) {
+    resetSendingState();
     return;
   }
 
@@ -577,6 +856,10 @@ async function sendMessage() {
   setStatus("AlBiDu AI yanıt hazırlıyor…");
 
   let answer = "";
+
+  const controller = new AbortController();
+
+  activeRequestController = controller;
 
   try {
     const {
@@ -587,122 +870,202 @@ async function sendMessage() {
     if (sessionError) throw sessionError;
 
     if (!session?.access_token) {
-      throw new Error("Oturum bulunamadı. Lütfen yeniden giriş yapın.");
+      throw new Error(
+        "Oturum bulunamadı. Lütfen yeniden giriş yapın."
+      );
     }
 
-    if (!currentUser || currentUser.id !== ownerId) {
-      throw new Error("Oturum değişti. İstek iptal edildi.");
+    if (
+      generation !== authGeneration ||
+      !isCurrentUser(ownerId)
+    ) {
+      throw new Error(
+        "Oturum değişti. İstek iptal edildi."
+      );
     }
 
     const response = await fetch(API_URL, {
       method: "POST",
+
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer " + session.access_token
       },
+
       body: JSON.stringify({
         message: prompt,
         history: previousHistory,
         memory: ""
-      })
+      }),
+
+      signal: controller.signal
     });
 
     if (!response.ok) {
-      let detail = "Sunucu isteği başarısız oldu (" + response.status + ").";
+      let detail =
+        "Sunucu isteği başarısız oldu (" +
+        response.status +
+        ").";
 
       try {
         const result = await response.json();
-        detail = result.error || result.message || detail;
+
+        detail =
+          result.error ||
+          result.message ||
+          detail;
+
       } catch (_) {}
 
       throw new Error(detail);
     }
 
+    if (
+      generation !== authGeneration ||
+      !isCurrentUser(ownerId)
+    ) {
+      throw new Error(
+        "Oturum değişti. İstek iptal edildi."
+      );
+    }
+
     if (!response.body) {
-      throw new Error("Sunucudan yanıt akışı alınamadı.");
+      throw new Error(
+        "Sunucudan yanıt akışı alınamadı."
+      );
     }
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
+    const contentType =
+      response.headers.get("content-type") || "";
 
-    let buffer = "";
+    /*
+     * JSON yanıtı desteği.
+     */
 
-    function handleSSE(eventText) {
-      const dataText = eventText
-        .split(/\r?\n/)
-        .filter(line => line.startsWith("data:"))
-        .map(line => line.slice(5).trim())
-        .join("\n");
+    if (contentType.includes("application/json")) {
+      const result = await response.json();
 
-      if (!dataText || dataText === "[DONE]") return;
+      answer = extractResponseText(result);
 
-      const item = JSON.parse(dataText);
-
-      if (item.error) {
-        throw new Error(item.error);
-      }
-
-      const piece =
-        item.response ??
-        item.content ??
-        item.text ??
-        item.delta ??
-        item.choices?.[0]?.delta?.content ??
-        "";
-
-      if (typeof piece === "string" && piece) {
-        answer += piece;
+      if (answer) {
         answerBubble.textContent = answer;
-        $("chat").scrollTop = $("chat").scrollHeight;
       }
-    }
 
-    while (true) {
-      const { value, done } = await reader.read();
+    } else {
+      /*
+       * Server-Sent Events (SSE) desteği.
+       */
 
-      if (done) break;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
 
-      buffer += decoder.decode(value, { stream: true });
+      let buffer = "";
 
-      const events = buffer.split(/\r?\n\r?\n/);
-      buffer = events.pop() || "";
+      function handleSSE(eventText) {
+        const dataText = eventText
+          .split(/\r?\n/)
+          .filter(line => line.startsWith("data:"))
+          .map(line => line.slice(5).trim())
+          .join("\n");
 
-      for (const eventText of events) {
-        if (!eventText.trim()) continue;
+        if (!dataText || dataText === "[DONE]") {
+          return;
+        }
 
+        const item = JSON.parse(dataText);
+
+        if (item.error) {
+          throw new Error(item.error);
+        }
+
+        const piece = extractResponseText(item);
+
+        if (piece) {
+          answer += piece;
+
+          answerBubble.textContent = answer;
+
+          $("chat").scrollTop =
+            $("chat").scrollHeight;
+        }
+      }
+
+      while (true) {
+        const { value, done } = await reader.read();
+
+        if (done) break;
+
+        if (
+          generation !== authGeneration ||
+          !isCurrentUser(ownerId) ||
+          activeConversationId !== conversationId
+        ) {
+          await reader.cancel();
+          throw new Error(
+            "Oturum veya sohbet değişti. İstek iptal edildi."
+          );
+        }
+
+        buffer += decoder.decode(value, {
+          stream: true
+        });
+
+        const events = buffer.split(/\r?\n\r?\n/);
+
+        buffer = events.pop() || "";
+
+        for (const eventText of events) {
+          if (!eventText.trim()) continue;
+
+          try {
+            handleSSE(eventText);
+
+          } catch (error) {
+            if (!(error instanceof SyntaxError)) {
+              throw error;
+            }
+          }
+        }
+      }
+
+      buffer += decoder.decode();
+
+      if (buffer.trim()) {
         try {
-          handleSSE(eventText);
+          handleSSE(buffer);
+
         } catch (error) {
-          if (!(error instanceof SyntaxError)) throw error;
+          if (!(error instanceof SyntaxError)) {
+            throw error;
+          }
         }
       }
     }
 
-    buffer += decoder.decode();
-
-    if (buffer.trim()) {
-      try {
-        handleSSE(buffer);
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-      }
+    if (!answer.trim()) {
+      throw new Error(
+        "Sunucudan okunabilir yanıt alınamadı."
+      );
     }
 
-    if (!answer) {
-      throw new Error("Sunucudan okunabilir yanıt alınamadı.");
+    if (
+      generation !== authGeneration ||
+      !isCurrentUser(ownerId) ||
+      activeConversationId !== conversationId
+    ) {
+      throw new Error(
+        "Oturum veya sohbet değişti. Yanıt kaydedilmedi."
+      );
     }
 
-    if (!currentUser || currentUser.id !== ownerId ||
-        activeConversationId !== conversationId) {
-      throw new Error("Oturum veya sohbet değişti. Yanıt kaydedilmedi.");
-    }
-
-    currentMessages.push({
+    const assistantMessage = {
       id: makeId(),
       role: "assistant",
       content: answer,
       created_at: new Date().toISOString()
-    });
+    };
+
+    currentMessages.push(assistantMessage);
 
     await saveConversation();
 
@@ -711,17 +1074,30 @@ async function sendMessage() {
   } catch (error) {
     console.error("Mesaj gönderme hatası:", error);
 
-    const message =
-      "Bir hata oluştu: " +
-      (error.message || "Bilinmeyen hata");
+    if (error.name === "AbortError") {
+      answerBubble.textContent =
+        "İstek oturum değişikliği nedeniyle iptal edildi.";
 
-    answerBubble.textContent = message;
-    setStatus(message);
+    } else {
+      const message =
+        "Bir hata oluştu: " +
+        (error.message || "Bilinmeyen hata");
+
+      answerBubble.textContent = message;
+
+      setStatus(message);
+    }
 
   } finally {
-    isSending = false;
-    $("sendBtn").disabled = false;
-    input.focus();
+    if (activeRequestController === controller) {
+      activeRequestController = null;
+    }
+
+    resetSendingState();
+
+    if (isCurrentUser(ownerId)) {
+      input.focus();
+    }
   }
 }
 
@@ -732,9 +1108,10 @@ async function sendMessage() {
 $("sendBtn").addEventListener("click", () => {
   sendMessage().catch(error => {
     console.error(error);
+
     setStatus(error.message);
-    isSending = false;
-    $("sendBtn").disabled = false;
+
+    resetSendingState();
   });
 });
 
@@ -744,9 +1121,10 @@ $("prompt").addEventListener("keydown", event => {
 
     sendMessage().catch(error => {
       console.error(error);
+
       setStatus(error.message);
-      isSending = false;
-      $("sendBtn").disabled = false;
+
+      resetSendingState();
     });
   }
 });
@@ -766,7 +1144,9 @@ $("searchToggle").addEventListener("click", () => {
   const field = $("historySearch");
 
   field.style.display =
-    field.style.display === "none" ? "block" : "none";
+    field.style.display === "none"
+      ? "block"
+      : "none";
 
   if (field.style.display === "block") {
     field.focus();
@@ -774,16 +1154,7 @@ $("searchToggle").addEventListener("click", () => {
 });
 
 $("historySearch").addEventListener("input", event => {
-  const query = event.target.value
-    .trim()
-    .toLocaleLowerCase("tr");
-
-  document.querySelectorAll("#history button").forEach(button => {
-    button.style.display =
-      button.textContent.toLocaleLowerCase("tr").includes(query)
-        ? "block"
-        : "none";
-  });
+  filterHistory(event.target.value);
 });
 
 /* =========================================================
@@ -799,16 +1170,22 @@ document.querySelectorAll("[data-section]").forEach(button => {
     const descriptions = {
       "Projeler":
         "Projeler alanı için arayüz hazır. Kalıcı proje bağlantısı sonraki aşamada etkinleştirilecek.",
+
       "Kitaplığımız":
         "Dosyalar ve kayıtlı içerikler için kitaplık alanı. Kalıcı kitaplık bağlantısı henüz etkin değil.",
+
       "Code":
         "Kod çalışma alanı. Kod düzenleme ve çalıştırma özellikleri henüz bağlanmadı.",
+
       "Keşfet":
         "AlBiDu AI yeteneklerini ve hazır kullanım alanlarını keşfetme bölümü.",
+
       "Eklentiler":
         "Eklenti kataloğu ve bağlantı yönetimi. Eklenti bağlantıları henüz etkin değil.",
+
       "Sabitlenmiş":
         "Sabitlenen içerikler burada listelenecek. Sabitleme kaydı henüz etkin değil.",
+
       "Sohbetler ve görevler":
         "Sohbet geçmişi bu alanda. Görev yönetimi henüz etkin değil."
     };
@@ -875,12 +1252,20 @@ $("shareBtn").addEventListener("click", async () => {
   try {
     if (navigator.share) {
       await navigator.share(shareData);
+
     } else if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(location.href);
-      setStatus("Sayfa bağlantısı panoya kopyalandı.");
+
+      setStatus(
+        "Sayfa bağlantısı panoya kopyalandı."
+      );
+
     } else {
-      setStatus("Bu tarayıcıda paylaşım desteklenmiyor.");
+      setStatus(
+        "Bu tarayıcıda paylaşım desteklenmiyor."
+      );
     }
+
   } catch (error) {
     if (error.name !== "AbortError") {
       setStatus("Paylaşım başlatılamadı.");
@@ -941,14 +1326,22 @@ document.querySelectorAll("[data-action]").forEach(button => {
 
     if (action === "camera") {
       $("cameraInput").click();
+
     } else if (action === "photos") {
       $("photoInput").click();
+
     } else if (action === "files") {
       $("fileInput").click();
+
     } else if (action === "upgrade") {
-      setStatus("Üyelik planları bölümü henüz etkinleştirilmedi.");
+      setStatus(
+        "Üyelik planları bölümü henüz etkinleştirilmedi."
+      );
+
     } else if (action === "plugins") {
-      setStatus("Eklentiler bölümü henüz etkinleştirilmedi.");
+      setStatus(
+        "Eklentiler bölümü henüz etkinleştirilmedi."
+      );
     }
 
     $("plusMenu").classList.remove("open");
