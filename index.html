@@ -639,7 +639,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
 <input type="file" id="photoInput" accept="image/*" multiple>
-<input type="file" id="fileInput" accept=".txt,.csv,.md,.markdown,.json,.log,.tsv,text/plain,text/csv,text/markdown,application/json" multiple>
+<input type="file" id="fileInput" accept=".txt,.csv,.md,.markdown,.json,.log,.tsv,.pdf,text/plain,text/csv,text/markdown,application/json,application/pdf" multiple>
 
 <script>
 "use strict";
@@ -1129,26 +1129,65 @@ function renderAttachments() {
   });
 }
 
+let pdfJsPromise = null;
+
+async function extractPdfText(file) {
+  if (!pdfJsPromise) {
+    pdfJsPromise = import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs")
+      .then(pdfjs => {
+        pdfjs.GlobalWorkerOptions.workerSrc =
+          "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+        return pdfjs;
+      })
+      .catch(error => {
+        pdfJsPromise = null;
+        throw error;
+      });
+  }
+
+  const pdfjs = await pdfJsPromise;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjs.getDocument({data:bytes}).promise;
+  const pageLimit = Math.min(pdf.numPages, 20);
+  const sections = [];
+
+  for (let pageNumber = 1; pageNumber <= pageLimit; pageNumber++) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const pageText = content.items
+      .map(item => typeof item.str === "string" ? item.str : "")
+      .filter(Boolean)
+      .join(" ");
+    if (pageText.trim()) sections.push("[Sayfa " + pageNumber + "]\n" + pageText);
+  }
+
+  if (pdf.numPages > pageLimit) {
+    sections.push("[Belge " + pdf.numPages + " sayfa. Güvenli sınır nedeniyle ilk " + pageLimit + " sayfa işlendi.]");
+  }
+  return sections.join("\n\n");
+}
+
 async function readTextAttachments(fileList) {
-  const allowed = /.(txt|csv|md|markdown|json|log|tsv)$/i;
-  const maxFileBytes = 1024 * 1024;
-  const maxTotalBytes = 3 * 1024 * 1024;
+  const allowed = /\\.(txt|csv|md|markdown|json|log|tsv|pdf)$/i;
+  const maxFileBytes = 5 * 1024 * 1024;
+  const maxTotalBytes = 10 * 1024 * 1024;
   const maxTotalChars = 14000;
   const selected = Array.from(fileList || []);
   let added = 0;
   let totalBytes = pendingAttachments.reduce((sum, item) => sum + item.size, 0);
 
   for (const file of selected) {
+    const isPdf = /\\.pdf$/i.test(file.name);
     if (!allowed.test(file.name)) {
-      setStatus(file.name + ": Bu sürüm TXT, CSV, MD, JSON, LOG ve TSV dosyalarını okuyabilir. PDF ve görsel analizi henüz etkin değil.");
+      setStatus(file.name + ": Bu sürüm TXT, CSV, MD, JSON, LOG, TSV ve metin tabanlı PDF dosyalarını okuyabilir. Görsel analizi henüz etkin değil.");
       continue;
     }
     if (file.size > maxFileBytes) {
-      setStatus(file.name + ": 1 MB dosya sınırını aşıyor; eklenmedi.");
+      setStatus(file.name + ": 5 MB dosya sınırını aşıyor; eklenmedi.");
       continue;
     }
     if (totalBytes + file.size > maxTotalBytes) {
-      setStatus("Toplam ek boyutu 3 MB sınırını aşıyor; kalan dosyalar eklenmedi.");
+      setStatus("Toplam ek boyutu 10 MB sınırını aşıyor; kalan dosyalar eklenmedi.");
       break;
     }
     if (pendingAttachments.some(item => item.name === file.name && item.size === file.size)) {
@@ -1156,9 +1195,9 @@ async function readTextAttachments(fileList) {
       continue;
     }
     try {
-      const content = await file.text();
+      const content = isPdf ? await extractPdfText(file) : await file.text();
       if (!content.trim()) {
-        setStatus(file.name + ": Dosya boş; eklenmedi.");
+        setStatus(file.name + ": Okunabilir metin bulunamadı. PDF taranmış görüntülerden oluşuyorsa OCR henüz desteklenmiyor.");
         continue;
       }
       const usedChars = pendingAttachments.reduce((sum, item) => sum + item.text.length, 0);
@@ -1180,12 +1219,13 @@ async function readTextAttachments(fileList) {
         setStatus(file.name + ": İçerik güvenli aktarım sınırı nedeniyle kısaltıldı.");
         break;
       }
-    } catch {
-      setStatus(file.name + ": Dosya okunamadı.");
+    } catch (error) {
+      console.error("ATTACHMENT_READ_ERROR", file.name, error);
+      setStatus(file.name + ": Dosya okunamadı. PDF şifreli, bozuk veya desteklenmeyen biçimde olabilir.");
     }
   }
   renderAttachments();
-  if (added) setStatus(added + " metin dosyası eklendi. Mesajını yazıp gönder.");
+  if (added) setStatus(added + " dosya eklendi. Mesajını yazıp gönder.");
 }
 
 async function sendMessage() {
