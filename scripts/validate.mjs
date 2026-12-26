@@ -30,9 +30,9 @@ if (!inlineScripts.length) {
 }
 
 inlineScripts.forEach(([, , code], index) => {
-  new vm.Script(code, { filename: \`index.html:inline-script-\${index + 1}.js\` });
+  new vm.Script(code, { filename: "index.html:inline-script-" + (index + 1) + ".js" });
 });
 
 console.log("AlBiDu AI kalite kontrolü başarılı.");
-console.log(\`HTML id kontrolü: \${ids.length} benzersiz id.\`);
-console.log(\`JavaScript sözdizimi: \${inlineScripts.length} satır içi script başarılı.\`);
+console.log("HTML id kontrolü: " + ids.length + " benzersiz id.");
+console.log("JavaScript sözdizimi: " + inlineScripts.length + " satır içi script başarılı.");
