@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const worker = fs.readFileSync("worker/src/index.js", "utf8");
 const semanticEvidence = fs.readFileSync("worker/src/semantic-evidence.mjs", "utf8");
+const researchConfidence = fs.readFileSync("worker/src/research-confidence.mjs", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261227_active_task_limit.sql", "utf8");
 const remindersMigration = fs.readFileSync("supabase/migrations/20261227_reminders_tasks.sql", "utf8");
@@ -38,6 +39,11 @@ const checks = [
   ["Kanıtsız olumlu sınıflandırma belirsize düşürülür", semanticEvidence.includes('category: "uncertain"') && semanticEvidence.includes("Doğrudan veya dolaylı ilgililik için kaynakta doğrulanabilir kanıt sunulmadı.")],
   ["Eşleşmeyen kaynak kanıtı kabul edilmez", semanticEvidence.includes("!normalizedSource.includes(normalizedEvidence)")],
   ["Semantik istem olumlu sınıflandırmada kanıt ister", worker.includes("direct veya indirect sınıflandırmasında evidence boş bırakılamaz")],
+  ["Araştırma kaynak desteği modülü Worker'a bağlı", worker.includes('import { buildEvidenceAssessment } from "./research-confidence.mjs"')],
+  ["Araştırma raporu kaynak desteği seviyesini gösterir", worker.includes("Kanıt desteği değerlendirmesi:") && worker.includes("evidenceAssessment.level")],
+  ["Alan adı çeşitliliği yalnızca doğrudan kaynaklardan hesaplanır", researchConfidence.includes("directSources.map(source => getHost(source.url))")],
+  ["Kaynak desteği doğruluk olasılığı olarak sunulmaz", researchConfidence.includes("iddianın doğruluk olasılığı değildir")],
+  ["DOI sayımı yalnızca kaynakçadaki DOI ile eşleştirilir", researchConfidence.includes("doi && sourceDois.has(doi)")],
   ["Haftalık tekrar yerel saat dilimini korur", remindersMigration.includes("at time zone task_record.timezone) + interval '7 days'")],
   ["Günlük tekrar yerel saat dilimini korur", remindersMigration.includes("at time zone task_record.timezone) + interval '1 day'")]
 ];
