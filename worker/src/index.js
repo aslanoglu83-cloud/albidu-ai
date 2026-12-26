@@ -604,7 +604,7 @@ Yalnızca geçerli JSON döndür; Markdown veya açıklama ekleme.
 {
   "needs_clarification": false,
   "clarification": "",
-  "kind": "reminder",
+  "kind": "task veya reminder",
   "title": "kısa başlık",
   "details": "kısa açıklama",
   "due_at": "ISO-8601 tarih ve saat veya null (tarihsiz görevlerde)",
@@ -615,7 +615,7 @@ Yalnızca geçerli JSON döndür; Markdown veya açıklama ekleme.
 
 Kurallar:
 - "hatırlat", "unutma", "doğum günü", "yıldönümü" gibi ifadeler reminder türüdür.
-- Yapılacak işler, teslimler ve takip işleri task türüdür.
+- Yapılacak işler, teslimler ve takip işleri task türüdür. Tarih verilmemiş sıradan yapılacak işlerde due_at ve remind_at null olmalıdır.
 - "her yıl", doğum günü ve yıldönümü için recurrence yearly kullan.
 - "bir hafta önce" için lead_days 7; "bir gün önce" için 1.
 - Kullanıcı yalnızca gün/ay verip geçmiş bir tarihe ait doğum günü söylüyorsa bir sonraki gelecekteki tarihi seç ve yearly yap.
@@ -664,8 +664,8 @@ Kurallar:
         const kind = parsed.kind === "task" ? "task" : "reminder";
         const title = safeText(parsed.title, 180);
         const details = safeText(parsed.details || rawIntent, 1200);
-        const dueAt = typeof parsed.due_at === "string" ? parsed.due_at : "";
-        const remindAt = typeof parsed.remind_at === "string" ? parsed.remind_at : "";
+        const dueAt = typeof parsed.due_at === "string" && parsed.due_at.trim() ? parsed.due_at : null;
+        const remindAt = typeof parsed.remind_at === "string" && parsed.remind_at.trim() ? parsed.remind_at : null;
         const recurrence = ["none","yearly","monthly","weekly","daily"].includes(parsed.recurrence)
           ? parsed.recurrence : "none";
         const leadDays = Math.max(0, Math.min(365, Number.parseInt(parsed.lead_days, 10) || 0));
