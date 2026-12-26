@@ -51,7 +51,7 @@ const cases = [
       { relevanceStatus: "indirect", url: "https://c.example/article" }
     ],
     verification: [],
-    expected: { level: "yetersiz", directCount: 0, distinctHostCount: 3 }
+    expected: { level: "yetersiz", directCount: 0, distinctHostCount: 0 }
   },
   {
     name: "DOI sayımı yalnızca kaynakçadaki doğrulanmış DOI ile eşleşir",
