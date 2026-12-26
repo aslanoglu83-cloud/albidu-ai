@@ -1151,7 +1151,7 @@ async function sendMessage() {
       body:JSON.stringify({
         message:prompt,
         history:previousHistory,
-        memory:userSettings.memory ? personalContext : ""
+        memory:personalContext
       })
     });
 
