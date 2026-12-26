@@ -613,6 +613,7 @@ Kurallar:
 - "her yıl", doğum günü ve yıldönümü için recurrence yearly kullan.
 - "bir hafta önce" için lead_days 7; "bir gün önce" için 1.
 - Kullanıcı yalnızca gün/ay verip geçmiş bir tarihe ait doğum günü söylüyorsa bir sonraki gelecekteki tarihi seç ve yearly yap.
+- "09.07.1982 doğumlu", "1982'de doğmuş" gibi doğum tarihi ifadelerinde yıl kişinin doğum yılıdır; olayın yılı değildir. Gün/ayı esas al, bir sonraki gelecekteki doğum gününü bul ve yearly yap.
 - Doğum yılı yalnızca yaş hesabı için verilmişse doğum gününün tekrarını engelleme; event date olarak sonraki gelecek doğum gününü seç.
 - Kullanıcı saat belirtmezse 09:00 yerel saatini kullan.
 - Hatırlatma zamanı, olay zamanından lead_days kadar önce olmalı.
