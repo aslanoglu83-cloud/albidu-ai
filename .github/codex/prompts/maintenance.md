@@ -14,7 +14,7 @@ Inspect the existing repository for concrete defects, reliability gaps, security
 - Do not add dependencies or introduce new services.
 - Do not use network access or external services.
 - Do not make speculative fixes. If evidence is insufficient, make no code change and explain what evidence is missing.
-- Keep changes limited to existing files: index.html, scripts/validate.mjs, worker/src/index.js.
+- Keep changes limited to existing files: index.html and worker/src/index.js. Never modify tests or validation scripts.
 - Do not replace the Worker with an older archived version. Preserve existing behavior unless a verified bug requires a minimal fix.
 
 ## Required work
