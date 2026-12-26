@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   validate:
+    if: ${{ hashFiles('worker/src/index.js') != '' }}
     name: Validate Worker source
     runs-on: ubuntu-latest
     steps:
