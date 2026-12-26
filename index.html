@@ -385,6 +385,7 @@ button{cursor:pointer;color:inherit}
 }
 #cameraInput,#photoInput,#fileInput{display:none}
 
+.cv-export-btn{display:inline-flex;align-items:center;gap:7px;margin:8px 0 0 44px;padding:8px 12px;border:1px solid #536b91;border-radius:9px;background:#172b4c;color:#edf4ff;font-size:12px;font-weight:650}.cv-export-btn:hover{border-color:#8b7cff;background:#20385f}
 @media(max-width:900px){
   .workspace-panel{position:fixed;z-index:19;right:0;top:66px;bottom:0;width:min(320px,90vw)}
 }
@@ -716,6 +717,95 @@ function renderHistory() {
   });
 }
 
+
+function escapeCvHtml(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function(c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function extractCvObject(text) {
+  if (typeof text !== "string" || !text.trim()) return null;
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  let depth = 0, quoted = false, escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') quoted = false;
+      continue;
+    }
+    if (c === '"') quoted = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) {
+      try {
+        const value = JSON.parse(text.slice(start, i + 1));
+        if (value && value.personalInfo && Array.isArray(value.workExperience)) return value;
+      } catch (_) {}
+      return null;
+    }
+  }
+  return null;
+}
+function addCvExportAction(bubble, content) {
+  const data = extractCvObject(content);
+  const row = bubble && bubble.parentElement;
+  if (!data || !row || row.querySelector(".cv-export-btn")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "cv-export-btn";
+  button.textContent = "↓ CV'yi profesyonel PDF olarak indir";
+  button.addEventListener("click", function() { exportCvPdf(data); });
+  row.appendChild(button);
+}
+function exportCvPdf(data) {
+  const info = data.personalInfo || {};
+  const jobs = Array.isArray(data.workExperience) ? data.workExperience : [];
+  const arr = function(v) { return Array.isArray(v) ? v : (v ? [v] : []); };
+  const contact = [info.phone, info.email, info.location,
+    info.linkedin ? "LinkedIn: " + info.linkedin : "",
+    info.license ? "Ehliyet: " + info.license : "",
+    info.militaryStatus ? "Askerlik: " + info.militaryStatus : ""].filter(Boolean);
+  const jobHtml = jobs.map(function(job) {
+    const bullets = arr(job.description).map(function(x) { return "<li>" + escapeCvHtml(x) + "</li>"; }).join("");
+    const meta = [job.company, job.dates, job.location].filter(Boolean).map(escapeCvHtml).join(" · ");
+    return '<section class="job"><div class="jobhead"><h3>' + escapeCvHtml(job.position || "Görev") +
+      '</h3><span>' + escapeCvHtml(job.dates || "") + '</span></div><div class="meta">' + meta +
+      "</div>" + (bullets ? "<ul>" + bullets + "</ul>" : "") + "</section>";
+  }).join("");
+  const education = (Array.isArray(data.education) ? data.education : []).map(function(x) {
+    const value = typeof x === "string" ? x : [x.school || x.institution || x.degree, x.department, x.dates].filter(Boolean).join(" · ");
+    return "<li>" + escapeCvHtml(value) + "</li>";
+  }).join("");
+  const skills = (Array.isArray(data.skills) ? data.skills : []).map(function(x) {
+    return '<span class="skill">' + escapeCvHtml(typeof x === "string" ? x : x.name || "") + "</span>";
+  }).join("");
+  const html = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>' +
+    escapeCvHtml(info.name || "Özgeçmiş") + ' - CV</title><style>' +
+    '*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#243247;margin:0;font-size:10.5pt;line-height:1.48}' +
+    '@page{size:A4;margin:15mm 17mm}h1{font-size:25pt;line-height:1.15;color:#142b49;margin:0 0 4px}' +
+    '.headline{font-size:12pt;font-weight:bold;color:#526985;margin-bottom:10px}.contact{font-size:9pt;color:#526174;border-bottom:2px solid #c9a86a;padding-bottom:12px;line-height:1.7}' +
+    'h2{font-size:12pt;letter-spacing:.6px;text-transform:uppercase;color:#173657;border-bottom:1px solid #c9a86a;padding-bottom:5px;margin:18px 0 8px}' +
+    '.summary{margin:0;text-align:justify}.job{margin:0 0 12px;break-inside:avoid;page-break-inside:avoid}.jobhead{display:flex;justify-content:space-between;gap:12px;align-items:baseline}' +
+    'h3{font-size:10.5pt;color:#203b5b;margin:0}.jobhead span,.meta{font-size:9pt;color:#68788c}ul{margin:4px 0 0;padding-left:18px}li{margin:2px 0}' +
+    '.skill{display:inline-block;border:1px solid #d9e0e8;border-radius:4px;padding:3px 7px;margin:2px 4px 2px 0;font-size:9pt}' +
+    '@media screen{body{max-width:210mm;margin:18px auto;padding:18mm;background:white;box-shadow:0 2px 24px #0002}}' +
+    '</style></head><body><header><h1>' + escapeCvHtml(info.name || "Özgeçmiş") +
+    '</h1><div class="headline">' + escapeCvHtml(data.title || data.position || "Profesyonel Özgeçmiş") +
+    '</div><div class="contact">' + contact.map(escapeCvHtml).join(" &nbsp; | &nbsp; ") + '</div></header>' +
+    (data.summary ? '<section><h2>Profesyonel Özet</h2><p class="summary">' + escapeCvHtml(data.summary) + '</p></section>' : "") +
+    (jobHtml ? '<section><h2>İş Deneyimi</h2>' + jobHtml + '</section>' : "") +
+    (education ? '<section><h2>Eğitim</h2><ul>' + education + '</ul></section>' : "") +
+    (skills ? '<section><h2>Yetkinlikler</h2>' + skills + '</section>' : "") + '</body></html>';
+  const win = window.open("", "_blank");
+  if (!win) { setStatus("PDF penceresi açılamadı. Tarayıcı açılır pencere iznini etkinleştirin."); return; }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.onload = function() { win.focus(); setTimeout(function() { win.print(); }, 400); };
+}
+
 function appendMessage(role, content) {
   $("welcome").classList.add("hidden");
 
@@ -732,6 +822,7 @@ function appendMessage(role, content) {
 
   row.append(avatar, bubble);
   $("messages").appendChild(row);
+  if (role !== "user") addCvExportAction(bubble, content);
   $("chat").scrollTop = $("chat").scrollHeight;
 
   return bubble;
@@ -1343,6 +1434,7 @@ async function sendMessage() {
     });
 
     currentMessages.push({role:"assistant",content:answer});
+    addCvExportAction(answerBubble, answer);
     pendingAttachments = [];
     renderAttachments();
     await saveConversation();
