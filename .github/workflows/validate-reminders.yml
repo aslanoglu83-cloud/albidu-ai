@@ -1,0 +1,36 @@
+name: Validate AlBiDu reminder feature
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/reminders-tasks]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check worker/src/index.js
+      - name: Check reminder feature contracts
+        run: node scripts/validate-reminders.mjs
+      - name: Check frontend inline JavaScript syntax
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync("index.html", "utf8");
+          const blocks = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
+            .map(match => match[1].trim())
+            .filter(Boolean);
+          if (!blocks.length) throw new Error("No inline JavaScript found in index.html");
+          blocks.forEach((source, index) => {
+            new Function(source);
+            console.log("Inline script " + (index + 1) + " syntax OK");
+          });
+          NODE
