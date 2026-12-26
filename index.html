@@ -1655,6 +1655,69 @@ async function sendMessage() {
     const token = data.session?.access_token;
     if (!token) throw new Error("Oturum bulunamadı. Yeniden giriş yapın.");
 
+    const isTaskIntent = /\\b(?:hatırlat|hatırlatma|hatırlatıcı|görev(?: oluştur| ekle| planla)|unutma)\\b/i.test(prompt);
+
+    if (isTaskIntent && !pendingAttachments.length) {
+      const taskResponse = await fetch(API_URL, {
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "Authorization":"Bearer " + token
+        },
+        body:JSON.stringify({
+          action:"task.create_from_text",
+          text:prompt,
+          timezone:"Europe/Istanbul"
+        })
+      });
+
+      let taskResult = {};
+      try { taskResult = await taskResponse.json(); }
+      catch { throw new Error("Hatırlatma servisi okunabilir JSON yanıtı vermedi."); }
+
+      if (!taskResponse.ok) {
+        throw new Error(taskResult.error || "Hatırlatma kaydedilemedi.");
+      }
+
+      let taskAnswer;
+      if (taskResult.needs_clarification) {
+        taskAnswer = taskResult.clarification || "Hangi tarih ve saatte hatırlatmamı istersin?";
+      } else if (taskResult.success && taskResult.task) {
+        const savedTask = taskResult.task;
+        const eventText = savedTask.due_at
+          ? new Date(savedTask.due_at).toLocaleString("tr-TR",{timeZone:savedTask.timezone || "Europe/Istanbul"})
+          : "Tarih belirtilmedi";
+        const reminderText = savedTask.remind_at
+          ? new Date(savedTask.remind_at).toLocaleString("tr-TR",{timeZone:savedTask.timezone || "Europe/Istanbul"})
+          : "Belirtilmedi";
+        const recurrenceText = savedTask.recurrence === "yearly" ? "Her yıl tekrarlanacak" : "Tek seferlik";
+        taskAnswer = "✓ " + (savedTask.kind === "task" ? "Görev" : "Hatırlatma") +
+          " kaydedildi: " + savedTask.title +
+          "\\nOlay tarihi: " + eventText +
+          "\\nBildirim zamanı: " + reminderText +
+          "\\nTekrar: " + recurrenceText +
+          "\\n\\nKayıt hesabına özel olarak saklandı. Zamanı geldiğinde AlBiDu uygulama içi bildirim oluşturacak.";
+        if (savedTask.kind === "reminder" && savedTask.recurrence === "yearly") {
+          taskAnswer += "\\nNot: Yıllık tekrar etkin.";
+        }
+      } else {
+        taskAnswer = "İsteği görev olarak kaydedemedim. Tarihi ve saati biraz daha açık yazar mısın?";
+      }
+
+      answerBubble.textContent = taskAnswer;
+      const taskLastMessage = currentMessages[currentMessages.length - 1];
+      if (taskLastMessage?.role === "assistant") taskLastMessage.content = taskAnswer;
+      pendingAttachments = [];
+      renderAttachments();
+      await saveConversation();
+      setStatus("");
+      if ($("workspacePanel") && !$("workspacePanel").classList.contains("hidden")) {
+        const heading = $("panelTitle")?.textContent || "";
+        if (heading === "Sohbetler ve görevler") renderTaskWorkspace();
+      }
+      return;
+    }
+
     const response = await fetch(API_URL, {
       method:"POST",
       headers:{
@@ -1984,6 +2047,169 @@ async function loadAdminConversation(conversationId) {
   detail.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
 
+async function renderTaskWorkspace() {
+  const panel = $("workspacePanel");
+  panel.classList.remove("admin-mode");
+  panel.classList.add("active");
+  panel.classList.remove("hidden");
+  $("panelToggle").textContent = "Yan paneli gizle";
+  panel.innerHTML =
+    '<h3>Sohbetler ve görevler</h3>' +
+    '<p>Hatırlatmalarını ve yapılacak işlerini hesabında sakla. Zamanı gelen hatırlatmalar uygulama içi bildirim kutusuna düşer.</p>' +
+    '<section class="admin-section"><h4>Yeni görev / hatırlatma</h4>' +
+    '<form class="workspace-form" id="taskCreateForm">' +
+      '<select id="taskKind"><option value="reminder">Hatırlatma</option><option value="task">Görev</option></select>' +
+      '<input id="taskTitle" maxlength="180" required placeholder="Başlık">' +
+      '<textarea id="taskDetails" maxlength="1200" placeholder="Açıklama / not (isteğe bağlı)"></textarea>' +
+      '<label>Olay / son tarih</label><input id="taskDueAt" type="datetime-local">' +
+      '<label>Bildirim zamanı (hatırlatmalar için)</label><input id="taskRemindAt" type="datetime-local">' +
+      '<select id="taskRecurrence"><option value="none">Tek seferlik</option><option value="yearly">Her yıl</option><option value="monthly">Her ay</option><option value="weekly">Her hafta</option><option value="daily">Her gün</option></select>' +
+      '<input id="taskLeadDays" type="number" min="0" max="365" value="0" placeholder="Kaç gün önce?">' +
+      '<button type="submit">Kaydet</button>' +
+    '</form></section>' +
+    '<section class="admin-section"><h4>Bildirimler</h4><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
+    '<section class="admin-section"><h4>Aktif görevler ve hatırlatmalar</h4><div id="taskItems" class="workspace-items">Yükleniyor…</div></section>';
+
+  if (!currentUser || !supabaseClient) {
+    $("taskNotifications").textContent = "Bildirimleri görmek için giriş yapmalısın.";
+    $("taskItems").textContent = "Görevleri görmek için giriş yapmalısın.";
+    return;
+  }
+
+  const ownerId = currentUser.id;
+  const [taskResult, notificationResult] = await Promise.all([
+    supabaseClient.from("user_tasks")
+      .select("id,kind,title,details,due_at,remind_at,next_fire_at,timezone,recurrence,lead_days,status,created_at")
+      .eq("user_id", ownerId)
+      .in("status", ["active"])
+      .order("next_fire_at", {ascending:true,nullsFirst:false})
+      .limit(100),
+    supabaseClient.from("user_notifications")
+      .select("id,task_id,title,body,scheduled_for,read_at,created_at")
+      .eq("user_id", ownerId)
+      .order("created_at", {ascending:false})
+      .limit(30)
+  ]);
+
+  const notificationsBox = $("taskNotifications");
+  notificationsBox.innerHTML = "";
+  if (notificationResult.error) {
+    notificationsBox.textContent = "Bildirimler yüklenemedi: " + notificationResult.error.message;
+  } else if (!notificationResult.data?.length) {
+    notificationsBox.innerHTML = '<div class="workspace-empty">Henüz bildirim yok. Zamanı gelen hatırlatmalar burada görünecek.</div>';
+  } else {
+    notificationResult.data.forEach(notification => {
+      const card = document.createElement("article");
+      card.className = "workspace-item";
+      const title = document.createElement("strong");
+      title.textContent = notification.title + (notification.read_at ? " · Okundu" : " · Yeni");
+      const body = document.createElement("p");
+      body.textContent = (notification.body || "") + "\\n" +
+        new Date(notification.scheduled_for).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
+      card.append(title,body);
+      if (!notification.read_at) {
+        const actions = document.createElement("div");
+        actions.className = "workspace-item-actions";
+        const read = document.createElement("button");
+        read.type = "button";
+        read.textContent = "Okundu işaretle";
+        read.addEventListener("click", async () => {
+          const result = await supabaseClient.from("user_notifications")
+            .update({read_at:new Date().toISOString()})
+            .eq("id",notification.id).eq("user_id",ownerId);
+          if (result.error) setStatus("Bildirim güncellenemedi: " + result.error.message);
+          else renderTaskWorkspace();
+        });
+        actions.appendChild(read);
+        card.appendChild(actions);
+      }
+      notificationsBox.appendChild(card);
+    });
+  }
+
+  const tasksBox = $("taskItems");
+  tasksBox.innerHTML = "";
+  if (taskResult.error) {
+    tasksBox.textContent = "Görevler yüklenemedi: " + taskResult.error.message;
+  } else if (!taskResult.data?.length) {
+    tasksBox.innerHTML = '<div class="workspace-empty">Henüz aktif görev veya hatırlatma yok.</div>';
+  } else {
+    taskResult.data.forEach(task => {
+      const card = document.createElement("article");
+      card.className = "workspace-item";
+      const title = document.createElement("strong");
+      title.textContent = (task.kind === "reminder" ? "◷ " : "✓ ") + task.title;
+      const body = document.createElement("p");
+      const due = task.due_at ? new Date(task.due_at).toLocaleString("tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : "Tarih yok";
+      const fire = task.next_fire_at ? new Date(task.next_fire_at).toLocaleString("tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : "Zamanlanmadı";
+      body.textContent = (task.details || "") + "\\nOlay / son tarih: " + due +
+        (task.kind === "reminder" ? "\\nSonraki bildirim: " + fire : "") +
+        "\\nTekrar: " + task.recurrence;
+      const actions = document.createElement("div");
+      actions.className = "workspace-item-actions";
+      const complete = document.createElement("button");
+      complete.type = "button";
+      complete.textContent = "Tamamlandı";
+      complete.addEventListener("click", async () => {
+        const result = await supabaseClient.from("user_tasks")
+          .update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+          .eq("id",task.id).eq("user_id",ownerId);
+        if (result.error) setStatus("Görev güncellenemedi: " + result.error.message);
+        else renderTaskWorkspace();
+      });
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = "İptal et";
+      cancel.addEventListener("click", async () => {
+        const result = await supabaseClient.from("user_tasks")
+          .update({status:"cancelled",updated_at:new Date().toISOString()})
+          .eq("id",task.id).eq("user_id",ownerId);
+        if (result.error) setStatus("Görev iptal edilemedi: " + result.error.message);
+        else renderTaskWorkspace();
+      });
+      actions.append(complete,cancel);
+      card.append(title,body,actions);
+      tasksBox.appendChild(card);
+    });
+  }
+
+  $("taskCreateForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const kind = $("taskKind").value;
+    const title = $("taskTitle").value.trim();
+    const details = $("taskDetails").value.trim();
+    const dueRaw = $("taskDueAt").value;
+    const remindRaw = $("taskRemindAt").value;
+    const recurrence = $("taskRecurrence").value;
+    const leadDays = Math.max(0,Math.min(365,Number($("taskLeadDays").value) || 0));
+    if (!title) return;
+    if (kind === "reminder" && !dueRaw) {
+      setStatus("Hatırlatma için olay tarihi ve saati gerekli.");
+      return;
+    }
+    const dueAt = dueRaw ? new Date(dueRaw).toISOString() : null;
+    const remindAt = kind === "reminder"
+      ? (remindRaw ? new Date(remindRaw).toISOString() : dueAt)
+      : null;
+    if (kind === "reminder" && Date.parse(remindAt) < Date.now() && recurrence === "none") {
+      setStatus("Bildirim zamanı geçmiş olamaz.");
+      return;
+    }
+    const record = {
+      user_id:ownerId,kind,title,details,due_at:dueAt,remind_at:remindAt,
+      next_fire_at:kind === "reminder" ? remindAt : null,
+      timezone:"Europe/Istanbul",recurrence,lead_days:leadDays,status:"active"
+    };
+    const result = await supabaseClient.from("user_tasks").insert(record);
+    if (result.error) {
+      setStatus("Kayıt başarısız: " + result.error.message);
+      return;
+    }
+    setStatus((kind === "reminder" ? "Hatırlatma" : "Görev") + " kaydedildi.");
+    renderTaskWorkspace();
+  });
+}
+
 function renderWorkspaceSection(section) {
   const panel = $("workspacePanel");
   panel.classList.remove("admin-mode");
@@ -2004,7 +2230,11 @@ function renderWorkspaceSection(section) {
       "Sabitlenmiş":"Sabitlenen içerikler için sohbet sabitleme özelliği henüz etkin değil.",
       "Sohbetler ve görevler":"Sohbet geçmişin sol menüde listelenir. Görev otomasyonu henüz etkin değil."
     };
-    if (section === "Sabitlenmiş" || section === "Sohbetler ve görevler") {
+    if (section === "Sohbetler ve görevler") {
+      renderTaskWorkspace();
+      return;
+    }
+    if (section === "Sabitlenmiş") {
       const pinnedKey = "albidu_pinned_v1_" + (currentUser?.id || "guest");
       const readPinned = () => {
         try {
