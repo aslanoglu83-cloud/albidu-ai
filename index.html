@@ -754,7 +754,7 @@ function addAssistantExportAction(bubble, content) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "cv-export-btn answer-export-btn";
-  button.textContent = "↓ Bu yanıtı PDF olarak indir";
+  button.textContent = "↓ PDF olarak yazdır / kaydet";
   button.addEventListener("click", function() { exportTextPdf(content); });
   row.appendChild(button);
 
@@ -1450,7 +1450,7 @@ async function sendMessage() {
       input.value = "";
       input.style.height = "auto";
       exportTextPdf(latestAssistant.content);
-      setStatus("Son AlBiDu AI yanıtı PDF yazdırma penceresinde açıldı. Yazıcı hedefinden “PDF olarak kaydet” seçin.");
+      setStatus("Son AlBiDu AI yanıtı yazdırma penceresinde açıldı. Hedef olarak “PDF olarak kaydet” seçin; bu işlem henüz doğrudan indirme değildir.");
     } else {
       setStatus("PDF'ye aktarılacak önceki bir AlBiDu AI yanıtı bulunamadı.");
     }
