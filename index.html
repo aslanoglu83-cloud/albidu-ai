@@ -1655,7 +1655,7 @@ async function sendMessage() {
     const token = data.session?.access_token;
     if (!token) throw new Error("Oturum bulunamadı. Yeniden giriş yapın.");
 
-    const isTaskIntent = /\\b(?:hatırlat|hatırlatma|hatırlatıcı|görev(?: oluştur| ekle| planla)|unutma)\\b/i.test(prompt);
+    const isTaskIntent = /\b(?:hatırlat|hatırlatma|hatırlatıcı|görev(?: oluştur| ekle| planla)|unutma)\b/i.test(prompt);
 
     if (isTaskIntent && !pendingAttachments.length) {
       const taskResponse = await fetch(API_URL, {
@@ -1693,12 +1693,12 @@ async function sendMessage() {
         const recurrenceText = savedTask.recurrence === "yearly" ? "Her yıl tekrarlanacak" : "Tek seferlik";
         taskAnswer = "✓ " + (savedTask.kind === "task" ? "Görev" : "Hatırlatma") +
           " kaydedildi: " + savedTask.title +
-          "\\nOlay tarihi: " + eventText +
-          "\\nBildirim zamanı: " + reminderText +
-          "\\nTekrar: " + recurrenceText +
-          "\\n\\nKayıt hesabına özel olarak saklandı. Zamanı geldiğinde AlBiDu uygulama içi bildirim oluşturacak.";
+          "\nOlay tarihi: " + eventText +
+          "\nBildirim zamanı: " + reminderText +
+          "\nTekrar: " + recurrenceText +
+          "\n\nKayıt hesabına özel olarak saklandı. Zamanı geldiğinde AlBiDu uygulama içi bildirim oluşturacak.";
         if (savedTask.kind === "reminder" && savedTask.recurrence === "yearly") {
-          taskAnswer += "\\nNot: Yıllık tekrar etkin.";
+          taskAnswer += "\nNot: Yıllık tekrar etkin.";
         }
       } else {
         taskAnswer = "İsteği görev olarak kaydedemedim. Tarihi ve saati biraz daha açık yazar mısın?";
@@ -2104,7 +2104,7 @@ async function renderTaskWorkspace() {
       const title = document.createElement("strong");
       title.textContent = notification.title + (notification.read_at ? " · Okundu" : " · Yeni");
       const body = document.createElement("p");
-      body.textContent = (notification.body || "") + "\\n" +
+      body.textContent = (notification.body || "") + "\n" +
         new Date(notification.scheduled_for).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
       card.append(title,body);
       if (!notification.read_at) {
@@ -2142,9 +2142,9 @@ async function renderTaskWorkspace() {
       const body = document.createElement("p");
       const due = task.due_at ? new Date(task.due_at).toLocaleString("tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : "Tarih yok";
       const fire = task.next_fire_at ? new Date(task.next_fire_at).toLocaleString("tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : "Zamanlanmadı";
-      body.textContent = (task.details || "") + "\\nOlay / son tarih: " + due +
-        (task.kind === "reminder" ? "\\nSonraki bildirim: " + fire : "") +
-        "\\nTekrar: " + task.recurrence;
+      body.textContent = (task.details || "") + "\nOlay / son tarih: " + due +
+        (task.kind === "reminder" ? "\nSonraki bildirim: " + fire : "") +
+        "\nTekrar: " + task.recurrence;
       const actions = document.createElement("div");
       actions.className = "workspace-item-actions";
       const complete = document.createElement("button");
