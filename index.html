@@ -1287,8 +1287,8 @@ async function sendMessage() {
       ).join("\n\n")
     : "";
   const effectivePrompt = (prompt || "Eklediğim dosyaları incele ve özetle.") + attachmentContext;
-  const boundedPrompt = effectivePrompt.length > 3800
-    ? effectivePrompt.slice(0, 3800) + "\n[Mesaj, Worker sınırı nedeniyle kısaltıldı.]"
+  const boundedPrompt = effectivePrompt.length > 15000
+    ? effectivePrompt.slice(0, 15000) + "\n[Dosya içeriği 15.000 karakterlik güvenli aktarım sınırında kısaltıldı.]"
     : effectivePrompt;
   const displayPrompt = (prompt || "Eklenen dosyaları incele.") +
     (attachmentNames.length ? "\n\n📎 " + attachmentNames.join(", ") : "");
