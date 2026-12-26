@@ -1124,20 +1124,6 @@ async function readAssistantResponse(response, onText) {
   }
 }
 
-+ (error.message || "Bilinmeyen hata");
-    answerBubble.textContent = message;
-    currentMessages.push({role:"assistant",content:message});
-    await saveConversation();
-
-    setStatus(message);
-
-  } finally {
-    isSending = false;
-    $("sendBtn").disabled = false;
-    input.focus();
-  }
-}
-
 /* HESAP AYARLARI */
 async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
