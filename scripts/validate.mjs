@@ -3,11 +3,11 @@ import vm from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
 
-if (!/^\\s*<!doctype html>/i.test(html)) {
+if (!/^\s*<!doctype html>/i.test(html)) {
   throw new Error("index.html: HTML5 doctype bulunamadı.");
 }
 
-const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/gi)].map(m => m[1]);
+const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(m => m[1]);
 const seen = new Set();
 const duplicates = new Set();
 
@@ -20,9 +20,9 @@ if (duplicates.size) {
   throw new Error("Tekrarlanan HTML id değerleri: " + [...duplicates].join(", "));
 }
 
-const scriptTags = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 const inlineScripts = scriptTags.filter(([, attrs, code]) =>
-  !/\\bsrc\\s*=/i.test(attrs) && code.trim()
+  !/\bsrc\s*=/i.test(attrs) && code.trim()
 );
 
 if (!inlineScripts.length) {
@@ -30,9 +30,9 @@ if (!inlineScripts.length) {
 }
 
 inlineScripts.forEach(([, , code], index) => {
-  new vm.Script(code, { filename: `index.html:inline-script-${index + 1}.js` });
+  new vm.Script(code, { filename: \`index.html:inline-script-\${index + 1}.js\` });
 });
 
 console.log("AlBiDu AI kalite kontrolü başarılı.");
-console.log(`HTML id kontrolü: ${ids.length} benzersiz id.`);
-console.log(`JavaScript sözdizimi: ${inlineScripts.length} satır içi script başarılı.`);
+console.log(\`HTML id kontrolü: \${ids.length} benzersiz id.\`);
+console.log(\`JavaScript sözdizimi: \${inlineScripts.length} satır içi script başarılı.\`);
