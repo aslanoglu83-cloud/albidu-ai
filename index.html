@@ -1210,28 +1210,18 @@ async function sendMessage() {
   const previousHistory = currentMessages.slice(-20);
   const attachmentNames = pendingAttachments.map(item => item.name);
   const attachmentContext = pendingAttachments.length
-    ? "
-
-EKLENEN DOSYALAR:
-" + pendingAttachments.map((item, index) =>
-        "[DOSYA " + (index + 1) + ": " + item.name + "]
-" +
+    ? "\n\nEKLENEN DOSYALAR:\n" + pendingAttachments.map((item, index) =>
+        "[DOSYA " + (index + 1) + ": " + item.name + "]\n" +
         item.text +
-        (item.truncated ? "
-[Dosya içeriği aktarım sınırında kısaltıldı.]" : "")
-      ).join("
-
-")
+        (item.truncated ? "\n[Dosya içeriği aktarım sınırında kısaltıldı.]" : "")
+      ).join("\n\n")
     : "";
   const effectivePrompt = (prompt || "Eklediğim dosyaları incele ve özetle.") + attachmentContext;
   const boundedPrompt = effectivePrompt.length > 3800
-    ? effectivePrompt.slice(0, 3800) + "
-[Mesaj, Worker sınırı nedeniyle kısaltıldı.]"
+    ? effectivePrompt.slice(0, 3800) + "\n[Mesaj, Worker sınırı nedeniyle kısaltıldı.]"
     : effectivePrompt;
   const displayPrompt = (prompt || "Eklenen dosyaları incele.") +
-    (attachmentNames.length ? "
-
-📎 " + attachmentNames.join(", ") : "");
+    (attachmentNames.length ? "\n\n📎 " + attachmentNames.join(", ") : "");
   const personalContext = [
     userSettings.instructions
       ? "Kullanıcının asistan talimatları (her zaman uygulanır):\n" + userSettings.instructions
