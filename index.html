@@ -417,6 +417,58 @@ button{cursor:pointer;color:inherit}
   .workspace-panel{width:min(320px,90vw)}
   .setting-row{align-items:flex-start;flex-direction:column}
 }
+
+/* AÇIK TEMA */
+html[data-theme="light"]{
+  --bg:#f3f6fc;--panel:#fff;--panel2:#e9eff8;--line:#d5deeb;
+  --text:#17243a;--muted:#5f7089;--accent:#6256d8;--cyan:#168f98;
+}
+html[data-theme="light"] body{background:radial-gradient(circle at 80% 0%,#e4eaff 0,transparent 35%),var(--bg);color:var(--text)}
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .topbar,
+html[data-theme="light"] .workspace-panel,
+html[data-theme="light"] .settings-shell{background:#f8faff;color:var(--text)}
+html[data-theme="light"] .nav-item,
+html[data-theme="light"] .history button,
+html[data-theme="light"] .suggestions button,
+html[data-theme="light"] .secondary,
+html[data-theme="light"] .icon-btn,
+html[data-theme="light"] .settings-close{color:#263750}
+html[data-theme="light"] .nav-item:hover,
+html[data-theme="light"] .nav-item.active,
+html[data-theme="light"] .history button:hover,
+html[data-theme="light"] .history button.active{background:#e7edf8}
+html[data-theme="light"] .user-profile,
+html[data-theme="light"] .composer,
+html[data-theme="light"] .suggestions button,
+html[data-theme="light"] .bubble,
+html[data-theme="light"] .setting-control input,
+html[data-theme="light"] .setting-control select,
+html[data-theme="light"] .setting-control textarea{background:#fff;color:#17243a;border-color:#d5deeb}
+html[data-theme="light"] .message.user .bubble{background:#e9e8ff;border-color:#c9c5ff;color:#24204f}
+html[data-theme="light"] .composer textarea,
+html[data-theme="light"] .field input{color:#17243a}
+html[data-theme="light"] .composer textarea::placeholder{color:#71819a}
+html[data-theme="light"] .action-btn{background:#e9eff8;color:#263750;border-color:#d5deeb}
+html[data-theme="light"] .menu{background:#fff;border-color:#d5deeb;box-shadow:0 12px 35px #1b2c451c}
+html[data-theme="light"] .menu button{color:#263750}
+html[data-theme="light"] .menu button:hover{background:#edf2fa}
+html[data-theme="light"] .settings-overlay{background:#24344b66}
+html[data-theme="light"] .settings-head,
+html[data-theme="light"] .settings-savebar,
+html[data-theme="light"] .setting-row{border-color:#dce4ef}
+html[data-theme="light"] .auth-overlay{background:#e9eff8ed}
+html[data-theme="light"] .auth-card{background:#fff;border-color:#d5deeb;color:#17243a}
+html[data-theme="light"] .field input{background:#f8faff;border-color:#d5deeb;color:#17243a}
+html[data-theme="light"] .field label,
+html[data-theme="light"] .setting-copy small,
+html[data-theme="light"] .auth-brand p,
+html[data-theme="light"] .auth-note,
+html[data-theme="light"] .status,
+html[data-theme="light"] .composer-note{color:#5f7089}
+html[data-theme="light"] .auth-tabs button{background:#f1f4fa;color:#5f7089;border-color:#d5deeb}
+html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b78;border-color:#aaa4f4}
+
 </style>
 </head>
 <body>
