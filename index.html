@@ -1122,12 +1122,12 @@ async function sendMessage() {
   const previousHistory = currentMessages.slice(-20);
   const personalContext = [
     userSettings.instructions
-      ? "Kullanıcının asistan talimatları:\\n" + userSettings.instructions
+      ? "Kullanıcının asistan talimatları:\n" + userSettings.instructions
       : "",
     userSettings.about
-      ? "Kullanıcı hakkında bilgiler:\\n" + userSettings.about
+      ? "Kullanıcı hakkında bilgiler:\n" + userSettings.about
       : ""
-  ].filter(Boolean).join("\\n\\n").slice(0, 3000);
+  ].filter(Boolean).join("\n\n").slice(0, 3000);
 
   currentMessages.push({role:"user",content:prompt});
   appendMessage("user", prompt);
