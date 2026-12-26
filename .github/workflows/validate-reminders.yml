@@ -24,6 +24,8 @@ jobs:
         run: node scripts/test-semantic-evidence.mjs
       - name: Run research confidence behavioral tests
         run: node scripts/test-research-confidence.mjs
+      - name: Run source conflict evidence tests
+        run: node scripts/test-source-conflicts.mjs
       - name: Check frontend inline JavaScript syntax
         run: |
           node - <<'NODE'
