@@ -1135,14 +1135,17 @@ async function sendMessage() {
 async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
 
+  const ownerId = currentUser.id;
+
   try {
     const { data, error } = await supabaseClient
       .from("user_settings")
       .select("settings")
-      .eq("user_id", currentUser.id)
+      .eq("user_id", ownerId)
       .maybeSingle();
 
     if (error) throw error;
+    if (!currentUser || currentUser.id !== ownerId) return;
 
     const settings = data?.settings || {};
 
@@ -1161,7 +1164,9 @@ async function loadUserSettings() {
 
   } catch (error) {
     console.error("SETTINGS_LOAD_ERROR", error);
-    $("settingsSaveStatus").textContent = "Ayarlar yüklenemedi: " + error.message;
+    if (currentUser?.id === ownerId) {
+      $("settingsSaveStatus").textContent = "Ayarlar yüklenemedi: " + error.message;
+    }
   }
 }
 
@@ -1171,12 +1176,14 @@ async function saveUserSettings() {
     return;
   }
 
-  userSettings = {
+  const ownerId = currentUser.id;
+  const settingsSnapshot = {
     theme:$("settingTheme").value,
     instructions:$("settingInstructions").value,
     about:$("settingAbout").value,
     memory:$("settingMemory").checked
   };
+  userSettings = {...settingsSnapshot};
 
   $("settingsSaveStatus").textContent = "Kaydediliyor…";
 
@@ -1184,19 +1191,22 @@ async function saveUserSettings() {
     const { error } = await supabaseClient
       .from("user_settings")
       .upsert({
-        user_id:currentUser.id,
-        settings:userSettings,
+        user_id:ownerId,
+        settings:settingsSnapshot,
         updated_at:new Date().toISOString()
       }, {onConflict:"user_id"});
 
     if (error) throw error;
+    if (!currentUser || currentUser.id !== ownerId) return;
 
-    document.documentElement.dataset.theme = userSettings.theme;
+    document.documentElement.dataset.theme = settingsSnapshot.theme;
     $("settingsSaveStatus").textContent = "Ayarlar hesabınıza kaydedildi.";
 
   } catch (error) {
     console.error("SETTINGS_SAVE_ERROR", error);
-    $("settingsSaveStatus").textContent = "Kaydetme başarısız: " + error.message;
+    if (currentUser?.id === ownerId) {
+      $("settingsSaveStatus").textContent = "Kaydetme başarısız: " + error.message;
+    }
   }
 }
 
