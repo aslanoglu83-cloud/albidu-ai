@@ -34,6 +34,16 @@ const cases = [
     expected: { level: "geniş kaynak çeşitliliği", directCount: 3, distinctHostCount: 3 }
   },
   {
+    name: "Dolaylı kaynaklar doğrudan kaynak çeşitliliğini yapay biçimde artırmaz",
+    sources: [
+      { relevanceStatus: "direct", url: "https://direct.example/article" },
+      { relevanceStatus: "indirect", url: "https://indirect-a.example/article" },
+      { relevanceStatus: "indirect", url: "https://indirect-b.example/article" }
+    ],
+    verification: [],
+    expected: { level: "sınırlı kaynak desteği", directCount: 1, distinctHostCount: 1 }
+  },
+  {
     name: "Alan adı çeşitliliği tek başına güçlü seviye oluşturmaz",
     sources: [
       { relevanceStatus: "indirect", url: "https://a.example/article" },
