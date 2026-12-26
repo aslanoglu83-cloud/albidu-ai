@@ -474,6 +474,21 @@ html[data-theme="light"] .composer-note{color:#5f7089}
 html[data-theme="light"] .auth-tabs button{background:#f1f4fa;color:#5f7089;border-color:#d5deeb}
 html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b78;border-color:#aaa4f4}
 
+
+/* GERÇEK ÇALIŞMA ALANI PANELLERİ */
+.workspace-panel.active{width:min(560px,48vw);flex:0 0 min(560px,48vw);padding:22px;}
+.workspace-panel .workspace-form{display:grid;gap:9px;margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--panel);}
+.workspace-panel input,.workspace-panel textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:#08162d;color:var(--text);}
+.workspace-panel textarea{min-height:110px;resize:vertical;font-family:inherit;}
+.workspace-panel .workspace-form button,.workspace-panel .workspace-item button{border:1px solid var(--line);border-radius:9px;background:var(--panel2);padding:9px 12px;color:var(--text);}
+.workspace-items{display:grid;gap:9px;margin-top:14px;}
+.workspace-item{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);}
+.workspace-item strong{overflow-wrap:anywhere;}
+.workspace-item p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;}
+.workspace-item-actions{display:flex;gap:7px;flex-wrap:wrap;}
+.workspace-empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);}
+@media(max-width:900px){.workspace-panel.active{width:min(92vw,560px);flex-basis:min(92vw,560px);}}
+
 </style>
 </head>
 <body>
@@ -1640,6 +1655,110 @@ async function saveUserSettings() {
   }
 }
 
+
+/* HESAP BAZLI YEREL ÇALIŞMA ALANI
+   Bu sürüm verileri aynı tarayıcıda kullanıcı hesabına göre saklar.
+   Bulut senkronizasyonu henüz etkin değildir; bu konuda yanlış güvence verilmez. */
+function workspaceStorageKey() {
+  return "albidu_workspace_v1_" + (currentUser?.id || "guest");
+}
+function readWorkspaceData() {
+  try {
+    const value = JSON.parse(localStorage.getItem(workspaceStorageKey()) || "{}");
+    return {
+      projects:Array.isArray(value.projects) ? value.projects : [],
+      library:Array.isArray(value.library) ? value.library : [],
+      code:Array.isArray(value.code) ? value.code : []
+    };
+  } catch {
+    return {projects:[],library:[],code:[]};
+  }
+}
+function writeWorkspaceData(data) {
+  try {
+    localStorage.setItem(workspaceStorageKey(), JSON.stringify(data));
+    return true;
+  } catch (error) {
+    setStatus("Çalışma alanı kaydedilemedi. Tarayıcı depolama alanı dolu olabilir: " + error.message);
+    return false;
+  }
+}
+function workspaceEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[char]));
+}
+function renderWorkspaceSection(section) {
+  const panel = $("workspacePanel");
+  const config = {
+    "Projeler":{key:"projects",title:"Projeler",description:"Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla.",placeholder:"Proje açıklaması ve hedefleri…",button:"Proje oluştur"},
+    "Kitaplığımız":{key:"library",title:"Kitaplığımız",description:"Notlarını, metinlerini ve çalışma materyallerini kaydet.",placeholder:"Kaydetmek istediğin metin veya not…",button:"Kitaplığa kaydet"},
+    "Code":{key:"code",title:"Code",description:"Kod parçacıkları oluştur, düzenle, kopyala ve sakla.",placeholder:"Kodunu buraya yaz…",button:"Kod parçasını kaydet"}
+  };
+  $("panelTitle").textContent = section;
+  panel.classList.remove("hidden");
+  panel.classList.add("active");
+  $("panelToggle").textContent = "Yan paneli gizle";
+  if (!config[section]) {
+    const descriptions = {
+      "Keşfet":"AlBiDu AI için hazır kullanım örnekleri.",
+      "Eklentiler":"Harici eklenti bağlantıları henüz yapılandırılmadı. Çalışmayan bağlantı varmış gibi gösterilmiyor.",
+      "Sabitlenmiş":"Sabitlenen içerikler için sohbet sabitleme özelliği henüz etkin değil.",
+      "Sohbetler ve görevler":"Sohbet geçmişin sol menüde listelenir. Görev otomasyonu henüz etkin değil."
+    };
+    $("panelDescription").textContent = descriptions[section] || "Çalışma alanı";
+    if (section === "Keşfet") {
+      panel.innerHTML = '<h3 id="panelTitle">Keşfet</h3><p>AlBiDu AI ile deneyebileceğin örnek komutlar:</p><div class="workspace-items">'+[
+        ["Araştırma","Bir konuyu güncel kaynaklarla araştır ve kaynakları karşılaştır."],
+        ["Dosya analizi","Bir PDF veya Word belgesi yükle, özetle ve önemli maddeleri çıkar."],
+        ["İş planı","Bir hedef için adımlar, takvim ve başarı ölçütleri oluştur."],
+        ["Kod yardımı","Kodumu incele, hataları bul ve düzeltilmiş sürümü açıkla."]
+      ].map(x=>'<div class="workspace-item"><strong>'+workspaceEscape(x[0])+'</strong><p>'+workspaceEscape(x[1])+'</p><div class="workspace-item-actions"><button type="button" data-use-prompt="'+workspaceEscape(x[1])+'">Sohbette kullan</button></div></div>').join("")+'</div>';
+      panel.querySelectorAll("[data-use-prompt]").forEach(btn=>btn.addEventListener("click",()=>{$("prompt").value=btn.dataset.usePrompt;$("prompt").focus();}));
+    } else {
+      panel.innerHTML = '<h3 id="panelTitle">'+workspaceEscape(section)+'</h3><p>'+workspaceEscape(descriptions[section] || "Bu bölüm henüz kullanıma açılmadı.")+'</p>';
+      if(section==="Eklentiler"){
+        panel.innerHTML += '<div class="workspace-empty">Şu anda bu hesapta etkin bir eklenti sağlayıcısı bağlantısı bulunmuyor. Harici hesap izni veya servis bağlantısı olmadan eklenti çalıştırılamaz.</div>';
+      }
+    }
+    return;
+  }
+  const cfg=config[section];
+  const data=readWorkspaceData();
+  const entries=data[cfg.key];
+  panel.innerHTML = '<h3 id="panelTitle">'+workspaceEscape(cfg.title)+'</h3><p>'+workspaceEscape(cfg.description)+'</p>'+
+    '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="Başlık / ad" aria-label="Başlık"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="İçerik"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
+    '<div class="workspace-items" id="workspaceItems"></div>'+
+    '<p style="font-size:11px;color:var(--muted);margin-top:14px">Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.</p>';
+  const list=$("workspaceItems");
+  if(!entries.length) list.innerHTML='<div class="workspace-empty">Henüz kayıt yok. Yukarıdaki alanı kullanarak ilk kaydını oluştur.</div>';
+  entries.forEach((entry,index)=>{
+    const item=document.createElement("article");
+    item.className="workspace-item";
+    const title=document.createElement("strong"); title.textContent=entry.title;
+    const body=document.createElement("p"); body.textContent=entry.body || "İçerik yok.";
+    const actions=document.createElement("div"); actions.className="workspace-item-actions";
+    const edit=document.createElement("button"); edit.type="button"; edit.textContent="Düzenle";
+    edit.addEventListener("click",()=>{$("workspaceName").value=entry.title;$("workspaceBody").value=entry.body||"";$("workspaceForm").dataset.editIndex=String(index);$("workspaceForm").querySelector("button").textContent="Değişiklikleri kaydet";$("workspaceName").focus();});
+    const remove=document.createElement("button"); remove.type="button"; remove.textContent="Sil";
+    remove.addEventListener("click",()=>{if(!confirm("Bu kayıt silinsin mi?"))return;const fresh=readWorkspaceData();fresh[cfg.key].splice(index,1);if(writeWorkspaceData(fresh))renderWorkspaceSection(section);});
+    const copy=document.createElement("button"); copy.type="button"; copy.textContent="Kopyala";
+    copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(entry.body||entry.title);setStatus("İçerik panoya kopyalandı.");}catch{setStatus("Panoya kopyalama desteklenmiyor.");}});
+    actions.append(edit,copy,remove);item.append(title,body,actions);list.appendChild(item);
+  });
+  $("workspaceForm").addEventListener("submit",event=>{
+    event.preventDefault();
+    const title=$("workspaceName").value.trim(), body=$("workspaceBody").value;
+    if(!title)return;
+    const fresh=readWorkspaceData();
+    const editIndex=$("workspaceForm").dataset.editIndex;
+    const record={title,body,updatedAt:new Date().toISOString()};
+    if(editIndex!==undefined) fresh[cfg.key][Number(editIndex)]=record;
+    else fresh[cfg.key].unshift(record);
+    if(writeWorkspaceData(fresh)){renderWorkspaceSection(section);setStatus(cfg.title+" kaydedildi.");}
+  });
+}
+
 /* ARAYÜZ OLAYLARI */
 $("loginTab").addEventListener("click", () => setAuthMode("login"));
 $("registerTab").addEventListener("click", () => setAuthMode("register"));
@@ -1698,12 +1817,8 @@ $("historySearch").addEventListener("input", event => {
 
 document.querySelectorAll("[data-section]").forEach(button => {
   button.addEventListener("click", () => {
-    const section = button.dataset.section;
-    $("panelTitle").textContent = section;
-    $("panelDescription").textContent =
-      section + " alanı açıldı. Bu alanın gelişmiş özellikleri sonraki geliştirme aşamasında bağlanacaktır.";
-    $("workspacePanel").classList.remove("hidden");
-    $("panelToggle").textContent = "Yan paneli gizle";
+    renderWorkspaceSection(button.dataset.section);
+    $("sidebar").classList.remove("open");
     document.querySelectorAll("[data-section]").forEach(item => {
       item.classList.toggle("active", item === button);
     });
