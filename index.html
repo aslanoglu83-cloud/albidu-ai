@@ -601,7 +601,6 @@ let conversations = [];
 let currentMessages = [];
 let activeConversationId = null;
 let isSending = false;
-let activeRequestController = null;
 let saveQueue = Promise.resolve();
 let userSettings = {
   theme:"dark",
@@ -766,11 +765,6 @@ async function loadConversations() {
 }
 
 function openConversation(id) {
-  if (isSending) {
-    setStatus("Önce devam eden yanıtın tamamlanmasını bekleyin.");
-    return;
-  }
-
   const conversation = conversations.find(item => item.id === id);
   if (!conversation) return;
 
@@ -791,11 +785,6 @@ function openConversation(id) {
 }
 
 function newConversation() {
-  if (isSending) {
-    setStatus("Önce devam eden yanıtın tamamlanmasını bekleyin.");
-    return;
-  }
-
   activeConversationId = null;
   currentMessages = [];
   $("messages").innerHTML = "";
@@ -807,17 +796,6 @@ function newConversation() {
 
 async function updateUser(user) {
   const previousUserId = currentUser?.id || null;
-  const nextUserId = user?.id || null;
-
-  if (previousUserId !== nextUserId) {
-    if (activeRequestController) {
-      activeRequestController.abort();
-      activeRequestController = null;
-    }
-    isSending = false;
-    $("sendBtn").disabled = false;
-  }
-
   currentUser = user || null;
 
   if (!user) {
@@ -950,17 +928,6 @@ async function handleAuthSubmit(event) {
 async function logout() {
   if (!supabaseClient) return;
 
-  if (isSending) {
-    setStatus("Devam eden yanıt tamamlanmadan çıkış yapılamaz.");
-    return;
-  }
-
-  try {
-    await saveQueue;
-  } catch (error) {
-    console.error("PENDING_SAVE_ERROR", error);
-  }
-
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
     setStatus("Çıkış yapılamadı: " + error.message);
@@ -1034,7 +1001,22 @@ async function readAssistantResponse(response, onText) {
     if (done) break;
 
     buffer += decoder.decode(value, {stream:true});
-    const events = buffer.spliasync function sendMessage() {
+    const events = buffer.split(/\r?\n\r?\n/);
+    buffer = events.pop() || "";
+
+    for (const eventText of events) {
+      handleEvent(eventText);
+    }
+  }
+
+  buffer += decoder.decode();
+  if (buffer.trim()) handleEvent(buffer);
+
+  if (!answer) throw new Error("Sunucudan okunabilir yanıt alınamadı.");
+  return answer;
+}
+
+async function sendMessage() {
   const input = $("prompt");
   const prompt = input.value.trim();
 
@@ -1045,41 +1027,32 @@ async function readAssistantResponse(response, onText) {
     return;
   }
 
-  const requestUserId = currentUser.id;
-  const requestConversationId = activeConversationId || createConversationId();
-  const requestController = new AbortController();
-
-  activeConversationId = requestConversationId;
-  activeRequestController = requestController;
   isSending = true;
   $("sendBtn").disabled = true;
   input.value = "";
   input.style.height = "auto";
 
+  if (!activeConversationId) {
+    activeConversationId = createConversationId();
+  }
+
   const previousHistory = currentMessages.slice(-20);
+
   currentMessages.push({role:"user",content:prompt});
   appendMessage("user", prompt);
 
   const answerBubble = appendMessage("assistant", "");
   setStatus("AlBiDu AI yanıt hazırlıyor…");
 
-  const requestStillActive = () =>
-    !requestController.signal.aborted &&
-    currentUser?.id === requestUserId &&
-    activeConversationId === requestConversationId &&
-    activeRequestController === requestController;
-
   try {
     const { data, error } = await supabaseClient.auth.getSession();
     if (error) throw error;
-    if (!requestStillActive()) return;
 
     const token = data.session?.access_token;
     if (!token) throw new Error("Oturum bulunamadı. Yeniden giriş yapın.");
 
     const response = await fetch(API_URL, {
       method:"POST",
-      signal:requestController.signal,
       headers:{
         "Content-Type":"application/json",
         "Authorization":"Bearer " + token
@@ -1091,8 +1064,6 @@ async function readAssistantResponse(response, onText) {
       })
     });
 
-    if (!requestStillActive()) return;
-
     if (!response.ok) {
       let detail = "Sunucu isteği başarısız oldu (" + response.status + ").";
       try {
@@ -1103,35 +1074,29 @@ async function readAssistantResponse(response, onText) {
     }
 
     const answer = await readAssistantResponse(response, text => {
-      if (!requestStillActive()) return;
       answerBubble.textContent = text;
       $("chat").scrollTop = $("chat").scrollHeight;
     });
 
-    if (!requestStillActive()) return;
-
     currentMessages.push({role:"assistant",content:answer});
     await saveConversation();
-    if (requestStillActive()) setStatus("");
+
+    setStatus("");
 
   } catch (error) {
-    if (!requestStillActive() || error.name === "AbortError") return;
-
     console.error("SEND_MESSAGE_ERROR", error);
+
     const message = "Bir hata oluştu: " + (error.message || "Bilinmeyen hata");
     answerBubble.textContent = message;
     currentMessages.push({role:"assistant",content:message});
     await saveConversation();
 
-    if (requestStillActive()) setStatus(message);
+    setStatus(message);
 
   } finally {
-    if (activeRequestController === requestController) {
-      activeRequestController = null;
-      isSending = false;
-      $("sendBtn").disabled = false;
-      if (currentUser?.id === requestUserId) input.focus();
-    }
+    isSending = false;
+    $("sendBtn").disabled = false;
+    input.focus();
   }
 }
 
@@ -1139,26 +1104,19 @@ async function readAssistantResponse(response, onText) {
 async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
 
-  const ownerId = currentUser.id;
-  const ownerEmail = currentUser.email || "—";
-
   try {
     const { data, error } = await supabaseClient
       .from("user_settings")
       .select("settings")
-      .eq("user_id", ownerId)
+      .eq("user_id", currentUser.id)
       .maybeSingle();
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId) return;
 
     const settings = data?.settings || {};
 
     userSettings = {
-      theme:"dark",
-      instructions:"",
-      about:"",
-      memory:true,
+      ...userSettings,
       ...settings
     };
 
@@ -1168,10 +1126,9 @@ async function loadUserSettings() {
     $("settingMemory").checked = userSettings.memory !== false;
 
     document.documentElement.dataset.theme = userSettings.theme || "dark";
-    $("accountEmail").textContent = ownerEmail;
+    $("accountEmail").textContent = currentUser.email || "—";
 
   } catch (error) {
-    if (!currentUser || currentUser.id !== ownerId) return;
     console.error("SETTINGS_LOAD_ERROR", error);
     $("settingsSaveStatus").textContent = "Ayarlar yüklenemedi: " + error.message;
   }
