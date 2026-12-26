@@ -2102,7 +2102,7 @@ async function renderTaskWorkspace() {
       '<button type="submit">Kaydet</button>' +
     '</form></section>' +
     '<section class="admin-section"><h4>Bildirimler</h4><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
-    '<section class="admin-section"><h4>Aktif görevler ve hatırlatmalar</h4><div id="taskItems" class="workspace-items">Yükleniyor…</div></section>';
+    '<section class="admin-section"><h4>Aktif görevler ve hatırlatmalar</h4><div id="taskQuota" class="workspace-empty">Görev kotası yükleniyor…</div><div id="taskItems" class="workspace-items">Yükleniyor…</div></section>';
 
   if (!currentUser || !supabaseClient) {
     $("taskNotifications").textContent = "Bildirimleri görmek için giriş yapmalısın.";
@@ -2124,6 +2124,19 @@ async function renderTaskWorkspace() {
       .order("created_at", {ascending:false})
       .limit(30)
   ]);
+
+  const quotaBox = $("taskQuota");
+  const activeTaskCount = Array.isArray(taskResult.data) ? taskResult.data.length : null;
+  const isAdminAccount = String(currentUser.email || "").trim().toLowerCase() === "aslanoglu83@gmail.com";
+  if (quotaBox) {
+    if (isAdminAccount) {
+      quotaBox.textContent = "Yönetici hesabı: limitsiz aktif görev.";
+    } else if (activeTaskCount === null) {
+      quotaBox.textContent = "Görev kotası şu anda okunamıyor.";
+    } else {
+      quotaBox.textContent = "Aktif görev: " + activeTaskCount + "/3 · Kalan hak: " + Math.max(0,3-activeTaskCount);
+    }
+  }
 
   const notificationsBox = $("taskNotifications");
   notificationsBox.innerHTML = "";
@@ -2236,7 +2249,11 @@ async function renderTaskWorkspace() {
     };
     const result = await supabaseClient.from("user_tasks").insert(record);
     if (result.error) {
-      setStatus("Kayıt başarısız: " + result.error.message);
+      const limitReached = result.error.code === "P0001" ||
+        String(result.error.message || "").includes("TASK_LIMIT_REACHED");
+      setStatus(limitReached
+        ? "Aynı anda en fazla 3 aktif görev oluşturabilirsin. Yeni görev için mevcut görevlerinden birini tamamla veya iptal et."
+        : "Kayıt başarısız: " + result.error.message);
       return;
     }
     setStatus((kind === "reminder" ? "Hatırlatma" : "Görev") + " kaydedildi.");
