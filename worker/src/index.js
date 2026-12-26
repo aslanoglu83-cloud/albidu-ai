@@ -677,6 +677,44 @@ Kurallar:
           return json({ error: "Hatırlatma zamanı geçmiş görünüyor. Gelecekteki bir tarih belirt." }, 422);
         }
 
+        // Arayüz için erken kota kontrolü. Asıl ve eşzamanlı isteklere dayanıklı
+        // güvenlik kontrolü PostgreSQL trigger'ında uygulanır.
+        if (!isAdmin) {
+          const quotaUrl = new URL(`${env.SUPABASE_URL}/rest/v1/user_tasks`);
+          quotaUrl.searchParams.set("select", "id");
+          quotaUrl.searchParams.set("user_id", `eq.${authenticatedUser.id}`);
+          quotaUrl.searchParams.set("status", "eq.active");
+          quotaUrl.searchParams.set("limit", "4");
+
+          let activeTasks;
+          try {
+            const quotaResponse = await fetch(quotaUrl.toString(), {
+              headers: supabaseHeaders,
+              signal: AbortSignal.timeout(10000)
+            });
+            if (!quotaResponse.ok) {
+              console.error("TASK_QUOTA_READ_ERROR", quotaResponse.status);
+              return json({ error: "Görev kotası şu anda doğrulanamıyor. Lütfen tekrar deneyin." }, 503);
+            }
+            activeTasks = await quotaResponse.json();
+          } catch (quotaError) {
+            console.error("TASK_QUOTA_READ_ERROR", String(quotaError?.message || quotaError));
+            return json({ error: "Görev kotası kontrol edilemedi. Lütfen tekrar deneyin." }, 503);
+          }
+
+          if (!Array.isArray(activeTasks)) {
+            return json({ error: "Görev kotası yanıtı doğrulanamadı." }, 503);
+          }
+
+          if (activeTasks.length >= 3) {
+            return json({
+              error: "Ücretsiz hesaplarda aynı anda en fazla 3 aktif görev bulunabilir. Yeni görev oluşturmak için mevcut görevlerinden birini tamamla veya iptal et.",
+              code: "TASK_LIMIT_REACHED",
+              active_limit: 3
+            }, 409);
+          }
+        }
+
         const record = {
           user_id: authenticatedUser.id,
           kind,
@@ -704,6 +742,13 @@ Kurallar:
         const savedText = await saved.text();
         if (!saved.ok) {
           console.error("TASK_SAVE_ERROR", saved.status, savedText.slice(0, 400));
+          if (savedText.includes("TASK_LIMIT_REACHED")) {
+            return json({
+              error: "Aynı anda en fazla 3 aktif görev oluşturabilirsin. Yeni görev için mevcut görevlerinden birini tamamla veya iptal et.",
+              code: "TASK_LIMIT_REACHED",
+              active_limit: 3
+            }, 409);
+          }
           return json({ error: "Görev veritabanına kaydedilemedi.", detail: savedText.slice(0, 250) }, saved.status);
         }
 
