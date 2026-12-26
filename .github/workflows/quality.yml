@@ -29,3 +29,11 @@ jobs:
 
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
+
+      - name: Validate Worker JavaScript syntax when present
+        run: |
+          if [ -f worker/src/index.js ]; then
+            node --check worker/src/index.js
+          else
+            echo "Worker source not present; skipping Worker syntax check."
+          fi
