@@ -950,6 +950,17 @@ async function handleAuthSubmit(event) {
 async function logout() {
   if (!supabaseClient) return;
 
+  if (isSending) {
+    setStatus("Devam eden yanıt tamamlanmadan çıkış yapılamaz.");
+    return;
+  }
+
+  try {
+    await saveQueue;
+  } catch (error) {
+    console.error("PENDING_SAVE_ERROR", error);
+  }
+
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
     setStatus("Çıkış yapılamadı: " + error.message);
@@ -1128,19 +1139,26 @@ async function readAssistantResponse(response, onText) {
 async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
 
+  const ownerId = currentUser.id;
+  const ownerEmail = currentUser.email || "—";
+
   try {
     const { data, error } = await supabaseClient
       .from("user_settings")
       .select("settings")
-      .eq("user_id", currentUser.id)
+      .eq("user_id", ownerId)
       .maybeSingle();
 
     if (error) throw error;
+    if (!currentUser || currentUser.id !== ownerId) return;
 
     const settings = data?.settings || {};
 
     userSettings = {
-      ...userSettings,
+      theme:"dark",
+      instructions:"",
+      about:"",
+      memory:true,
       ...settings
     };
 
@@ -1150,9 +1168,10 @@ async function loadUserSettings() {
     $("settingMemory").checked = userSettings.memory !== false;
 
     document.documentElement.dataset.theme = userSettings.theme || "dark";
-    $("accountEmail").textContent = currentUser.email || "—";
+    $("accountEmail").textContent = ownerEmail;
 
   } catch (error) {
+    if (!currentUser || currentUser.id !== ownerId) return;
     console.error("SETTINGS_LOAD_ERROR", error);
     $("settingsSaveStatus").textContent = "Ayarlar yüklenemedi: " + error.message;
   }
