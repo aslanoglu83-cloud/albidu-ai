@@ -339,6 +339,18 @@ button{cursor:pointer;color:inherit}
   background:#0a1931;padding:20px;overflow:auto
 }
 .workspace-panel.hidden{display:none}
+.workspace-panel.admin-mode{width:min(620px,52vw);flex-basis:min(620px,52vw)}
+.admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.admin-stat{background:#122545;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.admin-stat small{display:block;color:var(--muted);font-size:11px}
+.admin-stat strong{display:block;font-size:22px;margin-top:5px;overflow-wrap:anywhere}
+.admin-section{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.admin-list{display:grid;gap:7px;margin-top:10px}
+.admin-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#0d1d39}
+.admin-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px;overflow-wrap:anywhere}
+.admin-row button{border:1px solid var(--line);background:#20385d;border-radius:8px;padding:7px 9px;flex-shrink:0}
+.admin-detail{white-space:pre-wrap;overflow-wrap:anywhere;background:#071329;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;max-height:320px;overflow:auto;font-size:12px;line-height:1.6}
+@media(max-width:760px){.workspace-panel.admin-mode{width:min(92vw,520px);flex-basis:min(92vw,520px)}}
 .workspace-panel h3{margin:0 0 8px}
 .workspace-panel p{color:var(--muted);font-size:13px;line-height:1.6}
 .settings-overlay{
@@ -512,6 +524,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
       <div class="sidebar-section">Çalışma alanı</div>
       <button class="nav-item" data-section="Sabitlenmiş"><span class="nav-icon">⌑</span><span class="nav-label">Sabitlenmiş</span></button>
       <button class="nav-item" data-section="Sohbetler ve görevler"><span class="nav-icon">◷</span><span class="nav-label">Sohbetler ve görevler</span></button>
+      <button class="nav-item hidden" id="adminPanelBtn"><span class="nav-icon">▣</span><span class="nav-label">Yönetim Paneli</span></button>
       <div class="sidebar-section">Sohbet geçmişi</div>
       <div class="history" id="history"></div>
     </nav>
@@ -1065,6 +1078,7 @@ async function updateUser(user) {
     $("welcome").classList.remove("hidden");
 
     $("userEmail").textContent = "Oturum açılmadı";
+    $("adminPanelBtn").classList.add("hidden");
     $("userDisplayName").textContent = "AlBiDu AI hesabı";
     $("userAvatarInitials").textContent = "A";
 
@@ -1073,6 +1087,7 @@ async function updateUser(user) {
   }
 
   $("userEmail").textContent = user.email || "";
+  $("adminPanelBtn").classList.toggle("hidden", user.app_metadata?.role !== "admin");
   $("userDisplayName").textContent =
     user.user_metadata?.full_name ||
     user.user_metadata?.name ||
@@ -1687,8 +1702,125 @@ function workspaceEscape(value) {
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[char]));
 }
+function formatAdminNumber(value) {
+  return new Intl.NumberFormat("tr-TR").format(Number(value || 0));
+}
+
+async function renderAdminDashboard() {
+  if (currentUser?.app_metadata?.role !== "admin") {
+    setStatus("Bu alan yalnızca yetkili yönetici hesabına açıktır.");
+    return;
+  }
+
+  const panel = $("workspacePanel");
+  panel.classList.remove("hidden");
+  panel.classList.add("active", "admin-mode");
+  $("panelToggle").textContent = "Yan paneli gizle";
+  panel.innerHTML = '<h3>Yönetim Paneli</h3><p>Üyeler, sohbetler ve kullanım özeti.</p><button class="secondary" id="adminRefresh">↻ Verileri yenile</button><div id="adminStats" class="admin-grid"></div><section class="admin-section"><h4>Kayıtlı üyeler</h4><div id="adminUsers" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Son konuşmalar</h4><div id="adminConversations" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Konuşma inceleme</h4><div id="adminConversationDetail" class="admin-detail">İncelemek için bir konuşma seçin. Her görüntüleme denetim kaydına yazılır.</div></section>';
+
+  $("adminRefresh").addEventListener("click", renderAdminDashboard);
+  const [statsResult, usersResult, conversationsResult] = await Promise.all([
+    supabaseClient.rpc("admin_dashboard_stats"),
+    supabaseClient.rpc("admin_list_users", {p_limit:20,p_offset:0}),
+    supabaseClient.rpc("admin_list_conversations", {p_limit:20,p_offset:0})
+  ]);
+
+  const statsBox = $("adminStats");
+  if (statsResult.error) {
+    statsBox.textContent = "İstatistikler alınamadı: " + statsResult.error.message;
+  } else {
+    const stats = statsResult.data || {};
+    [
+      ["Toplam üye", stats.total_users],
+      ["Son 24 saatte aktif", stats.active_users_24h],
+      ["Toplam sohbet", stats.total_conversations],
+      ["Toplam mesaj", stats.total_messages]
+    ].forEach(([label,value]) => {
+      const card = document.createElement("div");
+      card.className = "admin-stat";
+      const small = document.createElement("small");
+      small.textContent = label;
+      const strong = document.createElement("strong");
+      strong.textContent = formatAdminNumber(value);
+      card.append(small,strong);
+      statsBox.appendChild(card);
+    });
+  }
+
+  const usersBox = $("adminUsers");
+  usersBox.innerHTML = "";
+  if (usersResult.error) {
+    usersBox.textContent = "Üye listesi alınamadı: " + usersResult.error.message;
+  } else if (!Array.isArray(usersResult.data) || !usersResult.data.length) {
+    usersBox.textContent = "Henüz kayıtlı üye bulunmuyor.";
+  } else {
+    usersResult.data.forEach(user => {
+      const row = document.createElement("div");
+      row.className = "admin-row";
+      const info = document.createElement("div");
+      const email = document.createElement("strong");
+      email.textContent = user.email || "E-posta yok";
+      const meta = document.createElement("small");
+      meta.textContent = "Sohbet: " + formatAdminNumber(user.conversation_count) + " · Mesaj: " + formatAdminNumber(user.message_count) + " · Son giriş: " + (user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString("tr-TR") : "Henüz giriş yok");
+      info.append(email,meta);
+      row.appendChild(info);
+      usersBox.appendChild(row);
+    });
+  }
+
+  const conversationsBox = $("adminConversations");
+  conversationsBox.innerHTML = "";
+  if (conversationsResult.error) {
+    conversationsBox.textContent = "Konuşmalar alınamadı: " + conversationsResult.error.message;
+  } else if (!Array.isArray(conversationsResult.data) || !conversationsResult.data.length) {
+    conversationsBox.textContent = "Henüz kayıtlı konuşma bulunmuyor.";
+  } else {
+    conversationsResult.data.forEach(conversation => {
+      const row = document.createElement("div");
+      row.className = "admin-row";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = conversation.title || "Yeni sohbet";
+      const meta = document.createElement("small");
+      meta.textContent = (conversation.user_email || "Üye") + " · " + formatAdminNumber(conversation.message_count) + " mesaj · " + new Date(conversation.updated_at).toLocaleString("tr-TR");
+      info.append(title,meta);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "İncele";
+      button.addEventListener("click", () => loadAdminConversation(conversation.conversation_id));
+      row.append(info,button);
+      conversationsBox.appendChild(row);
+    });
+  }
+}
+
+async function loadAdminConversation(conversationId) {
+  if (currentUser?.app_metadata?.role !== "admin") return;
+  const detail = $("adminConversationDetail");
+  detail.textContent = "Konuşma yükleniyor…";
+  const {data,error} = await supabaseClient.rpc("admin_get_conversation", {p_conversation_id:conversationId});
+  if (error) {
+    detail.textContent = "Konuşma açılamadı: " + error.message;
+    return;
+  }
+  const conversation = data || {};
+  const lines = [
+    "Üye: " + (conversation.user_email || "—"),
+    "Başlık: " + (conversation.title || "—"),
+    "Tarih: " + (conversation.updated_at ? new Date(conversation.updated_at).toLocaleString("tr-TR") : "—"),
+    ""
+  ];
+  (Array.isArray(conversation.messages) ? conversation.messages : []).forEach(message => {
+    lines.push((message.role === "user" ? "KULLANICI" : "ALBIDU AI") + ":");
+    lines.push(String(message.content || ""));
+    lines.push("");
+  });
+  detail.textContent = lines.join("\n");
+}
+
 function renderWorkspaceSection(section) {
   const panel = $("workspacePanel");
+  panel.classList.remove("admin-mode");
   const config = {
     "Projeler":{key:"projects",title:"Projeler",description:"Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla.",placeholder:"Proje açıklaması ve hedefleri…",button:"Proje oluştur"},
     "Kitaplığımız":{key:"library",title:"Kitaplığımız",description:"Notlarını, metinlerini ve çalışma materyallerini kaydet.",placeholder:"Kaydetmek istediğin metin veya not…",button:"Kitaplığa kaydet"},
@@ -1884,6 +2016,11 @@ $("historySearch").addEventListener("input", event => {
     button.style.display = button.textContent.toLocaleLowerCase("tr").includes(query)
       ? "block" : "none";
   });
+});
+
+$("adminPanelBtn").addEventListener("click", () => {
+  renderAdminDashboard();
+  $("sidebar").classList.remove("open");
 });
 
 document.querySelectorAll("[data-section]").forEach(button => {
