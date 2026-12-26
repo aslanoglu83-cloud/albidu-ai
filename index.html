@@ -1168,7 +1168,7 @@ async function extractPdfText(file) {
 }
 
 async function readTextAttachments(fileList) {
-  const allowed = /\\.(txt|csv|md|markdown|json|log|tsv|pdf)$/i;
+  const allowed = /\.(txt|csv|md|markdown|json|log|tsv|pdf)$/i;
   const maxFileBytes = 5 * 1024 * 1024;
   const maxTotalBytes = 10 * 1024 * 1024;
   const maxTotalChars = 14000;
@@ -1177,7 +1177,7 @@ async function readTextAttachments(fileList) {
   let totalBytes = pendingAttachments.reduce((sum, item) => sum + item.size, 0);
 
   for (const file of selected) {
-    const isPdf = /\\.pdf$/i.test(file.name);
+    const isPdf = /\.pdf$/i.test(file.name);
     if (!allowed.test(file.name)) {
       setStatus(file.name + ": Bu sürüm TXT, CSV, MD, JSON, LOG, TSV ve metin tabanlı PDF dosyalarını okuyabilir. Görsel analizi henüz etkin değil.");
       continue;
