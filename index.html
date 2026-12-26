@@ -831,6 +831,16 @@ async function updateUser(user) {
     conversations = [];
     currentMessages = [];
     activeConversationId = null;
+
+    // Hesap değiştiğinde önceki hesaba ait tercihleri ekranda tutma.
+    userSettings = {
+      theme:"dark",
+      instructions:"",
+      about:"",
+      memory:true
+    };
+    document.documentElement.dataset.theme = "dark";
+
     $("messages").innerHTML = "";
     $("welcome").classList.remove("hidden");
     renderHistory();
