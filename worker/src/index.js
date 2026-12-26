@@ -14,7 +14,7 @@ const MAX_PERSISTENT_MEMORIES = 50;
 const MAX_MEMORY_VALUE = 500;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const cors = {
       "Access-Control-Allow-Origin": "https://aslanoglu83-cloud.github.io",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -1253,22 +1253,29 @@ Kurallar:
             String(error?.message || error)
           );
         }
+      }
 
-        try {
-          const extracted = userIntentMessage
-            ? await extractPersistentMemories(userIntentMessage)
-            : [];
-
-          if (extracted.length) {
-            await savePersistentMemories(extracted);
-            persistentMemories = await loadPersistentMemories();
+      // Yeni hafıza çıkarımını yanıtın önüne koyma. Cloudflare waitUntil,
+      // yanıt gönderildikten sonra güvenli arka plan işlemi olarak sürdürür.
+      if (persistentMemoryEnabled && userIntentMessage) {
+        const memoryExtractionTask = (async () => {
+          try {
+            const extracted = await extractPersistentMemories(userIntentMessage);
+            if (extracted.length) {
+              await savePersistentMemories(extracted);
+            }
+          } catch (error) {
+            console.error(
+              "MEMORY_BACKGROUND_SAVE_ERROR",
+              String(error?.message || error)
+            );
           }
-        } catch (error) {
-          memoryErrors.push(String(error?.message || error));
-          console.error(
-            "MEMORY_SAVE_ERROR",
-            String(error?.message || error)
-          );
+        })();
+
+        if (ctx && typeof ctx.waitUntil === "function") {
+          ctx.waitUntil(memoryExtractionTask);
+        } else {
+          await memoryExtractionTask;
         }
       }
 
