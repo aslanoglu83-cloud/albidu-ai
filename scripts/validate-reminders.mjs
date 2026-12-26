@@ -11,6 +11,8 @@ const checks = [
   ["Worker yönetici kotası istisnası", worker.includes("if (!isAdmin)")],
   ["Worker üç aktif görev kontrolü", worker.includes("activeTasks.length >= 3")],
   ["Worker limit hata kodu", worker.includes("TASK_LIMIT_REACHED")],
+  ["Tarihsiz görevlerde null tarih desteği", worker.includes('parsed.due_at.trim() ? parsed.due_at : null')],
+  ["Hatırlatmalarda tarih zorunluluğu", worker.includes('if (kind === "reminder")') && worker.includes("!dueAt || !remindAt")],
   ["Cron zamanlayıcısı", worker.includes("async scheduled")],
   ["Cron service-role anahtarı", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
   ["SQL yönetici e-posta istisnası", migration.includes("aslanoglu83@gmail.com")],
