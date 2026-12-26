@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const worker = fs.readFileSync("worker/src/index.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261227_task_limits.sql", "utf8");
+const integrationTest = fs.readFileSync("supabase/tests/verify_task_limits.sql", "utf8");
 
 const checks = [
   ["Worker doğal dil görev uç noktası", worker.includes('task.create_from_text')],
@@ -18,7 +19,10 @@ const checks = [
   ["SQL trigger", migration.includes("create trigger albidu_active_task_limit")],
   ["Arayüz görev kotası göstergesi", html.includes('id="taskQuota"')],
   ["Arayüz tamamlandı/iptal işlemleri", html.includes('status:"completed"') && html.includes('status:"cancelled"')],
-  ["Arayüz bildirim kutusu", html.includes('id="taskNotifications"')]
+  ["Arayüz bildirim kutusu", html.includes('id="taskNotifications"')],
+  ["SQL entegrasyon testi: dördüncü görev reddi", integrationTest.includes("TASK_LIMIT_REACHED")],
+  ["SQL entegrasyon testi: tamamlanınca hak açılması", integrationTest.includes("status = 'completed'")],
+  ["SQL entegrasyon testi: iptal edilince hak açılması", integrationTest.includes("status = 'cancelled'")]
 ];
 
 for (const [name, passed] of checks) {
