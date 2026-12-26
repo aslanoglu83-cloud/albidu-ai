@@ -1296,24 +1296,57 @@ async function logout() {
 }
 
 async function readAssistantResponse(response, onText) {
-  const contentType = response.headers.get("content-type") || "";
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+
+  function extractText(value) {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) return value.map(extractText).filter(Boolean).join("");
+    if (!value || typeof value !== "object") return "";
+
+    const directKeys = ["response","output_text","text","content"];
+    for (const key of directKeys) {
+      const candidate = value[key];
+      if (typeof candidate === "string" && candidate) return candidate;
+    }
+
+    if (Array.isArray(value.content)) {
+      const nested = extractText(value.content);
+      if (nested) return nested;
+    }
+
+    if (Array.isArray(value.parts)) {
+      const nested = extractText(value.parts);
+      if (nested) return nested;
+    }
+
+    if (typeof value.delta === "string") return value.delta;
+    if (value.delta && typeof value.delta === "object") {
+      const nested = extractText(value.delta);
+      if (nested) return nested;
+    }
+
+    const choice = value.choices?.[0];
+    if (choice) {
+      const nested = extractText(choice.delta?.content ?? choice.message?.content ?? choice.text);
+      if (nested) return nested;
+    }
+
+    if (value.message && typeof value.message === "object") {
+      const nested = extractText(value.message.content ?? value.message);
+      if (nested) return nested;
+    }
+
+    return "";
+  }
 
   if (contentType.includes("application/json")) {
     const data = await response.json();
-    const result =
-      data.response ??
-      data.content ??
-      data.text ??
-      data.answer ??
-      data.choices?.[0]?.message?.content ??
-      "";
-
-    if (typeof result === "string" && result) {
+    const result = extractText(data);
+    if (result) {
       onText(result);
       return result;
     }
-
-    throw new Error(data.error || "Sunucu yanıtı okunamadı.");
+    throw new Error(data.error || data.message || "Sunucu JSON yanıtında metin bulunamadı.");
   }
 
   if (!response.body) {
@@ -1325,35 +1358,43 @@ async function readAssistantResponse(response, onText) {
   let buffer = "";
   let answer = "";
 
+  function appendPiece(piece) {
+    if (typeof piece !== "string" || !piece) return;
+    answer += piece;
+    onText(answer);
+  }
+
   function handleEvent(eventText) {
-    const dataText = eventText
-      .split(/\r?\n/)
+    const lines = eventText.split(/\r?\n/);
+    const dataLines = lines
       .filter(line => line.startsWith("data:"))
-      .map(line => line.slice(5).trim())
-      .join("\n");
+      .map(line => line.slice(5).replace(/^ /, ""));
 
-    if (!dataText || dataText === "[DONE]") return;
-
-    let item;
-    try {
-      item = JSON.parse(dataText);
-    } catch {
+    if (!dataLines.length) {
+      const plain = eventText.trim();
+      if (plain && !plain.startsWith(":") && !/^event:|^id:|^retry:/m.test(plain)) {
+        appendPiece(plain);
+      }
       return;
     }
 
-    if (item.error) throw new Error(item.error);
+    const dataText = dataLines.join("\n").trim();
+    if (!dataText || dataText === "[DONE]") return;
 
-    const piece =
-      item.response ??
-      item.content ??
-      item.text ??
-      item.delta ??
-      item.choices?.[0]?.delta?.content ??
-      "";
-
-    if (typeof piece === "string" && piece) {
-      answer += piece;
-      onText(answer);
+    try {
+      const item = JSON.parse(dataText);
+      if (item?.error) throw new Error(
+        typeof item.error === "string" ? item.error : JSON.stringify(item.error)
+      );
+      const piece = extractText(item);
+      if (piece) appendPiece(piece);
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        // Bazı sağlayıcılar JSON yerine doğrudan metin içeren data satırı gönderebilir.
+        appendPiece(dataText);
+      } else {
+        throw error;
+      }
     }
   }
 
@@ -1365,15 +1406,19 @@ async function readAssistantResponse(response, onText) {
     const events = buffer.split(/\r?\n\r?\n/);
     buffer = events.pop() || "";
 
-    for (const eventText of events) {
-      handleEvent(eventText);
-    }
+    for (const eventText of events) handleEvent(eventText);
   }
 
   buffer += decoder.decode();
   if (buffer.trim()) handleEvent(buffer);
 
-  if (!answer) throw new Error("Sunucudan okunabilir yanıt alınamadı.");
+  if (!answer.trim()) {
+    throw new Error(
+      "Sunucu yanıt akışı geldi ancak tanınan metin alanı bulunamadı. " +
+      "İçerik türü: " + (contentType || "belirtilmemiş")
+    );
+  }
+
   return answer;
 }
 
