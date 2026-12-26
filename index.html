@@ -266,6 +266,10 @@ button{cursor:pointer;color:inherit}
   border:1px solid #2a4267;background:#0e1e39;
   border-radius:18px;padding:10px;box-shadow:0 12px 45px #0004
 }
+.attachment-list{display:flex;flex-wrap:wrap;gap:7px;padding:2px 4px 9px}
+.attachment-chip{display:flex;align-items:center;gap:7px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:11px;color:var(--text)}
+.attachment-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.attachment-chip button{border:0;background:transparent;color:var(--muted);font-size:15px;padding:0 2px}
 .input-row{display:flex;align-items:flex-end;gap:8px}
 .composer textarea{
   display:block;flex:1;min-width:0;resize:none;
@@ -550,6 +554,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
             <button data-action="files">📎 Dosyalar</button>
             <button data-action="plugins">🧩 Eklentiler</button>
           </div>
+          <div class="attachment-list hidden" id="attachmentList" aria-live="polite"></div>
           <div class="input-row">
             <button class="action-btn" id="plusBtn">＋</button>
             <textarea id="prompt" rows="1" placeholder="AlBiDu AI'ya mesaj yaz..."></textarea>
@@ -634,7 +639,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
 <input type="file" id="photoInput" accept="image/*" multiple>
-<input type="file" id="fileInput" multiple>
+<input type="file" id="fileInput" accept=".txt,.csv,.md,.markdown,.json,.log,.tsv,text/plain,text/csv,text/markdown,application/json" multiple>
 
 <script>
 "use strict";
@@ -653,6 +658,7 @@ let conversations = [];
 let currentMessages = [];
 let activeConversationId = null;
 let isSending = false;
+let pendingAttachments = [];
 let saveQueue = Promise.resolve();
 let userSettings = {
   theme:"dark",
@@ -1099,11 +1105,93 @@ async function readAssistantResponse(response, onText) {
   return answer;
 }
 
+function renderAttachments() {
+  const box = $("attachmentList");
+  box.innerHTML = "";
+  box.classList.toggle("hidden", pendingAttachments.length === 0);
+  pendingAttachments.forEach((attachment, index) => {
+    const chip = document.createElement("div");
+    chip.className = "attachment-chip";
+    const label = document.createElement("span");
+    label.textContent = attachment.name;
+    label.title = attachment.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", attachment.name + " ekini kaldır");
+    remove.addEventListener("click", () => {
+      pendingAttachments.splice(index, 1);
+      renderAttachments();
+      setStatus("Ek kaldırıldı.");
+    });
+    chip.append(label, remove);
+    box.appendChild(chip);
+  });
+}
+
+async function readTextAttachments(fileList) {
+  const allowed = /.(txt|csv|md|markdown|json|log|tsv)$/i;
+  const maxFileBytes = 1024 * 1024;
+  const maxTotalBytes = 3 * 1024 * 1024;
+  const maxTotalChars = 14000;
+  const selected = Array.from(fileList || []);
+  let added = 0;
+  let totalBytes = pendingAttachments.reduce((sum, item) => sum + item.size, 0);
+
+  for (const file of selected) {
+    if (!allowed.test(file.name)) {
+      setStatus(file.name + ": Bu sürüm TXT, CSV, MD, JSON, LOG ve TSV dosyalarını okuyabilir. PDF ve görsel analizi henüz etkin değil.");
+      continue;
+    }
+    if (file.size > maxFileBytes) {
+      setStatus(file.name + ": 1 MB dosya sınırını aşıyor; eklenmedi.");
+      continue;
+    }
+    if (totalBytes + file.size > maxTotalBytes) {
+      setStatus("Toplam ek boyutu 3 MB sınırını aşıyor; kalan dosyalar eklenmedi.");
+      break;
+    }
+    if (pendingAttachments.some(item => item.name === file.name && item.size === file.size)) {
+      setStatus(file.name + ": Aynı dosya zaten ekli.");
+      continue;
+    }
+    try {
+      const content = await file.text();
+      if (!content.trim()) {
+        setStatus(file.name + ": Dosya boş; eklenmedi.");
+        continue;
+      }
+      const usedChars = pendingAttachments.reduce((sum, item) => sum + item.text.length, 0);
+      const remaining = maxTotalChars - usedChars;
+      if (remaining <= 0) {
+        setStatus("Eklerin toplam metin sınırı doldu; kalan dosyalar eklenmedi.");
+        break;
+      }
+      const truncated = content.length > remaining;
+      pendingAttachments.push({
+        name: file.name,
+        size: file.size,
+        text: content.slice(0, remaining),
+        truncated
+      });
+      totalBytes += file.size;
+      added++;
+      if (truncated) {
+        setStatus(file.name + ": İçerik güvenli aktarım sınırı nedeniyle kısaltıldı.");
+        break;
+      }
+    } catch {
+      setStatus(file.name + ": Dosya okunamadı.");
+    }
+  }
+  renderAttachments();
+  if (added) setStatus(added + " metin dosyası eklendi. Mesajını yazıp gönder.");
+}
+
 async function sendMessage() {
   const input = $("prompt");
   const prompt = input.value.trim();
-
-  if (!prompt || isSending) return;
+  if ((!prompt && !pendingAttachments.length) || isSending) return;
 
   if (!currentUser || !supabaseClient) {
     showAuth();
@@ -1120,6 +1208,30 @@ async function sendMessage() {
   }
 
   const previousHistory = currentMessages.slice(-20);
+  const attachmentNames = pendingAttachments.map(item => item.name);
+  const attachmentContext = pendingAttachments.length
+    ? "
+
+EKLENEN DOSYALAR:
+" + pendingAttachments.map((item, index) =>
+        "[DOSYA " + (index + 1) + ": " + item.name + "]
+" +
+        item.text +
+        (item.truncated ? "
+[Dosya içeriği aktarım sınırında kısaltıldı.]" : "")
+      ).join("
+
+")
+    : "";
+  const effectivePrompt = (prompt || "Eklediğim dosyaları incele ve özetle.") + attachmentContext;
+  const boundedPrompt = effectivePrompt.length > 3800
+    ? effectivePrompt.slice(0, 3800) + "
+[Mesaj, Worker sınırı nedeniyle kısaltıldı.]"
+    : effectivePrompt;
+  const displayPrompt = (prompt || "Eklenen dosyaları incele.") +
+    (attachmentNames.length ? "
+
+📎 " + attachmentNames.join(", ") : "");
   const personalContext = [
     userSettings.instructions
       ? "Kullanıcının asistan talimatları (her zaman uygulanır):\n" + userSettings.instructions
@@ -1129,8 +1241,8 @@ async function sendMessage() {
       : ""
   ].filter(Boolean).join("\n\n").slice(0, 3000);
 
-  currentMessages.push({role:"user",content:prompt});
-  appendMessage("user", prompt);
+  currentMessages.push({role:"user",content:boundedPrompt});
+  appendMessage("user", displayPrompt);
 
   const answerBubble = appendMessage("assistant", "");
   setStatus("AlBiDu AI yanıt hazırlıyor…");
@@ -1149,7 +1261,7 @@ async function sendMessage() {
         "Authorization":"Bearer " + token
       },
       body:JSON.stringify({
-        message:prompt,
+        message:boundedPrompt,
         history:previousHistory,
         memory:personalContext
       })
@@ -1170,6 +1282,8 @@ async function sendMessage() {
     });
 
     currentMessages.push({role:"assistant",content:answer});
+    pendingAttachments = [];
+    renderAttachments();
     await saveConversation();
 
     setStatus("");
@@ -1383,14 +1497,20 @@ document.querySelectorAll("[data-action]").forEach(button => {
   });
 });
 
-["cameraInput","photoInput","fileInput"].forEach(id => {
+["cameraInput","photoInput"].forEach(id => {
   $(id).addEventListener("change", event => {
     const files = Array.from(event.target.files || []);
     if (files.length) {
-      setStatus(files.map(file => file.name).join(", ") + " seçildi. Dosya analizi bağlantısı henüz etkinleştirilmedi.");
+      setStatus("Görsel seçildi. Görsel analizi henüz etkinleştirilmedi; şu anda metin belgeleri destekleniyor.");
     }
     event.target.value = "";
   });
+});
+
+$("fileInput").addEventListener("change", async event => {
+  const files = Array.from(event.target.files || []);
+  event.target.value = "";
+  if (files.length) await readTextAttachments(files);
 });
 
 $("settingsOpen").addEventListener("click", () => {
