@@ -18,6 +18,8 @@ jobs:
           node-version: 22
       - name: Check Worker syntax
         run: node --check worker/src/index.js
+      - name: Check reminder feature contracts
+        run: node scripts/validate-reminders.mjs
       - name: Check frontend inline JavaScript syntax
         run: |
           node - <<'NODE'
