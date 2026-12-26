@@ -12,6 +12,12 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Tablo daha once farkli bir surumde olusturulmussa eksik sutunlari tamamla.
+alter table public.profiles add column if not exists email text;
+alter table public.profiles add column if not exists created_at timestamptz not null default now();
+alter table public.profiles add column if not exists last_sign_in_at timestamptz;
+alter table public.profiles add column if not exists updated_at timestamptz not null default now();
+
 create or replace function public.albidu_sync_profile()
 returns trigger
 language plpgsql
