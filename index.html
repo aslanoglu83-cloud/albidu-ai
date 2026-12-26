@@ -1695,7 +1695,8 @@ function renderWorkspaceSection(section) {
     "Kitaplığımız":{key:"library",title:"Kitaplığımız",description:"Notlarını, metinlerini ve çalışma materyallerini kaydet.",placeholder:"Kaydetmek istediğin metin veya not…",button:"Kitaplığa kaydet"},
     "Code":{key:"code",title:"Code",description:"Kod parçacıkları oluştur, düzenle, kopyala ve sakla.",placeholder:"Kodunu buraya yaz…",button:"Kod parçasını kaydet"}
   };
-  $("panelTitle").textContent = section;
+  const panelHeading = panel.querySelector("#panelTitle");
+  if (panelHeading) panelHeading.textContent = section;
   panel.classList.remove("hidden");
   panel.classList.add("active");
   $("panelToggle").textContent = "Yan paneli gizle";
@@ -1706,7 +1707,8 @@ function renderWorkspaceSection(section) {
       "Sabitlenmiş":"Sabitlenen içerikler için sohbet sabitleme özelliği henüz etkin değil.",
       "Sohbetler ve görevler":"Sohbet geçmişin sol menüde listelenir. Görev otomasyonu henüz etkin değil."
     };
-    $("panelDescription").textContent = descriptions[section] || "Çalışma alanı";
+    const panelDescription = $("panelDescription");
+    if (panelDescription) panelDescription.textContent = descriptions[section] || "Çalışma alanı";
     if (section === "Keşfet") {
       panel.innerHTML = '<h3>Keşfet</h3><p>AlBiDu AI ile deneyebileceğin örnek komutlar:</p><div class="workspace-items">'+[
         ["Araştırma","Bir konuyu güncel kaynaklarla araştır ve kaynakları karşılaştır."],
