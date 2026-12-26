@@ -1,3 +1,4 @@
+
 // ============================================================
 // ALBIDU AI WORKER v3.9
 // Sohbet geçmişi + hesap bazlı kalıcı hafıza
