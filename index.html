@@ -1659,7 +1659,7 @@ async function sendMessage() {
     const token = data.session?.access_token;
     if (!token) throw new Error("Oturum bulunamadı. Yeniden giriş yapın.");
 
-    const isTaskIntent = /\b(?:hatırlat|hatırlatma|hatırlatıcı|görev(?: oluştur| ekle| planla)|unutma)\b/i.test(prompt);
+    const isTaskIntent = /\b(?:hatırlat|hatırlatma|hatırlatıcı|unutma|görev(?: oluştur| ekle| planla)|görev\s+listem(?:e)?|yapılacaklar(?:\s+listem(?:e)?)?|iş\s+listem(?:e)?)\b/i.test(prompt);
 
     if (isTaskIntent && !pendingAttachments.length) {
       const taskResponse = await fetch(API_URL, {
@@ -1694,13 +1694,17 @@ async function sendMessage() {
         const reminderText = savedTask.remind_at
           ? new Date(savedTask.remind_at).toLocaleString("tr-TR",{timeZone:savedTask.timezone || "Europe/Istanbul"})
           : "Belirtilmedi";
-        const recurrenceText = savedTask.recurrence === "yearly" ? "Her yıl tekrarlanacak" : "Tek seferlik";
+        const recurrenceLabels = {none:"Tek seferlik",yearly:"Her yıl",monthly:"Her ay",weekly:"Her hafta",daily:"Her gün"};
+        const recurrenceText = recurrenceLabels[savedTask.recurrence] || "Tek seferlik";
         taskAnswer = "✓ " + (savedTask.kind === "task" ? "Görev" : "Hatırlatma") +
           " kaydedildi: " + savedTask.title +
           "\nOlay tarihi: " + eventText +
           "\nBildirim zamanı: " + reminderText +
           "\nTekrar: " + recurrenceText +
-          "\n\nKayıt hesabına özel olarak saklandı. Zamanı geldiğinde AlBiDu uygulama içi bildirim oluşturacak.";
+          "\n\nKayıt hesabına özel olarak saklandı." +
+          (savedTask.kind === "reminder"
+            ? " Zamanı geldiğinde AlBiDu uygulama içi bildirim oluşturacak."
+            : " Görev listen içinde aktif olarak duracak.");
         if (savedTask.kind === "reminder" && savedTask.recurrence === "yearly") {
           taskAnswer += "\nNot: Yıllık tekrar etkin.";
         }
@@ -2227,8 +2231,10 @@ async function renderTaskWorkspace() {
     const details = $("taskDetails").value.trim();
     const dueRaw = $("taskDueAt").value;
     const remindRaw = $("taskRemindAt").value;
-    const recurrence = $("taskRecurrence").value;
-    const leadDays = Math.max(0,Math.min(365,Number($("taskLeadDays").value) || 0));
+    const recurrence = kind === "reminder" ? $("taskRecurrence").value : "none";
+    const leadDays = kind === "reminder"
+      ? Math.max(0,Math.min(365,Number($("taskLeadDays").value) || 0))
+      : 0;
     if (!title) return;
     if (kind === "reminder" && !dueRaw) {
       setStatus("Hatırlatma için olay tarihi ve saati gerekli.");
@@ -2238,6 +2244,10 @@ async function renderTaskWorkspace() {
     const remindAt = kind === "reminder"
       ? (remindRaw ? new Date(remindRaw).toISOString() : dueAt)
       : null;
+    if (kind === "reminder" && Date.parse(remindAt) > Date.parse(dueAt)) {
+      setStatus("Bildirim zamanı olay tarihinden sonra olamaz.");
+      return;
+    }
     if (kind === "reminder" && Date.parse(remindAt) < Date.now() && recurrence === "none") {
       setStatus("Bildirim zamanı geçmiş olamaz.");
       return;
