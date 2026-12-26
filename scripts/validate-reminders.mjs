@@ -26,7 +26,9 @@ const checks = [
   ["Arayüz bildirim kutusu", html.includes('id="taskNotifications"')],
   ["SQL entegrasyon testi: dördüncü görev reddi", integrationTest.includes("TASK_LIMIT_REACHED")],
   ["SQL entegrasyon testi: tamamlanınca hak açılması", integrationTest.includes("status = 'completed'")],
-  ["SQL entegrasyon testi: iptal edilince hak açılması", integrationTest.includes("status = 'cancelled'")]
+  ["SQL entegrasyon testi: iptal edilince hak açılması", integrationTest.includes("status = 'cancelled'")],
+  ["Haftalık tekrar yerel saat dilimini korur", migration.includes("at time zone task_record.timezone) + interval '7 days'")],
+  ["Günlük tekrar yerel saat dilimini korur", migration.includes("at time zone task_record.timezone) + interval '1 day'")]
 ];
 
 for (const [name, passed] of checks) {
