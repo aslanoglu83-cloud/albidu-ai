@@ -607,8 +607,8 @@ Yalnızca geçerli JSON döndür; Markdown veya açıklama ekleme.
   "kind": "reminder",
   "title": "kısa başlık",
   "details": "kısa açıklama",
-  "due_at": "ISO-8601 tarih ve saat, UTC offset dahil",
-  "remind_at": "ISO-8601 tarih ve saat, UTC offset dahil",
+  "due_at": "ISO-8601 tarih ve saat veya null (tarihsiz görevlerde)",
+  "remind_at": "ISO-8601 tarih ve saat veya null (tarihsiz görevlerde)",
   "recurrence": "none",
   "lead_days": 0
 }
@@ -623,8 +623,10 @@ Kurallar:
 - Doğum yılı yalnızca yaş hesabı için verilmişse doğum gününün tekrarını engelleme; event date olarak sonraki gelecek doğum gününü seç.
 - Kullanıcı saat belirtmezse 09:00 yerel saatini kullan.
 - Hatırlatma zamanı, olay zamanından lead_days kadar önce olmalı.
-- Belirsiz tarih (ör. hangi ay olduğu belli değil) veya görevin ne zaman yapılacağı anlaşılamıyorsa needs_clarification true yap.
-- Geçmişte kalan tek seferlik tarih için otomatik gelecek tarih uydurma; açıklama iste.
+- Kullanıcı yalnızca yapılacak bir iş ekliyorsa ve tarih belirtmiyorsa kind task, due_at null, remind_at null, recurrence none kullan; gereksiz tarih sorma.
+- Reminder türünde olay tarihi ve hatırlatma zamanı mutlaka belirli olmalıdır.
+- Belirsiz tarih (ör. hangi ay olduğu belli değil) veya hatırlatmanın ne zaman yapılacağı anlaşılamıyorsa needs_clarification true yap.
+- Geçmişte kalan tek seferlik hatırlatma için otomatik gelecek tarih uydurma; açıklama iste.
 - Tarihleri kullanıcının saat diliminde hesapla ve ISO-8601 offset'i açıkça yaz.
 - Bugünün tarihi: ${new Intl.DateTimeFormat("en-CA",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(now)}.
 - Kullanıcı metni: ${rawIntent}
@@ -668,13 +670,23 @@ Kurallar:
           ? parsed.recurrence : "none";
         const leadDays = Math.max(0, Math.min(365, Number.parseInt(parsed.lead_days, 10) || 0));
 
-        if (!title || !dueAt || !remindAt || !Number.isFinite(Date.parse(dueAt)) ||
-            !Number.isFinite(Date.parse(remindAt)) || Date.parse(remindAt) > Date.parse(dueAt)) {
-          return json({ error: "Tarih veya saat doğrulanamadı. Lütfen tarih ve saati açıkça belirt." }, 422);
+        if (!title) {
+          return json({ error: "Görev başlığı oluşturulamadı. Lütfen daha açık yaz." }, 422);
         }
 
-        if (Date.parse(remindAt) < now.getTime() && recurrence === "none") {
-          return json({ error: "Hatırlatma zamanı geçmiş görünüyor. Gelecekteki bir tarih belirt." }, 422);
+        if (kind === "reminder") {
+          if (!dueAt || !remindAt ||
+              !Number.isFinite(Date.parse(dueAt)) ||
+              !Number.isFinite(Date.parse(remindAt)) ||
+              Date.parse(remindAt) > Date.parse(dueAt)) {
+            return json({ error: "Hatırlatma tarihi veya saati doğrulanamadı. Lütfen tarih ve saati açıkça belirt." }, 422);
+          }
+
+          if (Date.parse(remindAt) < now.getTime() && recurrence === "none") {
+            return json({ error: "Hatırlatma zamanı geçmiş görünüyor. Gelecekteki bir tarih belirt." }, 422);
+          }
+        } else if (dueAt && !Number.isFinite(Date.parse(dueAt))) {
+          return json({ error: "Görev tarihi geçerli değil." }, 422);
         }
 
         // Arayüz için erken kota kontrolü. Asıl ve eşzamanlı isteklere dayanıklı
