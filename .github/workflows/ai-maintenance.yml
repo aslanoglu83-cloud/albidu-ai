@@ -1,0 +1,113 @@
+name: AlBiDu AI - AI Maintenance Agent
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: albidu-ai-maintenance
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    name: Inspect and propose safe fixes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Run Codex in a restricted workspace
+        id: codex
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/maintenance.md
+          permission-profile: ":workspace"
+          safety-strategy: drop-sudo
+          output-file: codex-summary.md
+
+      - name: Export proposed patch
+        run: |
+          git diff --binary HEAD -- index.html worker/src/index.js > maintenance.patch
+          if [ ! -s maintenance.patch ]; then
+            echo "No safe code changes were proposed."
+          fi
+
+      - name: Upload patch and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: albidu-maintenance-${{ github.run_id }}
+          path: |
+            maintenance.patch
+            codex-summary.md
+          if-no-files-found: warn
+          retention-days: 7
+
+  open-review:
+    name: Validate patch and open review PR
+    needs: propose
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download proposed patch
+        uses: actions/download-artifact@v4
+        with:
+          name: albidu-maintenance-${{ github.run_id }}
+
+      - name: Apply and validate patch
+        id: patch
+        run: |
+          if [ ! -s maintenance.patch ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git apply --check maintenance.patch
+          git apply maintenance.patch
+          changed="$(git diff --name-only)"
+          if [ -z "$changed" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          while IFS= read -r file; do
+            case "$file" in
+              index.html|worker/src/index.js) ;;
+              *) echo "Blocked unexpected file: $file"; exit 1 ;;
+            esac
+          done <<< "$changed"
+          node scripts/validate.mjs
+          if [ -f worker/src/index.js ]; then node --check worker/src/index.js; fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request for human review
+        if: steps.patch.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ai-maintenance/${{ github.run_id }}
+          delete-branch: true
+          title: "AlBiDu AI: automated maintenance proposal"
+          commit-message: "Propose safe AI maintenance fixes"
+          body: |
+            This pull request was prepared by the AlBiDu AI maintenance agent.
+
+            - Changes are limited to the approved source-file allowlist.
+            - Frontend and Worker syntax checks ran before this PR was opened.
+            - No automatic merge or production deployment is performed.
+
+            Review every change before merging.
