@@ -4,7 +4,7 @@ import { validateSourceConflicts } from "../worker/src/source-conflicts.mjs";
 const normalize = value => String(value || "")
   .toLocaleLowerCase("tr-TR")
   .normalize("NFD")
-  .replace(/[\\u0300-\\u036f]/g, "")
+  .replace(/\\p{M}/gu, "")
   .replace(/[ıİ]/g, "i")
   .replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ö/g, "o")
   .replace(/ş/g, "s").replace(/ü/g, "u")
