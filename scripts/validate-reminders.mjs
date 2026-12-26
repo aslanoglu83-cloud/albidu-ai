@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const worker = fs.readFileSync("worker/src/index.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261227_active_task_limit.sql", "utf8");
+const remindersMigration = fs.readFileSync("supabase/migrations/20261227_reminders_tasks.sql", "utf8");
 const integrationTest = fs.readFileSync("supabase/tests/verify_task_limits.sql", "utf8");
 
 const checks = [
@@ -28,8 +29,8 @@ const checks = [
   ["SQL entegrasyon testi: dördüncü görev reddi", integrationTest.includes("TASK_LIMIT_REACHED")],
   ["SQL entegrasyon testi: tamamlanınca hak açılması", integrationTest.includes("status = 'completed'")],
   ["SQL entegrasyon testi: iptal edilince hak açılması", integrationTest.includes("status = 'cancelled'")],
-  ["Haftalık tekrar yerel saat dilimini korur", migration.includes("at time zone task_record.timezone) + interval '7 days'")],
-  ["Günlük tekrar yerel saat dilimini korur", migration.includes("at time zone task_record.timezone) + interval '1 day'")]
+  ["Haftalık tekrar yerel saat dilimini korur", remindersMigration.includes("at time zone task_record.timezone) + interval '7 days'")],
+  ["Günlük tekrar yerel saat dilimini korur", remindersMigration.includes("at time zone task_record.timezone) + interval '1 day'")]
 ];
 
 for (const [name, passed] of checks) {
