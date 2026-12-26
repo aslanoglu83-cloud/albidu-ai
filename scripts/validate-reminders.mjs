@@ -17,6 +17,7 @@ const checks = [
   ["Tekrarlama yalnızca hatırlatmalarda", worker.includes('kind === "reminder" && ["none","yearly","monthly","weekly","daily"]')],
   ["Cron zamanlayıcısı", worker.includes("async scheduled")],
   ["Cron service-role anahtarı", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
+  ["Cloudflare arka plan hafıza yürütmesi", worker.includes("async fetch(request, env, ctx)") && worker.includes("ctx.waitUntil(memoryExtractionTask)")],
   ["SQL yönetici e-posta istisnası", migration.includes("aslanoglu83@gmail.com")],
   ["SQL kullanıcı bazlı advisory lock", migration.includes("pg_advisory_xact_lock")],
   ["SQL üç aktif görev kuralı", migration.includes("active_count >= 3")],
