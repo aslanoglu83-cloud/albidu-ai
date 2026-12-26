@@ -1,0 +1,72 @@
+-- AlBiDu AI task-limit integration check.
+-- Run only AFTER 20261227_task_limits.sql has been applied.
+-- Creates temporary task rows and deletes them before returning.
+
+do $test$
+declare
+  v_admin_id uuid;
+  v_regular_id uuid;
+  v_title_prefix text := 'ALBIDU_LIMIT_TEST_' || replace(gen_random_uuid()::text, '-', '') || '_';
+  v_blocked boolean := false;
+  v_i integer;
+begin
+  select id into v_admin_id
+  from auth.users
+  where lower(email) = 'aslanoglu83@gmail.com'
+  limit 1;
+
+  if v_admin_id is null then
+    raise exception 'TEST_SETUP_ERROR: Yönetici hesabı auth.users içinde bulunamadı.';
+  end if;
+
+  -- Yönetici hesabı için dört aktif görev oluşturulabilmeli.
+  for v_i in 1..4 loop
+    insert into public.user_tasks (user_id, kind, title, status)
+    values (v_admin_id, 'task', v_title_prefix || 'ADMIN_' || v_i, 'active');
+  end loop;
+
+  select id into v_regular_id
+  from auth.users
+  where lower(email) <> 'aslanoglu83@gmail.com'
+  order by created_at
+  limit 1;
+
+  if v_regular_id is not null then
+    -- Standart kullanıcı için ilk üç aktif görev kabul edilmeli.
+    for v_i in 1..3 loop
+      insert into public.user_tasks (user_id, kind, title, status)
+      values (v_regular_id, 'task', v_title_prefix || 'USER_' || v_i, 'active');
+    end loop;
+
+    -- Dördüncü aktif görev yalnızca TASK_LIMIT_REACHED ile reddedilmeli.
+    begin
+      insert into public.user_tasks (user_id, kind, title, status)
+      values (v_regular_id, 'task', v_title_prefix || 'USER_4', 'active');
+    exception
+      when sqlstate 'P0001' then
+        if sqlerrm = 'TASK_LIMIT_REACHED' then
+          v_blocked := true;
+        else
+          raise;
+        end if;
+    end;
+
+    if not v_blocked then
+      raise exception 'TEST_FAILED: Standart kullanıcı için dördüncü aktif görev engellenmedi.';
+    end if;
+  else
+    raise notice 'Standart kullanıcı hesabı bulunamadı; yalnızca yönetici limitsiz görev testi yapıldı.';
+  end if;
+
+  delete from public.user_tasks
+  where title like v_title_prefix || '%';
+
+  raise notice 'PASS: Yönetici 4 aktif görev oluşturabildi; standart kullanıcıda 4. aktif görev engellendi (hesap mevcutsa).';
+
+exception
+  when others then
+    delete from public.user_tasks
+    where title like v_title_prefix || '%';
+    raise;
+end;
+$test$;
