@@ -185,3 +185,4 @@ grant execute on function public.albidu_process_due_tasks() to service_role;
 
 grant select, insert, update, delete on public.user_tasks to authenticated;
 grant select, update on public.user_notifications to authenticated;
+grant all on public.user_tasks, public.user_notifications to service_role;
