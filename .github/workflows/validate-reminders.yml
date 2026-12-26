@@ -20,6 +20,8 @@ jobs:
         run: node --check worker/src/index.js
       - name: Check reminder feature contracts
         run: node scripts/validate-reminders.mjs
+      - name: Run semantic evidence behavioral tests
+        run: node scripts/test-semantic-evidence.mjs
       - name: Check frontend inline JavaScript syntax
         run: |
           node - <<'NODE'
