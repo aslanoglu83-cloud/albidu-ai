@@ -748,16 +748,48 @@ function extractCvObject(text) {
   }
   return null;
 }
-function addCvExportAction(bubble, content) {
-  const data = extractCvObject(content);
+function addAssistantExportAction(bubble, content) {
   const row = bubble && bubble.parentElement;
-  if (!data || !row || row.querySelector(".cv-export-btn")) return;
+  if (!row || !content || row.querySelector(".answer-export-btn")) return;
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "cv-export-btn";
-  button.textContent = "↓ CV'yi profesyonel PDF olarak indir";
-  button.addEventListener("click", function() { exportCvPdf(data); });
+  button.className = "cv-export-btn answer-export-btn";
+  button.textContent = "↓ Bu yanıtı PDF olarak indir";
+  button.addEventListener("click", function() { exportTextPdf(content); });
   row.appendChild(button);
+
+  const data = extractCvObject(content);
+  if (data && !row.querySelector(".cv-export-btn:not(.answer-export-btn)")) {
+    const cvButton = document.createElement("button");
+    cvButton.type = "button";
+    cvButton.className = "cv-export-btn";
+    cvButton.textContent = "↓ Profesyonel CV PDF'si indir";
+    cvButton.addEventListener("click", function() { exportCvPdf(data); });
+    row.appendChild(cvButton);
+  }
+}
+function exportTextPdf(content) {
+  const safeText = escapeCvHtml(content);
+  const html = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>AlBiDu AI - Yanıt</title><style>' +
+    '*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#263448;font-size:10.5pt;line-height:1.6;margin:0}' +
+    '@page{size:A4;margin:18mm 17mm}header{border-bottom:2px solid #b99a60;padding-bottom:10px;margin-bottom:18px}' +
+    'h1{font-size:18pt;color:#173657;margin:0 0 4px}small{color:#6c7b8d}main{white-space:pre-wrap;overflow-wrap:anywhere}' +
+    '@media screen{body{max-width:210mm;margin:18px auto;padding:18mm;background:#fff;box-shadow:0 2px 24px #0002}}' +
+    '</style></head><body><header><h1>AlBiDu AI</h1><small>Yanıt çıktısı · ' +
+    escapeCvHtml(new Date().toLocaleString("tr-TR")) +
+    '</small></header><main>' + safeText + '</main></body></html>';
+  const win = window.open("", "_blank");
+  if (!win) { setStatus("PDF penceresi açılamadı. Tarayıcıda açılır pencere iznini etkinleştirin."); return; }
+  win.addEventListener("load", function() {
+    win.focus();
+    setTimeout(function() { win.print(); }, 500);
+  }, {once:true});
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  setTimeout(function() {
+    try { if (!win.closed) { win.focus(); win.print(); } } catch (_) {}
+  }, 1200);
 }
 function exportCvPdf(data) {
   const info = data.personalInfo || {};
@@ -822,7 +854,7 @@ function appendMessage(role, content) {
 
   row.append(avatar, bubble);
   $("messages").appendChild(row);
-  if (role !== "user") addCvExportAction(bubble, content);
+  if (role !== "user") addAssistantExportAction(bubble, content);
   $("chat").scrollTop = $("chat").scrollHeight;
 
   return bubble;
@@ -1354,6 +1386,20 @@ async function sendMessage() {
   const prompt = input.value.trim();
   if ((!prompt && !pendingAttachments.length) || isSending) return;
 
+  const isPdfExportCommand = /(?:pdf.*(?:dışa aktar|indir|kaydet|oluştur)|(?:dışa aktar|indir|kaydet|oluştur).*pdf)/i.test(prompt);
+  if (isPdfExportCommand && !pendingAttachments.length) {
+    const latestAssistant = [...currentMessages].reverse().find(item => item.role === "assistant" && typeof item.content === "string" && item.content.trim());
+    if (latestAssistant) {
+      input.value = "";
+      input.style.height = "auto";
+      exportTextPdf(latestAssistant.content);
+      setStatus("Son AlBiDu AI yanıtı PDF yazdırma penceresinde açıldı. Yazıcı hedefinden “PDF olarak kaydet” seçin.");
+    } else {
+      setStatus("PDF'ye aktarılacak önceki bir AlBiDu AI yanıtı bulunamadı.");
+    }
+    return;
+  }
+
   if (!currentUser || !supabaseClient) {
     showAuth();
     return;
@@ -1434,7 +1480,7 @@ async function sendMessage() {
     });
 
     currentMessages.push({role:"assistant",content:answer});
-    addCvExportAction(answerBubble, answer);
+    addAssistantExportAction(answerBubble, answer);
     pendingAttachments = [];
     renderAttachments();
     await saveConversation();
