@@ -581,6 +581,12 @@ export default {
         const rawIntent = safeText(body.text, 2000);
         const timezone = safeText(body.timezone || "Europe/Istanbul", 80);
 
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: timezone }).format(new Date());
+        } catch {
+          return json({ error: "Saat dilimi geçersiz." }, 400);
+        }
+
         if (!rawIntent) {
           return json({ error: "Hatırlatma veya görev metni boş." }, 400);
         }
