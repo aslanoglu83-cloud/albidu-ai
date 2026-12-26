@@ -22,6 +22,8 @@ jobs:
         run: node scripts/validate-reminders.mjs
       - name: Run semantic evidence behavioral tests
         run: node scripts/test-semantic-evidence.mjs
+      - name: Run research confidence behavioral tests
+        run: node scripts/test-research-confidence.mjs
       - name: Check frontend inline JavaScript syntax
         run: |
           node - <<'NODE'
