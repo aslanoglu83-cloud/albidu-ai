@@ -582,7 +582,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
     </main>
 
     <aside class="workspace-panel hidden" id="workspacePanel">
-      <h3 id="panelTitle">Yan panel</h3>
+      <h3>Yan panel</h3>
       <p id="panelDescription">Çalışma alanı araçları burada görüntülenir.</p>
     </aside>
   </div>
@@ -1708,7 +1708,7 @@ function renderWorkspaceSection(section) {
     };
     $("panelDescription").textContent = descriptions[section] || "Çalışma alanı";
     if (section === "Keşfet") {
-      panel.innerHTML = '<h3 id="panelTitle">Keşfet</h3><p>AlBiDu AI ile deneyebileceğin örnek komutlar:</p><div class="workspace-items">'+[
+      panel.innerHTML = '<h3>Keşfet</h3><p>AlBiDu AI ile deneyebileceğin örnek komutlar:</p><div class="workspace-items">'+[
         ["Araştırma","Bir konuyu güncel kaynaklarla araştır ve kaynakları karşılaştır."],
         ["Dosya analizi","Bir PDF veya Word belgesi yükle, özetle ve önemli maddeleri çıkar."],
         ["İş planı","Bir hedef için adımlar, takvim ve başarı ölçütleri oluştur."],
@@ -1716,7 +1716,7 @@ function renderWorkspaceSection(section) {
       ].map(x=>'<div class="workspace-item"><strong>'+workspaceEscape(x[0])+'</strong><p>'+workspaceEscape(x[1])+'</p><div class="workspace-item-actions"><button type="button" data-use-prompt="'+workspaceEscape(x[1])+'">Sohbette kullan</button></div></div>').join("")+'</div>';
       panel.querySelectorAll("[data-use-prompt]").forEach(btn=>btn.addEventListener("click",()=>{$("prompt").value=btn.dataset.usePrompt;$("prompt").focus();}));
     } else {
-      panel.innerHTML = '<h3 id="panelTitle">'+workspaceEscape(section)+'</h3><p>'+workspaceEscape(descriptions[section] || "Bu bölüm henüz kullanıma açılmadı.")+'</p>';
+      panel.innerHTML = '<h3>'+workspaceEscape(section)+'</h3><p>'+workspaceEscape(descriptions[section] || "Bu bölüm henüz kullanıma açılmadı.")+'</p>';
       if(section==="Eklentiler"){
         panel.innerHTML += '<div class="workspace-empty">Şu anda bu hesapta etkin bir eklenti sağlayıcısı bağlantısı bulunmuyor. Harici hesap izni veya servis bağlantısı olmadan eklenti çalıştırılamaz.</div>';
       }
@@ -1726,7 +1726,7 @@ function renderWorkspaceSection(section) {
   const cfg=config[section];
   const data=readWorkspaceData();
   const entries=data[cfg.key];
-  panel.innerHTML = '<h3 id="panelTitle">'+workspaceEscape(cfg.title)+'</h3><p>'+workspaceEscape(cfg.description)+'</p>'+
+  panel.innerHTML = '<h3>'+workspaceEscape(cfg.title)+'</h3><p>'+workspaceEscape(cfg.description)+'</p>'+
     '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="Başlık / ad" aria-label="Başlık"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="İçerik"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
     '<div class="workspace-items" id="workspaceItems"></div>'+
     '<p style="font-size:11px;color:var(--muted);margin-top:14px">Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.</p>';
