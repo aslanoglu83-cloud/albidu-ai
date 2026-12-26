@@ -54,12 +54,29 @@ begin
     if not v_blocked then
       raise exception 'TEST_FAILED: Standart kullanıcı için dördüncü aktif görev engellenmedi.';
     end if;
+
+    -- Tamamlama ve iptal işlemleri yeni bir aktif görev hakkı açmalı.
+    update public.user_tasks
+    set status = 'completed', completed_at = now()
+    where user_id = v_regular_id
+      and title = v_title_prefix || 'USER_1';
+
+    insert into public.user_tasks (user_id, kind, title, status)
+    values (v_regular_id, 'task', v_title_prefix || 'USER_4', 'active');
+
+    update public.user_tasks
+    set status = 'cancelled'
+    where user_id = v_regular_id
+      and title = v_title_prefix || 'USER_2';
+
+    insert into public.user_tasks (user_id, kind, title, status)
+    values (v_regular_id, 'task', v_title_prefix || 'USER_5', 'active');
   else
     raise notice 'Standart kullanıcı hesabı bulunamadı; yalnızca yönetici limitsiz görev testi yapıldı.';
   end if;
 
   delete from public.user_tasks
-  where title like v_title_prefix || '%';
+  where left(title, length(v_title_prefix)) = v_title_prefix;
 
   raise notice 'PASS: Yönetici 4 aktif görev oluşturabildi; standart kullanıcıda 4. aktif görev engellendi (hesap mevcutsa).';
 
