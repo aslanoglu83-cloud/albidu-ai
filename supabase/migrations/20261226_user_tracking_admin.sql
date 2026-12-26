@@ -94,7 +94,7 @@ alter table public.admin_audit_logs enable row level security;
 
 -- Eski ve daha genis izinlerin yeni guvenli politikalarla cakismamasi icin
 -- bu dort tabloda onceki tum RLS politikalarini kaldirip asagida yeniden kur.
-DO $
+DO $albidu$
 DECLARE pol record;
 begin
   for pol in
@@ -107,7 +107,7 @@ begin
       pol.policyname, pol.schemaname, pol.tablename);
   end loop;
 end;
-$$;
+$albidu$;
 drop policy if exists "profile_read_own" on public.profiles;
 create policy "profile_read_own" on public.profiles
 for select to authenticated using (id = auth.uid());
