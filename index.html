@@ -948,6 +948,17 @@ async function handleAuthSubmit(event) {
 async function logout() {
   if (!supabaseClient) return;
 
+  if (isSending) {
+    setStatus("Devam eden yanıt tamamlanmadan çıkış yapılamaz.");
+    return;
+  }
+
+  try {
+    await saveQueue;
+  } catch (error) {
+    console.error("PENDING_SAVE_BEFORE_LOGOUT_ERROR", error);
+  }
+
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
     setStatus("Çıkış yapılamadı: " + error.message);
