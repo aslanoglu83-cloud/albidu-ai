@@ -1787,7 +1787,23 @@ async function renderAdminDashboard() {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = "İncele";
-      button.addEventListener("click", () => loadAdminConversation(conversation.conversation_id));
+      button.addEventListener("click", async () => {
+        const originalText = button.textContent;
+        button.disabled = true;
+        button.textContent = "Açılıyor…";
+        try {
+          await loadAdminConversation(conversation.conversation_id);
+        } catch (error) {
+          const detail = $("adminConversationDetail");
+          if (detail) {
+            detail.textContent = "Konuşma açılamadı: " + (error?.message || String(error));
+            detail.scrollIntoView({behavior:"smooth", block:"nearest"});
+          }
+        } finally {
+          button.disabled = false;
+          button.textContent = originalText;
+        }
+      });
       row.append(info,button);
       conversationsBox.appendChild(row);
     });
@@ -1795,27 +1811,53 @@ async function renderAdminDashboard() {
 }
 
 async function loadAdminConversation(conversationId) {
-  if (currentUser?.app_metadata?.role !== "admin") return;
+  if (currentUser?.app_metadata?.role !== "admin") {
+    throw new Error("Bu işlem yalnızca yönetici hesabına açıktır.");
+  }
+
   const detail = $("adminConversationDetail");
+  if (!detail) throw new Error("Konuşma inceleme alanı bulunamadı.");
+
   detail.textContent = "Konuşma yükleniyor…";
+  detail.scrollIntoView({behavior:"smooth", block:"nearest"});
+
   const {data,error} = await supabaseClient.rpc("admin_get_conversation", {p_conversation_id:conversationId});
   if (error) {
     detail.textContent = "Konuşma açılamadı: " + error.message;
-    return;
+    detail.scrollIntoView({behavior:"smooth", block:"nearest"});
+    throw error;
   }
+
   const conversation = data || {};
+  const messages = Array.isArray(conversation.messages) ? conversation.messages : [];
   const lines = [
     "Üye: " + (conversation.user_email || "—"),
     "Başlık: " + (conversation.title || "—"),
     "Tarih: " + (conversation.updated_at ? new Date(conversation.updated_at).toLocaleString("tr-TR") : "—"),
+    "Mesaj sayısı: " + messages.length,
     ""
   ];
-  (Array.isArray(conversation.messages) ? conversation.messages : []).forEach(message => {
-    lines.push((message.role === "user" ? "KULLANICI" : "ALBIDU AI") + ":");
-    lines.push(String(message.content || ""));
+
+  messages.forEach((message, index) => {
+    const role = message?.role === "user" ? "KULLANICI" : "ALBIDU AI";
+    let body = message?.content ?? message?.text ?? "";
+    if (typeof body !== "string") {
+      try { body = JSON.stringify(body, null, 2); }
+      catch (_) { body = String(body); }
+    }
+    lines.push((index + 1) + ". " + role + ":");
+    lines.push(body || "[Mesaj içeriği boş]");
+    if (Array.isArray(message?.attachments) && message.attachments.length) {
+      lines.push("Ekler: " + message.attachments.map(file =>
+        typeof file === "string" ? file : (file?.name || file?.filename || "Dosya eki")
+      ).join(", "));
+    }
     lines.push("");
   });
+
+  if (!messages.length) lines.push("Bu konuşmada görüntülenecek mesaj bulunamadı.");
   detail.textContent = lines.join("\n");
+  detail.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
 
 function renderWorkspaceSection(section) {
