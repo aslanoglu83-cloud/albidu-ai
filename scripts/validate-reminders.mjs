@@ -1,0 +1,29 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+
+const worker = fs.readFileSync("worker/src/index.js", "utf8");
+const html = fs.readFileSync("index.html", "utf8");
+const migration = fs.readFileSync("supabase/migrations/20261227_task_limits.sql", "utf8");
+
+const checks = [
+  ["Worker doğal dil görev uç noktası", worker.includes('task.create_from_text')],
+  ["Worker yönetici kotası istisnası", worker.includes("if (!isAdmin)")],
+  ["Worker üç aktif görev kontrolü", worker.includes("activeTasks.length >= 3")],
+  ["Worker limit hata kodu", worker.includes("TASK_LIMIT_REACHED")],
+  ["Cron zamanlayıcısı", worker.includes("async scheduled")],
+  ["Cron service-role anahtarı", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
+  ["SQL yönetici e-posta kaydı", migration.includes("aslanoglu83@gmail.com")],
+  ["SQL kullanıcı bazlı advisory lock", migration.includes("pg_advisory_xact_lock")],
+  ["SQL üç aktif görev kuralı", migration.includes("active_count >= 3")],
+  ["SQL trigger", migration.includes("create trigger albidu_active_task_limit")],
+  ["Arayüz görev kotası göstergesi", html.includes('id="taskQuota"')],
+  ["Arayüz tamamlandı/iptal işlemleri", html.includes('status:"completed"') && html.includes('status:"cancelled"')],
+  ["Arayüz bildirim kutusu", html.includes('id="taskNotifications"')]
+];
+
+for (const [name, passed] of checks) {
+  console.log((passed ? "PASS " : "FAIL ") + name);
+  assert.ok(passed, "Kontrol başarısız: " + name);
+}
+
+console.log("AlBiDu reminder static contract checks: " + checks.length + " passed.");
