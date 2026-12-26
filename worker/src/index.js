@@ -661,14 +661,20 @@ Kurallar:
           }, 200);
         }
 
-        const kind = parsed.kind === "task" ? "task" : "reminder";
+        if (parsed.kind !== "task" && parsed.kind !== "reminder") {
+          return json({ error: "Görev türü güvenilir biçimde belirlenemedi. Lütfen isteği yeniden ifade et." }, 422);
+        }
+
+        const kind = parsed.kind;
         const title = safeText(parsed.title, 180);
         const details = safeText(parsed.details || rawIntent, 1200);
         const dueAt = typeof parsed.due_at === "string" && parsed.due_at.trim() ? parsed.due_at : null;
         const remindAt = typeof parsed.remind_at === "string" && parsed.remind_at.trim() ? parsed.remind_at : null;
-        const recurrence = ["none","yearly","monthly","weekly","daily"].includes(parsed.recurrence)
+        const recurrence = kind === "reminder" && ["none","yearly","monthly","weekly","daily"].includes(parsed.recurrence)
           ? parsed.recurrence : "none";
-        const leadDays = Math.max(0, Math.min(365, Number.parseInt(parsed.lead_days, 10) || 0));
+        const leadDays = kind === "reminder"
+          ? Math.max(0, Math.min(365, Number.parseInt(parsed.lead_days, 10) || 0))
+          : 0;
 
         if (!title) {
           return json({ error: "Görev başlığı oluşturulamadı. Lütfen daha açık yaz." }, 422);
