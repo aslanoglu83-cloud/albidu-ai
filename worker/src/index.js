@@ -1,3 +1,4 @@
+import { validateSemanticEvidence } from "./semantic-evidence.mjs";
 
 // ============================================================
 // ALBIDU AI WORKER v3.9
@@ -1997,36 +1998,23 @@ Kurallar:
                 String(source?.content || "")
               );
 
-              const normalizedEvidence = normalize(evidence);
-
-              let category = item.category;
-
-              let reason = safeText(
+              const reason = safeText(
                 item.reason || "Gerekçe belirtilmedi.",
                 350
               );
 
-              const evidenceMissing =
-                !normalizedEvidence &&
-                (category === "direct" || category === "indirect");
-
-              const evidenceInvalid =
-                evidence
-                  ? !normalizedEvidence || !sourceText.includes(normalizedEvidence)
-                  : evidenceMissing;
-
-              if (evidenceInvalid) {
-                category = "uncertain";
-                reason = evidenceMissing
-                  ? "Doğrudan veya dolaylı ilgililik için kaynakta doğrulanabilir kanıt sunulmadı."
-                  : "Modelin sunduğu kanıt kaynak metninde doğrulanamadı.";
-              }
+              const evidenceReview = validateSemanticEvidence({
+                category: item.category,
+                evidence,
+                sourceText,
+                reason
+              }, normalize);
 
               validated.push({
                 id,
-                category,
-                reason,
-                evidence: evidenceInvalid ? "" : evidence
+                category: evidenceReview.category,
+                reason: evidenceReview.reason,
+                evidence: evidenceReview.evidence
               });
             }
 
