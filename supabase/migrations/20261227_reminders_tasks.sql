@@ -152,17 +152,28 @@ begin
           updated_at = now()
       where id = task_record.id;
     elsif task_record.recurrence = 'weekly' then
-      next_fire := task_record.next_fire_at + interval '7 days';
+      -- Yerel takvimde 7 gün ilerle; UTC'ye sabit 168 saat eklemek DST geçişinde
+      -- hatırlatma saatini bir saat kaydırabilir.
+      next_local := (task_record.next_fire_at at time zone task_record.timezone) + interval '7 days';
+      next_fire := next_local at time zone task_record.timezone;
+      next_local := (task_record.due_at at time zone task_record.timezone) + interval '7 days';
+      next_event := next_local at time zone task_record.timezone;
+
       update public.user_tasks
-      set due_at = case when due_at is null then null else due_at + interval '7 days' end,
+      set due_at = next_event,
           remind_at = next_fire,
           next_fire_at = next_fire,
           updated_at = now()
       where id = task_record.id;
     elsif task_record.recurrence = 'daily' then
-      next_fire := task_record.next_fire_at + interval '1 day';
+      -- Günlük tekrarlar da kullanıcının yerel saatini korumalıdır.
+      next_local := (task_record.next_fire_at at time zone task_record.timezone) + interval '1 day';
+      next_fire := next_local at time zone task_record.timezone;
+      next_local := (task_record.due_at at time zone task_record.timezone) + interval '1 day';
+      next_event := next_local at time zone task_record.timezone;
+
       update public.user_tasks
-      set due_at = case when due_at is null then null else due_at + interval '1 day' end,
+      set due_at = next_event,
           remind_at = next_fire,
           next_fire_at = next_fire,
           updated_at = now()
