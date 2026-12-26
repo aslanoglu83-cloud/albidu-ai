@@ -688,6 +688,7 @@ let activeConversationId = null;
 let isSending = false;
 let pendingAttachments = [];
 let saveQueue = Promise.resolve();
+let conversationSaveTimer = null;
 let userSettings = {
   theme:"dark",
   instructions:"",
@@ -729,6 +730,57 @@ function createConversationId() {
     const r = Math.random() * 16 | 0;
     return (c === "x" ? r : (r & 3 | 8)).toString(16);
   });
+}
+
+function activeConversationStorageKey() {
+  return "albidu_active_conversation_v1_" + (currentUser?.id || "guest");
+}
+
+function rememberActiveConversation(id) {
+  if (!currentUser) return;
+  try {
+    localStorage.setItem(activeConversationStorageKey(), id || "__new__");
+  } catch (error) {
+    console.warn("ACTIVE_CONVERSATION_STORAGE_ERROR", error);
+  }
+}
+
+function restoreActiveConversation() {
+  if (!currentUser || !conversations.length) {
+    activeConversationId = null;
+    currentMessages = [];
+    $("messages").innerHTML = "";
+    $("welcome").classList.remove("hidden");
+    renderHistory();
+    return;
+  }
+
+  let remembered = null;
+  try {
+    remembered = localStorage.getItem(activeConversationStorageKey());
+  } catch (error) {
+    console.warn("ACTIVE_CONVERSATION_READ_ERROR", error);
+  }
+
+  // Kullanıcı özellikle "Yeni" dediyse boş sohbeti koru.
+  if (remembered === "__new__") {
+    activeConversationId = null;
+    currentMessages = [];
+    $("messages").innerHTML = "";
+    $("welcome").classList.remove("hidden");
+    renderHistory();
+    return;
+  }
+
+  const target = conversations.find(item => item.id === remembered) || conversations[0];
+  if (target) openConversation(target.id);
+  else {
+    activeConversationId = null;
+    currentMessages = [];
+    $("messages").innerHTML = "";
+    $("welcome").classList.remove("hidden");
+    renderHistory();
+  }
 }
 
 function renderHistory() {
@@ -991,8 +1043,22 @@ async function saveConversation() {
     }
   };
 
+  if (conversationSaveTimer) {
+    clearTimeout(conversationSaveTimer);
+    conversationSaveTimer = null;
+  }
   saveQueue = saveQueue.catch(() => {}).then(task);
   return saveQueue;
+}
+
+function scheduleConversationSave() {
+  if (conversationSaveTimer) clearTimeout(conversationSaveTimer);
+  conversationSaveTimer = setTimeout(() => {
+    conversationSaveTimer = null;
+    saveConversation().catch(error => {
+      console.error("SCHEDULED_CONVERSATION_SAVE_ERROR", error);
+    });
+  }, 900);
 }
 
 async function loadConversations() {
@@ -1016,7 +1082,7 @@ async function loadConversations() {
     if (!currentUser || currentUser.id !== ownerId) return;
 
     conversations = Array.isArray(data) ? data : [];
-    renderHistory();
+    restoreActiveConversation();
 
   } catch (error) {
     console.error("CONVERSATION_LOAD_ERROR", error);
@@ -1034,6 +1100,7 @@ function openConversation(id) {
   if (!conversation) return;
 
   activeConversationId = id;
+  rememberActiveConversation(id);
   currentMessages = Array.isArray(conversation.messages)
     ? conversation.messages.map(message => ({...message}))
     : [];
@@ -1056,6 +1123,7 @@ function newConversation() {
   }
 
   activeConversationId = null;
+  rememberActiveConversation(null);
   currentMessages = [];
   $("messages").innerHTML = "";
   $("welcome").classList.remove("hidden");
@@ -1498,6 +1566,7 @@ async function sendMessage() {
 
   if (!activeConversationId) {
     activeConversationId = createConversationId();
+    rememberActiveConversation(activeConversationId);
   }
 
   const previousHistory = currentMessages.slice(-20);
@@ -1526,9 +1595,13 @@ async function sendMessage() {
 
   currentMessages.push({role:"user",content:boundedPrompt});
   appendMessage("user", displayPrompt);
+  currentMessages.push({role:"assistant",content:""});
 
   const answerBubble = appendMessage("assistant", "");
   setStatus("AlBiDu AI yanıt hazırlıyor…");
+
+  // Yanıt beklenirken sayfa kapansa/yenilense bile kullanıcı mesajı kayıtta olsun.
+  await saveConversation();
 
   try {
     const { data, error } = await supabaseClient.auth.getSession();
@@ -1562,10 +1635,14 @@ async function sendMessage() {
 
     const answer = await readAssistantResponse(response, text => {
       answerBubble.textContent = text;
+      const lastMessage = currentMessages[currentMessages.length - 1];
+      if (lastMessage?.role === "assistant") lastMessage.content = text;
+      scheduleConversationSave();
       $("chat").scrollTop = $("chat").scrollHeight;
     });
 
-    currentMessages.push({role:"assistant",content:answer});
+    const lastMessage = currentMessages[currentMessages.length - 1];
+    if (lastMessage?.role === "assistant") lastMessage.content = answer;
     addAssistantExportAction(answerBubble, answer);
     pendingAttachments = [];
     renderAttachments();
@@ -1578,7 +1655,9 @@ async function sendMessage() {
 
     const message = "Bir hata oluştu: " + (error.message || "Bilinmeyen hata");
     answerBubble.textContent = message;
-    currentMessages.push({role:"assistant",content:message});
+    const lastMessage = currentMessages[currentMessages.length - 1];
+    if (lastMessage?.role === "assistant") lastMessage.content = message;
+    else currentMessages.push({role:"assistant",content:message});
     await saveConversation();
 
     setStatus(message);
