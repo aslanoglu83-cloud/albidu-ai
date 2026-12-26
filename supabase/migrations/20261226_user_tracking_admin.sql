@@ -67,6 +67,7 @@ create table if not exists public.user_settings (
 
 alter table public.user_settings add column if not exists settings jsonb not null default '{}'::jsonb;
 alter table public.user_settings add column if not exists updated_at timestamptz not null default now();
+create unique index if not exists user_settings_user_id_uidx on public.user_settings (user_id);
 
 create table if not exists public.admin_audit_logs (
   id bigint generated always as identity primary key,
@@ -84,6 +85,23 @@ alter table public.profiles enable row level security;
 alter table public.conversations enable row level security;
 alter table public.user_settings enable row level security;
 alter table public.admin_audit_logs enable row level security;
+
+-- Eski ve daha genis izinlerin yeni guvenli politikalarla cakismamasi icin
+-- bu dort tabloda onceki tum RLS politikalarini kaldirip asagida yeniden kur.
+do $
+declare pol record;
+begin
+  for pol in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('profiles','conversations','user_settings','admin_audit_logs')
+  loop
+    execute format('drop policy if exists %I on %I.%I',
+      pol.policyname, pol.schemaname, pol.tablename);
+  end loop;
+end;
+$;
 
 drop policy if exists "profile_read_own" on public.profiles;
 create policy "profile_read_own" on public.profiles
