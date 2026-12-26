@@ -27,7 +27,7 @@ export function buildEvidenceAssessment(sources = [], verificationReport = []) {
     source.relevanceStatus === "direct"
   );
   const hosts = new Set(
-    sources.map(source => getHost(source.url)).filter(Boolean)
+    directSources.map(source => getHost(source.url)).filter(Boolean)
   );
   const sourceDois = new Set(
     sources.map(source => normalizeDoi(source.doi)).filter(Boolean)
