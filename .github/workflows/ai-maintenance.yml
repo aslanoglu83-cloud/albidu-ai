@@ -33,12 +33,11 @@ jobs:
           prompt-file: .github/codex/prompts/maintenance.md
           permission-profile: ":workspace"
           safety-strategy: drop-sudo
-          allow-users: aslanoglu83-cloud
           output-file: codex-summary.md
 
       - name: Export proposed patch
         run: |
-          git diff --binary HEAD -- index.html scripts/validate.mjs worker/src/index.js > maintenance.patch
+          git diff --binary HEAD -- index.html worker/src/index.js > maintenance.patch
           if [ ! -s maintenance.patch ]; then
             echo "No safe code changes were proposed."
           fi
@@ -87,7 +86,7 @@ jobs:
           fi
           while IFS= read -r file; do
             case "$file" in
-              index.html|scripts/validate.mjs|worker/src/index.js) ;;
+              index.html|worker/src/index.js) ;;
               *) echo "Blocked unexpected file: $file"; exit 1 ;;
             esac
           done <<< "$changed"
