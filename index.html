@@ -49,10 +49,11 @@ button{cursor:pointer;color:inherit}
 }
 .brand{display:flex;align-items:center;gap:11px;padding:5px 3px 15px;flex-shrink:0}
 .logo{
-  width:42px;height:42px;border-radius:14px;
-  background:linear-gradient(135deg,var(--accent),var(--cyan));
-  display:grid;place-items:center;color:#071329;
-  font-weight:900;font-size:19px
+  width:42px;height:42px;flex:0 0 42px;border-radius:10px;
+  background:#f3ead3;overflow:hidden;display:grid;place-items:center
+}
+.logo img,.orb img{
+  display:block;width:100%;height:100%;object-fit:contain
 }
 .brand strong{font-size:19px}
 .brand small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
@@ -223,10 +224,8 @@ button{cursor:pointer;color:inherit}
 .chat{flex:1;overflow:auto;padding:26px 18px 18px;scroll-behavior:smooth}
 .welcome{max-width:760px;margin:8vh auto 0;text-align:center}
 .orb{
-  width:64px;height:64px;border-radius:22px;margin:0 auto 18px;
-  background:linear-gradient(135deg,#7d70f5,#52d1cb);
-  display:grid;place-items:center;color:#081329;
-  font-size:27px;font-weight:900
+  width:64px;height:64px;border-radius:16px;margin:0 auto 18px;
+  background:#f3ead3;overflow:hidden;display:grid;place-items:center
 }
 .welcome h1{font-size:clamp(25px,4vw,38px);margin:0 0 12px}
 .welcome p{color:var(--muted);line-height:1.65;margin:0 auto 24px;max-width:590px}
@@ -496,7 +495,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 <div class="app" id="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="logo">A</div>
+      <div class="logo"><img src="assets/albidu-logo.webp" alt="AlBiDu AI orijinal logosu"></div>
       <div><strong>AlBiDu AI</strong><small>Bilgiye açılan akıllı kapı</small></div>
     </div>
 
@@ -546,7 +545,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 
       <section class="chat" id="chat">
         <div class="welcome" id="welcome">
-          <div class="orb">A</div>
+          <div class="orb"><img src="assets/albidu-logo.webp" alt="AlBiDu AI orijinal logosu"></div>
           <h1>Merhaba, ben AlBiDu AI.</h1>
           <p>Araştırmak, öğrenmek, yazmak ve fikirlerini geliştirmek için buradayım. Nereden başlayalım?</p>
           <div class="suggestions">
@@ -629,7 +628,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 <div class="auth-overlay" id="authOverlay">
   <div class="auth-card">
     <div class="auth-brand">
-      <div class="logo">A</div>
+      <div class="logo"><img src="assets/albidu-logo.webp" alt="AlBiDu AI orijinal logosu"></div>
       <h2>AlBiDu AI'ya hoş geldiniz</h2>
       <p>Devam etmek için hesabınıza giriş yapın veya kayıt olun.</p>
     </div>
