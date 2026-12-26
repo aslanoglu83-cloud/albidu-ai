@@ -1,10 +1,6 @@
 name: AlBiDu AI - Cloudflare Worker Deploy
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "worker/src/index.js"
   workflow_dispatch:
 
 permissions:
