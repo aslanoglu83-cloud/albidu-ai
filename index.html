@@ -1707,6 +1707,76 @@ function renderWorkspaceSection(section) {
       "Sabitlenmiş":"Sabitlenen içerikler için sohbet sabitleme özelliği henüz etkin değil.",
       "Sohbetler ve görevler":"Sohbet geçmişin sol menüde listelenir. Görev otomasyonu henüz etkin değil."
     };
+    if (section === "Sabitlenmiş" || section === "Sohbetler ve görevler") {
+      const pinnedKey = "albidu_pinned_v1_" + (currentUser?.id || "guest");
+      const readPinned = () => {
+        try {
+          const value = JSON.parse(localStorage.getItem(pinnedKey) || "[]");
+          return Array.isArray(value) ? value.filter(id => typeof id === "string") : [];
+        } catch { return []; }
+      };
+      const savePinned = ids => localStorage.setItem(pinnedKey, JSON.stringify(ids));
+      const pinnedIds = readPinned();
+      const items = section === "Sabitlenmiş"
+        ? conversations.filter(item => pinnedIds.includes(item.id))
+        : conversations;
+      panel.innerHTML = '<h3>' + workspaceEscape(section) + '</h3><p>' +
+        (section === "Sabitlenmiş"
+          ? "Daha sonra hızlıca ulaşmak istediğin sohbetler."
+          : "Hesabına kaydedilmiş sohbet geçmişin.") +
+        '</p><div class="workspace-items" id="conversationWorkspaceItems"></div>';
+      const list = $("conversationWorkspaceItems");
+      if (!items.length) {
+        list.innerHTML = '<div class="workspace-empty">' +
+          (section === "Sabitlenmiş" ? "Henüz sabitlenmiş sohbet yok." : "Henüz kayıtlı sohbet yok.") +
+          '</div>';
+      }
+      items.forEach(conversation => {
+        const card = document.createElement("article");
+        card.className = "workspace-item";
+        const title = document.createElement("strong");
+        title.textContent = conversation.title || "Yeni sohbet";
+        const preview = document.createElement("p");
+        const lastMessage = Array.isArray(conversation.messages)
+          ? [...conversation.messages].reverse().find(message => message.role === "user" || message.role === "assistant")
+          : null;
+        preview.textContent = String(lastMessage?.content || "Sohbeti aç").slice(0, 220);
+        const actions = document.createElement("div");
+        actions.className = "workspace-item-actions";
+        const open = document.createElement("button");
+        open.type = "button";
+        open.textContent = "Sohbeti aç";
+        open.addEventListener("click", () => openConversation(conversation.id));
+        const pin = document.createElement("button");
+        pin.type = "button";
+        const isPinned = pinnedIds.includes(conversation.id);
+        pin.textContent = isPinned ? "Sabitlemeyi kaldır" : "Sabitle";
+        pin.addEventListener("click", () => {
+          const next = readPinned();
+          const index = next.indexOf(conversation.id);
+          if (index >= 0) next.splice(index, 1);
+          else next.unshift(conversation.id);
+          try {
+            savePinned(next);
+            renderWorkspaceSection(section);
+            setStatus(index >= 0 ? "Sohbet sabitlemesi kaldırıldı." : "Sohbet sabitlendi.");
+          } catch (error) {
+            setStatus("Sohbet sabitlenemedi: " + error.message);
+          }
+        });
+        actions.append(open, pin);
+        card.append(title, preview, actions);
+        list.appendChild(card);
+      });
+      if (section === "Sohbetler ve görevler") {
+        const note = document.createElement("p");
+        note.style.fontSize = "11px";
+        note.style.marginTop = "14px";
+        note.textContent = "Sohbet geçmişi çalışır durumda. Zamanlanmış görev otomasyonu henüz etkin değil.";
+        panel.appendChild(note);
+      }
+      return;
+    }
     const panelDescription = $("panelDescription");
     if (panelDescription) panelDescription.textContent = descriptions[section] || "Çalışma alanı";
     if (section === "Keşfet") {
