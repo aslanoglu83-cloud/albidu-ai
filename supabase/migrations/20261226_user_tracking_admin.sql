@@ -94,8 +94,8 @@ alter table public.admin_audit_logs enable row level security;
 
 -- Eski ve daha genis izinlerin yeni guvenli politikalarla cakismamasi icin
 -- bu dort tabloda onceki tum RLS politikalarini kaldirip asagida yeniden kur.
-do $$
-eclare pol record;
+do $
+declare pol record;
 begin
   for pol in
     select schemaname, tablename, policyname
