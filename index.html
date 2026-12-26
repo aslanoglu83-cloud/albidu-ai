@@ -765,6 +765,11 @@ async function loadConversations() {
 }
 
 function openConversation(id) {
+  if (isSending) {
+    setStatus("Devam eden yanıt tamamlanınca başka bir sohbete geçebilirsiniz.");
+    return;
+  }
+
   const conversation = conversations.find(item => item.id === id);
   if (!conversation) return;
 
@@ -785,6 +790,11 @@ function openConversation(id) {
 }
 
 function newConversation() {
+  if (isSending) {
+    setStatus("Devam eden yanıt tamamlanınca yeni sohbet başlatabilirsiniz.");
+    return;
+  }
+
   activeConversationId = null;
   currentMessages = [];
   $("messages").innerHTML = "";
