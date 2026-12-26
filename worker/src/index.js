@@ -1,4 +1,5 @@
 import { validateSemanticEvidence } from "./semantic-evidence.mjs";
+import { buildEvidenceAssessment } from "./research-confidence.mjs";
 
 // ============================================================
 // ALBIDU AI WORKER v3.9
@@ -2178,6 +2179,9 @@ Kurallar:
           .filter(Boolean)
       );
 
+      const evidenceAssessment =
+        buildEvidenceAssessment(sources, verificationReport);
+
       const sourceListText = sources.length
         ? [
             "",
@@ -2227,6 +2231,10 @@ Kurallar:
             `Tarih filtresi nedeniyle elenen: ${relevanceStats.dateExcluded}`,
             `Kullanılan tarih aralığı: ${requestedDateRange?.label || "Belirtilmedi"}`,
             `Doğrudan ilgili akademik kaynak: ${directAcademicCount}`,
+            `Kanıt desteği değerlendirmesi: ${evidenceAssessment.level}`,
+            `Kaynak çeşitliliği için farklı alan adı: ${evidenceAssessment.distinctHostCount}`,
+            `Kaynakçada eşleşen doğrulanmış DOI: ${evidenceAssessment.verifiedDoiCount}`,
+            evidenceAssessment.note,
             `Kaynakçada bulunan doğrulanmış DOI: ${
               verificationReport.filter(x =>
                 x.verified &&
@@ -2319,6 +2327,8 @@ KAYNAK KURALLARI:
 9. İçeriğine erişmediğin makaleyi okumuş gibi davranma.
 10. Çelişen bulguları açıkla.
 11. Hakemlilik ayrıca doğrulanmadıkça hakemli yayın olarak sunma.
+12. Kaynak desteği değerlendirmesini iddianın doğruluk olasılığı gibi sunma.
+13. Farklı alan adlarını bağımsız kaynak kanıtı olarak kabul etme.
 
 ARAŞTIRMA KANIT EŞİĞİ:
 ${
