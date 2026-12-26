@@ -4,9 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "worker/**"
-      - "wrangler.toml"
-      - ".github/workflows/deploy-worker.yml"
+      - "worker/src/index.js"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +16,6 @@ concurrency:
 
 jobs:
   validate:
-    if: ${{ hashFiles('worker/src/index.js') != '' }}
     name: Validate Worker source
     runs-on: ubuntu-latest
     steps:
