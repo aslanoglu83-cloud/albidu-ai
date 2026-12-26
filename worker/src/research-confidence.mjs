@@ -1,6 +1,7 @@
 function getHost(url) {
   try {
-    return new URL(url).hostname.toLowerCase().replace(/^www\\./, "");
+    const hostname = new URL(url).hostname.toLowerCase();
+    return hostname.startsWith("www.") ? hostname.slice(4) : hostname;
   } catch {
     return "";
   }
@@ -9,8 +10,10 @@ function getHost(url) {
 function normalizeDoi(value) {
   return String(value || "")
     .trim()
-    .replace(/^https?:\\/\\/(?:dx\\.)?doi\\.org\\//i, "")
-    .replace(/^doi:\\s*/i, "")
+    .replace("https://doi.org/", "")
+    .replace("http://doi.org/", "")
+    .replace("https://dx.doi.org/", "")
+    .replace(/^doi:/i, "")
     .toLowerCase();
 }
 
