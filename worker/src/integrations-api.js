@@ -49,7 +49,8 @@ async function dbRequest(env, path, init = {}) {
   let data = null;
   try { data = raw ? JSON.parse(raw) : null; } catch { throw new Error("Integration database returned invalid JSON."); }
   if (!response.ok) {
-    console.error("INTEGRATION_DB_ERROR", response.status, raw.slice(0, 240));
+    // Do not log database response bodies: they may contain identifiers or provider metadata.
+    console.error("INTEGRATION_DB_ERROR", response.status);
     throw new Error("Integration storage operation failed.");
   }
   return data;
