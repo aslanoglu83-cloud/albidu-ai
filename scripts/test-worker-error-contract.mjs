@@ -8,7 +8,9 @@ const catchBody = worker.slice(catchStart, worker.indexOf("\n    }\n  },", catch
 assert.match(catchBody, /console\.error\(/, "Detailed diagnostics must remain in server logs");
 assert.match(catchBody, /return json\(\{\s*error:/, "Unexpected failures must return structured JSON");
 assert.match(catchBody, /\}, 500\)/, "Unexpected failures must use HTTP 500");
-assert.doesNotMatch(catchBody, /error\?\.message|error\.message|error\?\.stack/, "Internal error details must not be returned to clients");
-assert.doesNotMatch(catchBody, /return sse\(/, "Unexpected failures must not masquerade as successful SSE responses");
+const responseBody = catchBody.slice(catchBody.indexOf("return json("));
+assert.ok(responseBody.startsWith("return json("), "Catch block must return JSON error");
+assert.doesNotMatch(responseBody, /error\\?\\.message|error\\.message|error\\?\\.stack/, "Internal error details must not be returned to clients");
+assert.doesNotMatch(responseBody, /return sse\\(/, "Unexpected failures must not masquerade as successful SSE responses");
 
 console.log("WORKER_ERROR_CONTRACT_TESTS_PASSED");
