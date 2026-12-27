@@ -1826,7 +1826,9 @@ async function sendMessage() {
       pendingAttachments = [];
       renderAttachments();
       await saveConversation();
-      setStatus("");
+      setStatus(conversationCloudSaveError
+        ? "Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError
+        : "");
       if ($("workspacePanel") && !$("workspacePanel").classList.contains("hidden")) {
         const heading = $("panelTitle")?.textContent || "";
         if (heading === "Sohbetler ve görevler") renderTaskWorkspace();
@@ -1872,7 +1874,9 @@ async function sendMessage() {
     renderAttachments();
     await saveConversation();
 
-    setStatus("");
+    setStatus(conversationCloudSaveError
+      ? "Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError
+      : "");
 
   } catch (error) {
     console.error("SEND_MESSAGE_ERROR", error);
@@ -1884,7 +1888,9 @@ async function sendMessage() {
     else currentMessages.push({role:"assistant",content:message});
     await saveConversation();
 
-    setStatus(message);
+    setStatus(conversationCloudSaveError
+      ? message + " | Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError
+      : message);
 
   } finally {
     isSending = false;
