@@ -35,6 +35,7 @@ jobs:
           node integrations/scripts/test-foundation.mjs
           node integrations/scripts/test-provider-adapters.mjs
           node integrations/scripts/test-migration-security.mjs
+          node --check integrations/scripts/test-staging-rls.mjs
 
       - name: Validate integration and Worker modules
         run: |
