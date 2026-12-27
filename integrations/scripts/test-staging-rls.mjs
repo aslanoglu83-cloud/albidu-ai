@@ -21,12 +21,6 @@ if (base.hostname.startsWith("hkblgqjvrhiwhaszdgkl.")) {
 }
 
 const root = base.toString().replace(/\/$/, "");
-const serviceHeaders = {
-  apikey: serviceKey,
-  Authorization: "Bearer " + serviceKey,
-  "Content-Type": "application/json"
-};
-
 async function request(path, { method = "GET", body, token, apiKey = serviceKey, prefer } = {}) {
   const headers = {
     apikey: apiKey,
@@ -50,7 +44,7 @@ function expectDenied(result, label) {
   assert.ok([401, 403].includes(result.status), label + " must be denied; received HTTP " + result.status);
 }
 
-async function createTestUser(label, suffix) {
+async function createTestUser(label, suffix, cleanupIds) {
   const email = "albidu-staging-" + suffix + "-" + label + "@example.com";
   const password = randomBytes(36).toString("base64url") + "Aa1!";
   const created = await request("/auth/v1/admin/users", {
@@ -60,8 +54,10 @@ async function createTestUser(label, suffix) {
   if (!created.ok) throw new Error("Could not create temporary staging test user (HTTP " + created.status + ").");
   const userId = created.data?.id || created.data?.user?.id;
   if (!userId) throw new Error("Temporary staging user response omitted the user ID.");
+  cleanupIds.push(userId);
   const signedIn = await request("/auth/v1/token?grant_type=password", {
     method: "POST",
+    token: anonKey,
     apiKey: anonKey,
     body: { email, password }
   });
@@ -76,10 +72,8 @@ const createdUsers = [];
 let connectionId = null;
 
 try {
-  const userA = await createTestUser("a", suffix);
-  createdUsers.push(userA.id);
-  const userB = await createTestUser("b", suffix);
-  createdUsers.push(userB.id);
+  const userA = await createTestUser("a", suffix, createdUsers);
+  const userB = await createTestUser("b", suffix, createdUsers);
 
   const createdConnection = await request("/rest/v1/integration_connections?select=id", {
     method: "POST",
@@ -141,6 +135,11 @@ try {
       apiKey: anonKey
     });
     expectDenied(denied, "Client read of " + table);
+    const anonymousDenied = await request("/rest/v1/" + table + "?select=*", {
+      token: anonKey,
+      apiKey: anonKey
+    });
+    expectDenied(anonymousDenied, "Anonymous read of " + table);
   }
 
   const forgedAudit = await request("/rest/v1/integration_audit_log", {
