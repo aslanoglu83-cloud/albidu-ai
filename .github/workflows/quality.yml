@@ -48,6 +48,12 @@ jobs:
       - name: Test research intent and query preservation
         run: node scripts/test-research-intent.mjs
 
+      - name: Test research source adapters
+        run: node scripts/test-research-source-adapters.mjs
+
+      - name: Validate research adapter module syntax
+        run: node --check worker/src/research-source-adapters.mjs
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
