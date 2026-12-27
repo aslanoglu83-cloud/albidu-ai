@@ -4,6 +4,7 @@ import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect} from
 import {evaluatePermissions,assertSafeToolInvocation} from "../src/permission-policy.mjs";
 import {AdapterRegistry} from "../src/adapter-registry.mjs";
 import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from "../src/oauth-providers.mjs";
+import {createDefaultAdapterRegistry} from "../src/default-registry.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
@@ -29,4 +30,7 @@ registry.register({id:"mock-provider",health:async()=>({ok:true}),discoverTools:
 assert.deepEqual(await registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"mock.ping",input:{},context:{userId:"user-1",grantedPermissions:["mock.ping"]}}),{toolName:"ping",ok:true});
 assert.throws(()=>registry.register({id:"broken"}));
 await assert.rejects(()=>registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"admin.delete",input:{},context:{userId:"user-1",grantedPermissions:[]}}));
+const defaults=createDefaultAdapterRegistry({fetchImpl:async()=>({ok:true,status:200,headers:{get:()=>null},text:async()=>"{}"})});
+assert.deepEqual(defaults.list(),["cloudflare","dropbox","firecrawl","github","google-workspace","pubmed","slack","supabase"]);
+assert.equal((await defaults.get("github").health()).connected,false);
 console.log("Integration foundation tests passed.");
