@@ -83,17 +83,22 @@ Bu bölüm mevcut Worker kaynak kodunun incelenmesine dayanır. Katalogda listel
 - **Tavily:** tek genel arama sorgusu, advanced arama, en fazla 8 sonuç; sayfa içeriğinin bağımsız doğrulandığı anlamına gelmez.
 - **Wikipedia:** Türkçe arama, hata durumunda İngilizce arama; arama snippet'i kullanılır. Tam makale içeriği ve güncelleme tarihi alınmıyor.
 - **Crossref:** tek bibliyografik sorgu, 10 aday; DOI ve başlık kaydı ayrıca kontrol ediliyor. Metadata eşleşmesi içerik doğruluğu veya hakemlilik kanıtı değildir.
-- **Europe PMC:** yalnızca biyomedikal olduğu tespit edilen sorgularda, en fazla 6 kayıt; özet mevcutsa kullanılır.
+- **OpenAlex:** her araştırma isteğinde en fazla 8 akademik metadata kaydı; varsa ters indeksli özet yeniden oluşturulur. Hakemlilik doğrulanmaz.
+- **Europe PMC:** biyomedikal sorgularda en fazla 6 kayıt; özet mevcutsa kullanılır. Biyomedikal sorgu yönlendiricisi artık tanımlı ve testli.
+- **PubMed / E-utilities:** biyomedikal sorgularda en fazla 6 PMID; ESearch + EFetch XML ile başlık/özet/DOI alınır. Hakemlilik ayrıca doğrulanmaz.
+- **arXiv:** bilim/teknoloji sorgularında en fazla 6 kayıt; açıkça ön baskı olarak etiketlenir, hakemli olduğu varsayılmaz.
+
+OpenAlex, PubMed ve arXiv adaptörleri için mock servis sözleşme testleri CI'ya eklendi. Bunlar gerçek servis erişim testi değildir; canlı bağlantı, kota ve yanıt şeması staging'de ayrıca doğrulanmalıdır.
 
 ### Kritik araştırma sınırlamaları
-1. Araştırma başlatma kararı anahtar kelime desenine bağlıdır. Kullanıcı açıkça "araştır" demeden sorulan bazı olgusal sorular normal sohbet yoluna düşebilir.
-2. Sorgu oluşturucu ilk cümleyi alıp 300 karakterde keser. Çok parçalı sorulardaki kapsam, alt sorular ve koşullar kaybolabilir.
-3. Genel web araması yalnızca bir sorguyla yürütülür; eşanlamlılar, İngilizce/yerel dil karşılıkları, ülke/yargı alanı ve alternatif arama terimleri sistematik olarak üretilmez.
+1. Araştırma başlatma kararı artık açık araştırma/güncellik sinyallerine ek olarak Türkçe ve bazı uluslararası dillerdeki olgusal soru kalıplarını da tanır; kişisel hafıza, sohbet ve belirli yaratıcı istekler araştırma yolundan çıkarılır. Yine de bu deterministik sezgisel sınıflandırmadır, tam semantik soru planlayıcı değildir.
+2. Sorgu artık ilk cümlede kesilmez; kullanıcının tam isteği normalize edilip en fazla 300 karaktere kadar korunur. Ancak çok parçalı istekler henüz ayrı alt sorgulara ayrılmıyor.
+3. Genel web araması hâlâ tek sorguyla yürütülür; İngilizce/yerel dil çevirisi, eşanlamlılar, ülke/yargı alanı ve alternatif sorgular sistematik üretilmez.
 4. Tavily sonucu ve Wikipedia snippet'i dışında çoğu genel web kaynağının orijinal sayfası ayrıca alınmıyor. Arama snippet'inden iddia kanıtı çıkarılması sınırlıdır.
 5. Kaynaklar aynı haber ajansının kopyaları, aynı basın açıklamasını kullanan siteler veya aynı araştırma grubunun tekrarları olabilir. Alan adı sayısı bağımsız doğrulama değildir.
 6. Atıf denetimi, cevap içindeki [n] numarasının geçerli olup olmadığını kontrol ediyor; her cümlenin gerçekten atıf yapılan kaynağın içeriğiyle desteklenip desteklenmediğini doğrulamıyor.
 7. Kaynak çelişkisi denetimi PR #5'te yalnızca aynı dört kaynaklık semantik gruptaki adayları karşılaştırıyor. Farklı gruplar arasında ve çok sayıda kaynağın ortak iddia grafiğinde karşılaştırma yok.
-8. Akademik talep tespiti ve tarih filtresi sınırlı anahtar kelime/ifade desenlerine dayanıyor; yayın türü, çalışma tasarımı, popülasyon, ölçüt, ülke ve metodoloji tam yapılandırılmış değil.
+8. Akademik kayıtların yayın türü, çalışma tasarımı, popülasyon, ölçüt, ülke ve metodoloji bilgileri tam yapılandırılmış değil. Hiçbir yeni adaptör hakemlilik doğrulaması iddia etmiyor.
 9. Kaynak havuzu 20 sonuçta kesiliyor. Bu, tüm bulunan kanıtların sistematik kapsamlı biçimde tarandığı anlamına gelmez.
 10. Dış servislerden biri hata verdiğinde diğerleriyle devam ediliyor; fakat kullanıcıya araştırma kapsamının hangi alanlarda eksik kaldığı ve bunun cevabı nasıl sınırladığı daha güçlü biçimde aktarılmalı.
 
