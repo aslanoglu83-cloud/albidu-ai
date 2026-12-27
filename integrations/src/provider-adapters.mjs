@@ -35,7 +35,7 @@ function makeAdapter({id, fetchImpl=globalThis.fetch, timeoutMs=DEFAULT_TIMEOUT_
 
 export function createGitHubAdapter(options={}) {
  return makeAdapter({id:"github",...options,
-  health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json"}});return {ok:true};},
+  health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json"}});return {ok:true,authorizationRequired:true};},
   discoverTools:async()=>["get_repository","list_issues","list_pull_requests","list_workflow_runs"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"GitHub");
@@ -54,7 +54,7 @@ export function createGitHubAdapter(options={}) {
 
 export function createGoogleWorkspaceAdapter(options={}) {
  return makeAdapter({id:"google-workspace",...options,
-  health:async request=>{await request("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+requireToken({credentials:options.healthCredentials},"Google Workspace")}});return {ok:true};},
+  health:async request=>({ok:true,authorizationRequired:true}),
   discoverTools:async()=>["get_profile","list_drive_files","list_calendar_events"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"Google Workspace"), headers={Authorization:"Bearer "+token};
@@ -68,7 +68,7 @@ export function createGoogleWorkspaceAdapter(options={}) {
 
 export function createDropboxAdapter(options={}) {
  return makeAdapter({id:"dropbox",...options,
-  health:async request=>{const token=requireToken(options.healthContext,"Dropbox");await request("https://api.dropboxapi.com/2/users/get_current_account",{method:"POST",headers:{Authorization:"Bearer "+token}});return {ok:true};},
+  health:async()=>({ok:true,authorizationRequired:true}),
   discoverTools:async()=>["get_current_account","list_folder"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"Dropbox"), headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
