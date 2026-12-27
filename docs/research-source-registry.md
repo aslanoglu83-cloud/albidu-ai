@@ -152,3 +152,9 @@ Her yeni adaptör için otomatik sözleşme testleri zorunludur: başarılı son
 - Model veya prompt değişikliğinde regresyon benchmark'ı çalıştırılmadan sürüm kabul edilmez.
 
 **Yayın engeli:** Kaynak numarasının varlığını kontrol etmek tek başına yeterli değildir. İddia düzeyinde kaynak desteği ve araştırma gerektiren soruların doğru biçimde araştırma yoluna girdiği kanıtlanmalıdır.
+
+### Canlı servis erişim kontrolü
+- `scripts/smoke-research-sources.mjs` ve `.github/workflows/research-source-smoke.yml` eklendi.
+- 2026-12-27 tarihli PR doğrulamasında OpenAlex, Crossref, Europe PMC, PubMed E-utilities (ESearch + EFetch), arXiv ve Wikipedia gerçek internet çağrılarıyla başarılı yanıt verdi.
+- Bu kontrol yalnızca servis erişimi ve yanıt şemasını doğrular; kaynakların konuya uygunluğunu, iddiaları desteklediğini veya araştırma motorunun doğru cevap ürettiğini kanıtlamaz.
+- İş akışı günlük zamanlanmıştır; Tavily anahtarı GitHub Actions'a aktarılmadığı için Tavily canlı smoke testine dahil değildir. Tavily, Cloudflare Worker runtime secret'ı üzerinden çalışır.
