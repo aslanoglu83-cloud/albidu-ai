@@ -72,7 +72,15 @@ function appRedirect(env, params) {
   const raw = env.INTEGRATION_APP_URL;
   if (!raw) throw new Error("Integration app redirect is not configured.");
   const url = new URL(raw);
-  if (url.protocol !== "https:" || url.origin !== "https://aslanoglu83-cloud.github.io") {
+  const configuredOrigin = env.INTEGRATION_APP_ORIGIN || "https://aslanoglu83-cloud.github.io";
+  const allowedOrigin = new URL(configuredOrigin);
+  const localStagingOrigin = env.INTEGRATION_ENV === "staging" &&
+    allowedOrigin.protocol === "http:" && allowedOrigin.hostname === "localhost";
+  if (
+    allowedOrigin.origin !== configuredOrigin ||
+    url.origin !== allowedOrigin.origin ||
+    (allowedOrigin.protocol !== "https:" && !localStagingOrigin)
+  ) {
     throw new Error("Integration app redirect is not allowlisted.");
   }
   for (const [key, value] of Object.entries(params)) {
