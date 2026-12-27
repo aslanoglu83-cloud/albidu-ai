@@ -8,6 +8,36 @@ const TIMEOUT_MS=8000;
 const SAFE_HEADERS={"content-type":"application/json","accept":"application/json"};
 
 function byteLength(value) { return new TextEncoder().encode(value).byteLength; }
+export function validateMcpToolArguments(schema,value,path="arguments") {
+ if(schema.type==="object") {
+  if(!value||typeof value!=="object"||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype) throw new Error(path+" must be an object.");
+  const props=schema.properties||{};
+  for(const key of schema.required||[]) if(!Object.prototype.hasOwnProperty.call(value,key)) throw new Error(path+" is missing required field: "+key);
+  for(const [key,item] of Object.entries(value)) {
+   if(!Object.prototype.hasOwnProperty.call(props,key)) throw new Error(path+" contains an unsupported field: "+key);
+   validateMcpToolArguments(props[key],item,path+"."+key);
+  }
+  return true;
+ }
+ if(schema.type==="string") {
+  if(typeof value!=="string") throw new Error(path+" must be a string.");
+  if(schema.minLength!==undefined&&value.length<schema.minLength||schema.maxLength!==undefined&&value.length>schema.maxLength) throw new Error(path+" has an invalid string length.");
+ } else if(schema.type==="integer") {
+  if(!Number.isSafeInteger(value)) throw new Error(path+" must be a safe integer.");
+  if(schema.minimum!==undefined&&value<schema.minimum||schema.maximum!==undefined&&value>schema.maximum) throw new Error(path+" is outside the permitted numeric range.");
+ } else if(schema.type==="number") {
+  if(typeof value!=="number"||!Number.isFinite(value)) throw new Error(path+" must be a finite number.");
+  if(schema.minimum!==undefined&&value<schema.minimum||schema.maximum!==undefined&&value>schema.maximum) throw new Error(path+" is outside the permitted numeric range.");
+ } else if(schema.type==="boolean") {
+  if(typeof value!=="boolean") throw new Error(path+" must be a boolean.");
+ } else if(schema.type==="array") {
+  if(!Array.isArray(value)) throw new Error(path+" must be an array.");
+  if(schema.minItems!==undefined&&value.length<schema.minItems||schema.maxItems!==undefined&&value.length>schema.maxItems) throw new Error(path+" has an invalid array length.");
+  value.forEach((item,index)=>validateMcpToolArguments(schema.items,item,path+"["+index+"]"));
+ } else throw new Error("Unsupported MCP input schema type.");
+ if(schema.enum&&!schema.enum.some(item=>Object.is(item,value))) throw new Error(path+" is not an allowed enum value.");
+ return true;
+}
 function boundedJson(value,maxBytes,label) {
  const text=JSON.stringify(value);
  if(byteLength(text)>maxBytes) throw new Error(label+" exceeds the configured size limit.");
@@ -111,6 +141,7 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
    const safe=validatedManifest(manifest);
    const approved=safe.tools.find(t=>t.name===toolName);
    if(!approved) throw new Error("MCP tool is not in the administrator-approved manifest.");
+   validateMcpToolArguments(approved.inputSchema,args);
    boundedJson(args,MAX_REQUEST_BYTES,"MCP tool arguments");
    const response=await post(safe.endpoint,{jsonrpc:"2.0",id:3,method:"tools/call",params:{name:toolName,arguments:args}},sessionId);
    const result=validateRpcEnvelope(response.data,3);
