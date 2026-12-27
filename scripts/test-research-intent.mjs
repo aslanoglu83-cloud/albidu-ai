@@ -17,6 +17,7 @@ const cases = [
   ["Lütfen bu metni İngilizceye çevir.", false, "creative_transformation"],
   ["Bana kısa bir e-posta yaz.", false, "creative_transformation"],
   ["Akademik kaynaklarla fotosentezi araştır.", true, "explicit_research"],
+  ["Kaynak kodu yazabilir misin?", false, "creative_transformation"],
   ["Compare current inflation in Türkiye and Germany.", true, "fresh_or_high_impact"],
   ["Enflasyon nedir?", true, "factual_question"],
   ["", false, "empty"]
