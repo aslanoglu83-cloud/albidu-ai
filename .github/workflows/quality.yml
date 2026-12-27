@@ -30,10 +30,7 @@ jobs:
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
 
-      - name: Test integration platform foundation
-        run: node integrations/scripts/test-foundation.mjs
-
-      - name: Test integration platform foundation
+      - name: Test integration platform
         run: |
           node integrations/scripts/test-foundation.mjs
           node integrations/scripts/test-provider-adapters.mjs
