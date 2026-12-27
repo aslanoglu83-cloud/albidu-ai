@@ -72,6 +72,12 @@
       .mcp-tool-copy small{display:block;color:var(--muted);font-size:11px;line-height:1.45;margin-top:3px}
       .mcp-tool-row input{width:18px;height:18px;accent-color:var(--accent);flex:0 0 auto}
       .integration-alert{padding:10px 12px;border:1px solid #5270a0;border-radius:10px;background:#132747;color:var(--text);font-size:12px;margin:12px 0}
+      .mcp-admin-review{display:grid;gap:10px;margin:14px 0;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+      .mcp-admin-review textarea{width:100%;min-height:150px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font:12px/1.5 ui-monospace,monospace}
+      .mcp-admin-tools{display:grid;gap:7px}
+      .mcp-admin-tools label{display:flex;gap:8px;align-items:flex-start;font-size:12px}
+      .mcp-admin-actions{display:flex;gap:8px;flex-wrap:wrap}
+      .mcp-admin-actions button{border:1px solid var(--line);border-radius:9px;background:var(--panel2);padding:8px 10px;color:var(--text);font-size:12px}
       @media(max-width:520px){.integration-grid{grid-template-columns:1fr}.integration-connection{align-items:flex-start;flex-direction:column}}
     `;
     document.head.appendChild(style);
@@ -221,6 +227,88 @@
     }
   }
 
+  async function renderMcpAdminReview(container) {
+    const section = make("section", "mcp-admin-review");
+    section.append(make("h4", "", "Yönetici · MCP sunucu incelemesi"));
+    section.append(make("p", "", "Bu alan yalnızca sunucu tarafından yönetici yetkisi doğrulanan hesaplarda işlem yapar. Manifest JSON'unu buraya yapıştır; sunucu alan adı izin listesi ve manifest şemasını ayrıca doğrular."));
+    const editor = make("textarea");
+    editor.setAttribute("aria-label", "MCP manifest JSON");
+    editor.placeholder = '{ "version":"1", "id":"ornek-mcp", "name":"Örnek MCP", "endpoint":"https://mcp.example.com", "tools":[...] }';
+    section.append(editor);
+    const preview = make("div", "mcp-admin-tools");
+    section.append(preview);
+    const message = make("div", "workspace-empty", "Manifest henüz çözümlenmedi.");
+    section.append(message);
+    let parsedManifest = null;
+    const parse = () => {
+      preview.replaceChildren();
+      parsedManifest = null;
+      try {
+        if (!editor.value.trim() || editor.value.length > 20000) throw new Error("Manifest JSON boş veya 20 KB sınırını aşıyor.");
+        const candidate = JSON.parse(editor.value);
+        if (!candidate || typeof candidate !== "object" || Array.isArray(candidate) || !Array.isArray(candidate.tools)) {
+          throw new Error("Manifest bir JSON nesnesi ve tools dizisi içermelidir.");
+        }
+        if (candidate.tools.length > 40) throw new Error("En fazla 40 araç listelenebilir.");
+        const names = new Set();
+        candidate.tools.forEach(tool => {
+          if (!tool || typeof tool.name !== "string" || names.has(tool.name)) throw new Error("Araç adları geçersiz veya yinelenmiş.");
+          names.add(tool.name);
+        });
+        parsedManifest = candidate;
+        candidate.tools.forEach(tool => {
+          const label = make("label");
+          const checkbox = make("input");
+          checkbox.type = "checkbox";
+          checkbox.value = tool.name;
+          checkbox.checked = true;
+          label.append(checkbox, make("span", "", tool.name + (tool.description ? " · " + tool.description : "")));
+          preview.append(label);
+        });
+        message.textContent = "Manifest yerel JSON kontrolünden geçti. Bu, sunucu güvenlik/onay kontrolünün yerine geçmez.";
+      } catch (error) {
+        message.textContent = error.message;
+      }
+      return parsedManifest;
+    };
+    const parseButton = make("button", "", "Manifesti çözümle");
+    parseButton.type = "button";
+    parseButton.addEventListener("click", parse);
+    const actions = make("div", "mcp-admin-actions");
+    const approve = make("button", "", "Seçili araçları onayla");
+    const reject = make("button", "", "Reddet");
+    const disable = make("button", "", "Devre dışı bırak");
+    [approve, reject, disable].forEach(button => { button.type = "button"; });
+    const submitReview = async status => {
+      const manifest = parsedManifest || parse();
+      if (!manifest) return;
+      const approvedTools = status === "approved"
+        ? Array.from(preview.querySelectorAll('input[type="checkbox"]:checked')).map(input => input.value)
+        : [];
+      if (status === "approved" && !approvedTools.length) {
+        message.textContent = "Onay için en az bir araç seçmelisin.";
+        return;
+      }
+      if (!confirm("MCP manifesti için '" + status + "' yönetici kararını sunucuya göndermek istiyor musun?")) return;
+      [approve, reject, disable, parseButton].forEach(button => { button.disabled = true; });
+      try {
+        await api("integrations.mcp.manifests.review", { manifest, status, approvedTools });
+        message.textContent = "MCP inceleme kararı sunucu tarafından kaydedildi: " + status + ".";
+        setStatus("MCP manifest incelemesi tamamlandı.");
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        [approve, reject, disable, parseButton].forEach(button => { button.disabled = false; });
+      }
+    };
+    approve.addEventListener("click", () => submitReview("approved"));
+    reject.addEventListener("click", () => submitReview("rejected"));
+    disable.addEventListener("click", () => submitReview("disabled"));
+    actions.append(approve, reject, disable);
+    section.append(parseButton, actions);
+    container.append(section);
+  }
+
   async function renderIntegrationWorkspace() {
     addStyles();
     const panel = $("#workspacePanel");
@@ -258,6 +346,7 @@
     const grid = make("div", "integration-grid");
     catalogSection.append(grid);
     panel.append(catalogSection);
+    await renderMcpAdminReview(panel);
 
     panel.append(make("div", "integration-note",
       "Güvenlik: erişim belirteçleri tarayıcıya veya sohbet geçmişine gönderilmez; sunucuda şifreli saklanır. İlk aşamada Google, GitHub ve Slack için salt okunur izinler istenir. Dosya paylaşma, mesaj gönderme, kod yazma, dağıtım, DNS ve veritabanı değişiklikleri varsayılan olarak kapalıdır."));

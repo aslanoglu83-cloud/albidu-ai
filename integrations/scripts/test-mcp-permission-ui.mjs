@@ -13,3 +13,9 @@ assert.match(ui,/grant: false,[\s\S]*?confirmed: false/,"Stale MCP grants must h
 assert.match(ui,/eski MCP izni temizlendi/,"The UI must report successful stale-grant cleanup.");
 assert.match(ui,/connection\.provider_id === "custom-mcp" && connection\.status === "connected"/,"Only active custom MCP connections may expose tool grants.");
 console.log("MCP permission UI contract tests passed.");
+
+assert.match(ui,/function renderMcpAdminReview/,"An administrator MCP manifest review UI is required.");
+assert.match(ui,/integrations\.mcp\.manifests\.review/,"The admin UI must call the server-side review endpoint.");
+assert.match(ui,/Seçili araçları onayla/,"The admin UI must allow selecting individual tools for approval.");
+assert.match(ui,/Yönetici yetkisi doğrulanan hesaplarda/,"The UI must explain that server-side admin authorization is authoritative.");
+assert.match(ui,/status, approvedTools/,"The review decision and selected tool list must be submitted together.");
