@@ -8,6 +8,11 @@ const TIMEOUT_MS=8000;
 const SAFE_HEADERS={"content-type":"application/json","accept":"application/json"};
 
 function byteLength(value) { return new TextEncoder().encode(value).byteLength; }
+function safeSessionId(value) {
+ if(value===null||value===undefined||value==="") return null;
+ if(typeof value!=="string"||value.length>256||! /^[A-Za-z0-9._:-]+$/.test(value)) throw new Error("MCP server returned an invalid session identifier.");
+ return value;
+}
 export function validateMcpToolArguments(schema,value,path="arguments") {
  if(schema.type==="object") {
   if(!value||typeof value!=="object"||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype) throw new Error(path+" must be an object.");
@@ -90,7 +95,7 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
    const headers={...SAFE_HEADERS};
    if(sessionId) headers["mcp-session-id"]=sessionId;
    const response=await fetchImpl(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
-   const session=response.headers?.get("mcp-session-id")||sessionId;
+   const session=safeSessionId(response.headers?.get("mcp-session-id")||sessionId);
    const data=await readBoundedJson(response,MAX_RESPONSE_BYTES);
    return {data,session};
   } catch(error) {
@@ -106,8 +111,8 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
    const headers={...SAFE_HEADERS};
    if(sessionId) headers["mcp-session-id"]=sessionId;
    const response=await fetchImpl(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
-   if(response.status!==202&&response.status!==200&&response.status!==204) throw new Error("MCP server rejected the initialized notification.");
-   return response.headers?.get("mcp-session-id")||sessionId;
+   if(response.status!==202&&response.status!==204) throw new Error("MCP server rejected the initialized notification.");
+   return safeSessionId(response.headers?.get("mcp-session-id")||sessionId);
   } catch(error) {
    if(error?.name==="AbortError") throw new Error("MCP server timed out.");
    throw error;
@@ -121,7 +126,7 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
    const safe=validatedManifest(manifest);
    const init=await post(safe.endpoint,{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:PROTOCOL_VERSION,capabilities:{},clientInfo:{name:"AlBiDu AI",version:"1.0"}}});
    const initResult=validateRpcEnvelope(init.data,1);
-   if(initResult?.protocolVersion!==PROTOCOL_VERSION||!initResult?.serverInfo) throw new Error("MCP initialize response is incomplete or uses an unsupported protocol version.");
+   if(initResult?.protocolVersion!==PROTOCOL_VERSION||!initResult?.serverInfo||typeof initResult.serverInfo.name!=="string"||typeof initResult.serverInfo.version!=="string"||initResult.serverInfo.name.length>100||initResult.serverInfo.version.length>80) throw new Error("MCP initialize response is incomplete or uses an unsupported protocol version.");
    const session=await notifyInitialized(safe.endpoint,init.session);
    const listed=await post(safe.endpoint,{jsonrpc:"2.0",id:2,method:"tools/list",params:{}},session);
    const result=validateRpcEnvelope(listed.data,2);
