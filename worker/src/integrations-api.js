@@ -5,6 +5,7 @@ import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
 import { createDefaultAdapterRegistry } from "../../integrations/src/default-registry.mjs";
 import { createIntegrationGateway } from "../../integrations/src/integration-gateway.mjs";
+import { revokeOAuthToken } from "../../integrations/src/oauth-revocation.mjs";
 
 const PROVIDER_NAMES = Object.freeze({
   "google-workspace": "Google Workspace",
@@ -414,18 +415,75 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         { method: "GET" }
       );
       if (!Array.isArray(rows) || !rows.length) return json({ error: "Bağlantı bulunamadı." }, 404, cors);
-      // Disable invocation first; credential deletion follows. A partial failure
-      // therefore cannot leave an active connection with a usable token.
+      const providerId = rows[0].provider_id;
+
+      // Disable invocation before contacting the provider or deleting local secrets.
       await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(user.id), {
         method: "PATCH",
-        body: JSON.stringify({ status: "revoked" })
+        body: JSON.stringify({ status: "revoked", updated_at: new Date().toISOString() })
       });
+
+      let providerRevocation = "not_supported";
+      try {
+        const credentialRows = await dbRequest(env,
+          "integration_credentials?select=access_token_ciphertext,access_token_iv,refresh_token_ciphertext,refresh_token_iv,encryption_key_version&connection_id=eq." +
+          encodeURIComponent(connectionId)
+        );
+        const credential = Array.isArray(credentialRows) ? credentialRows[0] : null;
+        if (credential && OAUTH_PROVIDERS_ALLOWED.has(providerId)) {
+          const keyBase64 = requireEncryptionKey(env);
+          const accessToken = credential.access_token_ciphertext && credential.access_token_iv
+            ? await decryptCredential({
+                ciphertext: credential.access_token_ciphertext,
+                iv: credential.access_token_iv,
+                keyBase64,
+                keyVersion: credential.encryption_key_version,
+                userId: user.id,
+                connectionId,
+                providerId,
+                tokenKind: "access"
+              })
+            : null;
+          const refreshToken = credential.refresh_token_ciphertext && credential.refresh_token_iv
+            ? await decryptCredential({
+                ciphertext: credential.refresh_token_ciphertext,
+                iv: credential.refresh_token_iv,
+                keyBase64,
+                keyVersion: credential.encryption_key_version,
+                userId: user.id,
+                connectionId,
+                providerId,
+                tokenKind: "refresh"
+              })
+            : null;
+          const config = providerId === "github" ? oauthConfig(providerId, env) : {};
+          const revocation = await revokeOAuthToken({
+            providerId,
+            accessToken,
+            refreshToken,
+            clientId: config.clientId,
+            clientSecret: config.clientSecret
+          });
+          providerRevocation = revocation.revoked ? "confirmed" : "not_confirmed";
+        } else if (credential) {
+          providerRevocation = "not_supported";
+        }
+      } catch (revocationError) {
+        providerRevocation = "failed";
+        console.error("INTEGRATION_PROVIDER_REVOCATION_FAILED", providerId, String(revocationError?.message || revocationError));
+      }
+
+      // Local credentials are removed even if the provider is unavailable.
       await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionId), { method: "DELETE" });
       await recordAudit(env, {
-        user_id: user.id, connection_id: connectionId, provider_id: rows[0].provider_id,
-        action: "connection.disconnect", outcome: "success", safe_metadata: {}
+        user_id: user.id,
+        connection_id: connectionId,
+        provider_id: providerId,
+        action: "connection.disconnect",
+        outcome: "success",
+        safe_metadata: { provider_revocation: providerRevocation }
       });
-      return json({ success: true, disconnected: true }, 200, cors);
+      return json({ success: true, disconnected: true, providerRevocation }, 200, cors);
     }
     if (action === "integrations.invoke") {
       const rateLimiter = env.INTEGRATION_RATE_LIMITER;
