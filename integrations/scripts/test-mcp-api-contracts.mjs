@@ -21,8 +21,8 @@ console.log("MCP Worker API atomic mutation contracts passed.");
 mustMatch(/integrations\.admin\.status/,"The Worker must expose a server-verified administrator status for UI gating.");
 mustMatch(/isAdmin === true/,"Administrator status must be derived from the authenticated server-side role.");
 
-mustMatch(/integrations\\.mcp\\.connections\\.create/,"MCP connection registration endpoint is required.");
-mustMatch(/status=eq\\.approved/,"MCP registration must load only approved manifests.");
+mustMatch(/integrations\.mcp\.connections\.create/,"MCP connection registration endpoint is required.");
+mustMatch(/status=eq\.approved/,"MCP registration must load only approved manifests.");
 mustMatch(/MCP_ALLOWED_HOSTS/,"MCP registration must recheck the current host allowlist.");
-mustMatch(/rpc\\/create_integration_mcp_connection/,"MCP connection registration must use the atomic audited RPC.");
+mustMatch(/rpc\/create_integration_mcp_connection/,"MCP connection registration must use the atomic audited RPC.");
 mustMatch(/status: "pending"/,"New MCP connections must remain pending until network security is verified.");
