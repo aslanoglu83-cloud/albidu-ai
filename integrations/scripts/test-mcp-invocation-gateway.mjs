@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { createMcpInvocationGateway } from "../src/mcp-invocation-gateway.mjs";
+const userId="user-1", connectionId="connection-1", manifestId="research-tools", toolName="search_records";
+const permissionId="mcp:research-tools:search_records";
+const connection={id:connectionId,user_id:userId,provider_id:"custom-mcp",status:"connected"};
+const manifest={manifest_id:manifestId,display_name:"Research Tools",endpoint:"https://mcp.example.org/api",status:"approved",reviewed_by:"admin",approved_tools:[{name:toolName,description:"Search",inputSchema:{type:"object",properties:{query:{type:"string",maxLength:100}},required:["query"],additionalProperties:false}}]};
+const grant={user_id:userId,connection_id:connectionId,permission_id:permissionId,status:"granted"};
+const audit=[], requests=[]; let egressCalls=0;
+const createPinnedFetch=async({endpoint})=>{
+ egressCalls++; assert.equal(endpoint,manifest.endpoint);
+ return async(url,options)=>{
+  requests.push({url,options}); assert.equal(url,endpoint); assert.equal(options.redirect,"error");
+  const rpc=JSON.parse(options.body);
+  if(rpc.method==="initialize") return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test MCP",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"s1"}});
+  if(rpc.method==="notifications/initialized") return new Response(null,{status:202,headers:{"mcp-session-id":"s1"}});
+  if(rpc.method==="tools/list") return new Response(JSON.stringify({jsonrpc:"2.0",id:2,result:{tools:manifest.approved_tools}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"s1"}});
+  if(rpc.method==="tools/call") return new Response(JSON.stringify({jsonrpc:"2.0",id:3,result:{content:[{type:"text",text:"ok"}]}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"s1"}});
+  throw new Error("Unexpected MCP method.");
+ };
+};
+const deps={loadConnection:async()=>connection,loadApprovedManifest:async()=>manifest,loadUserGrant:async()=>grant,rateLimit:async()=>true,createPinnedFetch,recordAudit:async row=>audit.push(row)};
+const gateway=createMcpInvocationGateway(deps);
+const result=await gateway.invoke({userId,connectionId,manifestId,toolName,args:{query:"test"}});
+assert.equal(result.authorization.permissionId,permissionId);
+assert.equal(result.result.content[0].text,"ok");
+assert.equal(egressCalls,1); assert.equal(requests.length,4);
+assert.equal(audit[0].outcome,"success"); assert.equal(audit[0].action,"mcp.tool.invoke");
+const denied=createMcpInvocationGateway({...deps,loadUserGrant:async()=>({...grant,status:"revoked"})});
+await assert.rejects(()=>denied.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/has not granted/);
+assert.equal(egressCalls,1,"Revoked consent must never reach the network guard.");
+assert.equal(audit.at(-1).outcome,"denied");
+const noGuard=createMcpInvocationGateway({...deps,createPinnedFetch:async()=>null});
+await assert.rejects(()=>noGuard.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/egress guard/);
+assert.equal(audit.at(-1).outcome,"failure");
+assert.throws(()=>createMcpInvocationGateway({loadConnection:async()=>{},loadApprovedManifest:async()=>{},loadUserGrant:async()=>{},rateLimit:async()=>{},recordAudit:async()=>{}}),/createPinnedFetch/);
+console.log("MCP invocation gateway tests passed.");
