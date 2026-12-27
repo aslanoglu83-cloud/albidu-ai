@@ -98,7 +98,7 @@ create or replace function public.create_integration_oauth_transaction(
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $
 declare recent_count integer;
 begin
@@ -134,7 +134,7 @@ create or replace function public.consume_integration_oauth_transaction(p_state_
 returns setof public.integration_oauth_transactions
 language sql
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
   update public.integration_oauth_transactions
      set consumed_at = now()
@@ -164,7 +164,7 @@ create or replace function public.acquire_integration_refresh_lock(
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
 declare acquired boolean := false;
 begin
@@ -192,7 +192,7 @@ create or replace function public.release_integration_refresh_lock(
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
 declare released boolean := false;
 begin
