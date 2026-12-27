@@ -37,3 +37,19 @@ mustMatch(/grant execute on function public\.create_integration_oauth_transactio
 
 assert.equal((sql.match(/security definer[\s\S]{0,80}set search_path = pg_catalog/gi) || []).length, 4, "Every SECURITY DEFINER RPC must pin search_path to pg_catalog.");
 assert.doesNotMatch(sql, /security definer[\s\S]{0,80}set search_path = public/i, "SECURITY DEFINER RPCs must not resolve objects from a mutable public search_path.");
+
+const mcpSql = readFileSync("supabase/migrations/20261229_integration_mcp_security.sql", "utf8");
+function mustMatchMcp(pattern, message) {
+  assert.match(mcpSql, pattern, message);
+}
+mustMatchMcp(/create table if not exists public\.integration_mcp_manifests/i, "Administrator-reviewed MCP manifests must be persisted.");
+mustMatchMcp(/status in \('pending','approved','rejected','disabled'\)/i, "MCP manifest lifecycle must be explicit.");
+mustMatchMcp(/create policy integration_mcp_manifests_read_approved[\s\S]*?using \(status = 'approved'\)/i, "Clients may read approved manifests only.");
+mustMatchMcp(/revoke all on public\.integration_mcp_manifests from public,anon,authenticated/i, "Clients must not mutate administrator-reviewed manifests.");
+mustMatchMcp(/create table if not exists public\.integration_mcp_user_grants/i, "Per-user MCP tool grants must be persisted.");
+mustMatchMcp(/foreign key \(connection_id,user_id,provider_id\)[\s\S]*?references public\.integration_connections\(id,user_id,provider_id\)/i, "MCP grants must be bound to the owning user's custom-MCP connection.");
+mustMatchMcp(/check \(permission_id = 'mcp:' \|\| manifest_id \|\| ':' \|\| tool_name\)/i, "MCP permission IDs must bind the exact manifest and tool.");
+mustMatchMcp(/create policy integration_mcp_user_grants_read_own[\s\S]*?using \(user_id = auth\.uid\(\)\)/i, "Users may read only their own MCP grants.");
+mustMatchMcp(/revoke all on public\.integration_mcp_user_grants from public,anon,authenticated/i, "Clients must not forge or alter MCP grants.");
+assert.doesNotMatch(mcpSql, /grant\s+(?:all|insert|update|delete)\s+on\s+public\.integration_mcp_(?:manifests|user_grants)\s+to\s+(?:anon|authenticated)/i, "MCP client roles must never receive write access.");
+console.log("MCP governance migration security checks passed.");
