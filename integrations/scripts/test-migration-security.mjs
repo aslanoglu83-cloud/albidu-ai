@@ -32,3 +32,6 @@ mustMatch(/create or replace function public\\.create_integration_oauth_transact
 mustMatch(/pg_advisory_xact_lock\\(hashtextextended\\(p_user_id::text,0\\)\\)/i, "OAuth quota must serialize concurrent starts per user.");
 mustMatch(/recent_count >= 10/i, "OAuth start quota must be enforced in the database transaction.");
 mustMatch(/grant execute on function public\\.create_integration_oauth_transaction\\(uuid,uuid,text,text,bytea,bytea,text,text,timestamptz\\) to service_role/i, "Only service_role may create OAuth transactions.");
+
+assert.equal((sql.match(/security definer[\\s\\S]{0,80}set search_path = pg_catalog/gi) || []).length, 4, "Every SECURITY DEFINER RPC must pin search_path to pg_catalog.");
+assert.doesNotMatch(sql, /security definer[\\s\\S]{0,80}set search_path = public/i, "SECURITY DEFINER RPCs must not resolve objects from a mutable public search_path.");
