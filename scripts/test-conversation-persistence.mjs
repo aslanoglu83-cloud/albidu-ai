@@ -10,6 +10,10 @@ const migration = await readFile(
 assert.match(html, /function conversationCacheStorageKey\(\)/);
 assert.match(html, /function readLocalConversationCache\(\)/);
 assert.match(html, /function writeLocalConversationCache\(\)/);
+assert.match(html, /function getConversationSaveStatus\(\)/);
+assert.match(html, /Sohbet ne buluta ne de cihaz yedeğine kaydedilebildi/);
+assert.match(html, /Sohbet buluta kaydedildi; cihaz yedeği oluşturulamadı/);
+assert.match(html, /localBackupSaved = writeLocalConversationCache\(\)/);
 assert.match(html, /function mergeConversationLists\(remoteItems, localItems\)/);
 
 const saveStart = html.indexOf("async function saveConversation()");
