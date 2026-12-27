@@ -676,8 +676,11 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
           }
         },
         recordAudit: row => recordAudit(env, row),
-        rateLimit: async ({ userId, providerId }) => {
-          const result = await rateLimiter.limit({ key: userId + ":" + providerId });
+        rateLimit: async ({ userId, providerId, toolName, scope }) => {
+          const key = scope === "tool"
+            ? "tool:" + userId + ":" + providerId + ":" + toolName
+            : "user:" + userId + ":" + providerId;
+          const result = await rateLimiter.limit({ key });
           return result?.success === true;
         }
       });
