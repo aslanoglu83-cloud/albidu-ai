@@ -3,10 +3,10 @@
 This is a staging-only setup guide. Do not use production accounts, secrets, database or Worker until the security gate has passed and separate approval is given.
 
 ## Fixed callback and app URLs
-- OAuth callback: `https://albidu-ai-api.aslanoglu83.workers.dev/integrations/oauth/callback`
-- AlBiDu app return URL: `https://aslanoglu83-cloud.github.io/albidu-ai/`
+- OAuth callback: `https://YOUR-STAGING-WORKER.workers.dev/integrations/oauth/callback`
+- Local staging app return URL: `http://localhost:5500/` (allowed only when `INTEGRATION_ENV=staging`)
 
-The Worker rejects an OAuth redirect URI that does not exactly match its own callback origin and path.
+Do NOT register the production Worker callback for staging. The callback must use the exact staging Worker origin and path. The staging Worker permits the localhost app origin only when explicitly marked as staging.
 
 ## Provider OAuth applications
 
@@ -41,7 +41,9 @@ Set these only on a separate staging Worker:
 - Variable `GITHUB_CLIENT_ID`.
 - Variable `SLACK_CLIENT_ID`.
 - Variable `INTEGRATION_OAUTH_REDIRECT_URI`: exact callback URL above.
-- Variable `INTEGRATION_APP_URL`: exact AlBiDu app URL above.
+- Variable `INTEGRATION_APP_URL`: `http://localhost:5500/`.
+- Variable `INTEGRATION_APP_ORIGIN`: `http://localhost:5500`.
+- Variable `INTEGRATION_ENV`: `staging`.
 - Binding `INTEGRATION_RATE_LIMITER`: a dedicated rate-limit binding. Without it, integration tool invocation intentionally returns 503.
 
 Keep the existing Supabase URL and publishable key scoped to the staging project. Never copy production service-role credentials into staging.
@@ -75,3 +77,15 @@ node integrations/scripts/test-staging-rls.mjs
 ```
 
 The harness is not run by ordinary pull-request CI because it requires real staging credentials and creates temporary test accounts. Its JavaScript syntax is checked in CI. The migration must first be applied to staging, and the staging project must not contain production user data.
+
+## Local staging frontend
+
+The feature branch supports an isolated local frontend configuration without changing production defaults:
+1. Check out the feature branch locally.
+2. Copy `integrations/staging-config.example.js` to `integrations/staging-config.js`.
+3. Put only the staging Supabase URL, staging publishable/anon key and staging Worker URL in that local file. Never put service-role keys, OAuth client secrets or encryption keys in browser code.
+4. In your local copy of `index.html`, add `<script src="integrations/staging-config.js"></script>` immediately before the main inline script that defines the Supabase and Worker configuration constants.
+5. Serve that local copy at `http://localhost:5500`. The staging Worker CORS and callback redirect allow this exact origin only when `INTEGRATION_ENV=staging`.
+6. The local staging config is listed in `.gitignore`; do not force-add it or commit it.
+
+This local frontend must authenticate against the staging Supabase project and call the staging Worker. Do not use the production Pages frontend for staging OAuth tests.
