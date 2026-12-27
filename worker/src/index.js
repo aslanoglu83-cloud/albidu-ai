@@ -17,8 +17,20 @@ const MAX_MEMORY_VALUE = 500;
 
 export default {
   async fetch(request, env, ctx) {
+    const defaultAppOrigin = "https://aslanoglu83-cloud.github.io";
+    const configuredAppOrigin = env.INTEGRATION_APP_ORIGIN || defaultAppOrigin;
+    let allowedAppOrigin = defaultAppOrigin;
+    try {
+      const parsedOrigin = new URL(configuredAppOrigin);
+      const localStagingOrigin = env.INTEGRATION_ENV === "staging" &&
+        parsedOrigin.protocol === "http:" && parsedOrigin.hostname === "localhost";
+      if (parsedOrigin.origin === configuredAppOrigin &&
+          (parsedOrigin.protocol === "https:" || localStagingOrigin)) {
+        allowedAppOrigin = parsedOrigin.origin;
+      }
+    } catch {}
     const cors = {
-      "Access-Control-Allow-Origin": "https://aslanoglu83-cloud.github.io",
+      "Access-Control-Allow-Origin": allowedAppOrigin,
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Max-Age": "86400",
