@@ -113,6 +113,7 @@ export function createFirecrawlAdapter(options={}) {
    let target; try{target=new URL(input.url);}catch{throw new Error("Invalid URL.");}
    if(!["https:","http:"].includes(target.protocol)||target.username||target.password) throw new Error("Only public HTTP(S) URLs are supported.");
    const host=target.hostname.toLowerCase();
+   if(host.includes(":")||host.startsWith("[")||/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(host)) throw new Error("IP literal targets are not allowed.");
    if(host==="localhost"||host.endsWith(".localhost")||host==="metadata.google.internal"||/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host)||/^172\.(1[6-9]|2\d|3[01])\./.test(host)) throw new Error("Private or local network targets are not allowed.");
    return request("https://api.firecrawl.dev/v1/scrape",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({url:target.toString(),formats:["markdown"]})});
   }
