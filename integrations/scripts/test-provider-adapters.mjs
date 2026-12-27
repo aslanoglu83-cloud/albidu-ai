@@ -14,7 +14,9 @@ const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecra
 {
  const m=mockFetch(async url=>ok({url}));
  const a=createGoogleWorkspaceAdapter({fetchImpl:m.fetch});
- await a.invoke({toolName:"list_drive_files",input:{limit:10},context:ctx});\n await a.invoke({toolName:"search_gmail",input:{query:"from:example@example.com",limit:5},context:ctx});\n assert.match(m.calls[1].url,/gmail\.googleapis\.com/);
+ await a.invoke({toolName:"list_drive_files",input:{limit:10},context:ctx});
+ await a.invoke({toolName:"search_gmail",input:{query:"from:example@example.com",limit:5},context:ctx});
+ assert.match(m.calls[1].url,/gmail\.googleapis\.com/);
  assert.match(m.calls[0].url,/drive\/v3\/files/);
 }
 {
@@ -59,4 +61,5 @@ const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecra
  await assert.rejects(()=>a.invoke({toolName:"get_project",input:{projectRef:"bad"},context:ctx}));
  await assert.rejects(()=>a.invoke({toolName:"execute_sql",input:{sql:"drop table users"},context:ctx}));
 }
-\nconsole.log("Provider adapter tests passed.");
+
+console.log("Provider adapter tests passed.");
