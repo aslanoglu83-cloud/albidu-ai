@@ -574,7 +574,10 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       const connectionId = String(body.connectionId || "");
       const manifestId = String(body.manifestId || "");
       const toolName = String(body.toolName || "");
-      const grant = body.grant === true;
+      if (typeof body.grant !== "boolean") {
+        return json({ error: "MCP izin işlemi grant true/false olarak belirtilmelidir." }, 400, cors);
+      }
+      const grant = body.grant;
       if (!/^[0-9a-f-]{36}$/i.test(connectionId) ||
           !/^[a-z][a-z0-9-]{1,48}$/.test(manifestId) ||
           !/^[a-z][a-z0-9_-]{1,63}$/.test(toolName)) {
@@ -612,7 +615,6 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
           return json({ error: "Bu araç yönetici tarafından onaylanmış araç listesinde bulunmuyor." }, 403, cors);
         }
       }
-      const permissionId = "mcp:" + manifestId + ":" + toolName;
       await dbRequest(env, "rpc/set_integration_mcp_user_grant", {
         method: "POST",
         body: JSON.stringify({
