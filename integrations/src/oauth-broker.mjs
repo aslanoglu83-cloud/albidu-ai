@@ -11,7 +11,7 @@ export async function exchangeOAuthCode({
  if(typeof code!=="string"||code.length<4||code.length>MAX_CODE_LENGTH) throw new Error("Invalid OAuth authorization code.");
  if(typeof clientId!=="string"||!clientId) throw new Error("OAuth client ID is not configured.");
  if(typeof fetchImpl!=="function") throw new Error("Fetch implementation unavailable.");
- const validation=validateOAuthCallback({expectedState,receivedState,transaction,now});
+ if(transaction.providerId!==providerId||typeof transaction.redirectUri!=="string"||!transaction.redirectUri) throw new Error("OAuth transaction provider or redirect binding mismatch.");\n const validation=validateOAuthCallback({expectedState,receivedState,transaction,now});
  if(!validation.ok) throw new Error("OAuth callback rejected: "+validation.reason);
  const form=new URLSearchParams({
   grant_type:"authorization_code",code,client_id:clientId,
