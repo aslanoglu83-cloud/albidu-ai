@@ -33,7 +33,8 @@ assert.ok(
 );
 assert.match(loadBody, /conversations = localItems;/);
 assert.match(loadBody, /mergeConversationLists\(remoteItems, localItems\)/);
-assert.match(loadBody, /Yerel yedek varsa hiçbir koşulda boş listeyle üzerine yazma/);
+assert.match(loadBody, /yerel yedeği koru/);
+assert.match(loadBody, /Bulut yüklemesi başarısızsa yerel yedeği koru/);
 
 assert.match(migration, /create table if not exists public\.conversations/i);
 assert.match(migration, /alter table public\.conversations enable row level security/i);
