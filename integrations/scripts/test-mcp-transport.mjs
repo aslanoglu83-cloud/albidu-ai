@@ -4,6 +4,7 @@ const manifest={
  version:"1",id:"research-tools",name:"Research Tools",endpoint:"https://mcp.example.org/api",
  tools:[{name:"search_records",description:"Search public records",inputSchema:{type:"object",properties:{query:{type:"string",maxLength:200}},required:["query"],additionalProperties:false}}]
 };
+assert.throws(()=>createMcpTransport({allowedHosts:["mcp.example.org"]}),/network-guarded fetch/);
 const calls=[];
 const fakeFetch=async(url,options)=>{
  calls.push({url,options});
@@ -21,7 +22,7 @@ const fakeFetch=async(url,options)=>{
  }
  throw new Error("Unexpected MCP method.");
 };
-const transport=createMcpTransport({fetchImpl:fakeFetch,allowedHosts:["mcp.example.org"]});
+const transport=createMcpTransport({guardedFetch:fakeFetch,allowedHosts:["mcp.example.org"]});
 const discovered=await transport.discover(manifest);
 assert.equal(discovered.tools.length,1);
 assert.equal(discovered.sessionId,"session-test");
@@ -34,18 +35,18 @@ await assert.rejects(()=>transport.call({manifest,sessionId:discovered.sessionId
 await assert.rejects(()=>transport.call({manifest,sessionId:discovered.sessionId,toolName:"search_records",args:{query:"ok",extra:"blocked"}}),/unsupported field/);
 await assert.rejects(()=>transport.call({manifest,sessionId:discovered.sessionId,toolName:"search_records",args:{query:"x".repeat(201)}}),/invalid string length/);
 assert.equal(calls.length,4,"Invalid tool arguments must be rejected before network requests.");
-const badProtocol=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2099-01-01",serverInfo:{name:"bad"}}}),{status:200,headers:{"content-type":"application/json"}})});
+const badProtocol=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2099-01-01",serverInfo:{name:"bad"}}}),{status:200,headers:{"content-type":"application/json"}})});
 await assert.rejects(()=>badProtocol.discover(manifest),/unsupported protocol version/);
-const badSession=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"bad session value"}})});
+const badSession=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"bad session value"}})});
 await assert.rejects(()=>badSession.discover(manifest),/invalid session identifier/);
-const badNotification=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async(url,options)=>{
+const badNotification=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async(url,options)=>{
  const payload=JSON.parse(options.body);
  if(payload.method==="initialize") return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json"}});
  return new Response("unexpected body",{status:200,headers:{"content-type":"text/plain"}});
 }});
 await assert.rejects(()=>badNotification.discover(manifest),/rejected the initialized notification/);
-const redirect=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>{throw new TypeError("redirect blocked");}});
+const redirect=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>{throw new TypeError("redirect blocked");}});
 await assert.rejects(()=>redirect.discover(manifest),/redirect blocked/);
-const oversized=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response("x".repeat(270*1024),{status:200,headers:{"content-type":"application/json"}})});
+const oversized=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response("x".repeat(270*1024),{status:200,headers:{"content-type":"application/json"}})});
 await assert.rejects(()=>oversized.discover(manifest),/response exceeds the configured size limit/);
 console.log("MCP transport security tests passed.");

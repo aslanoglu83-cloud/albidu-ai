@@ -82,8 +82,8 @@ async function readBoundedJson(response,maxBytes) {
  }
  try{return JSON.parse(text);}catch{throw new Error("MCP server returned invalid JSON.");}
 }
-export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TIMEOUT_MS,now=()=>Date.now()}={}) {
- if(typeof fetchImpl!=="function") throw new TypeError("MCP transport requires fetch().");
+export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEOUT_MS,now=()=>Date.now()}={}) {
+ if(typeof guardedFetch!=="function") throw new TypeError("MCP transport requires an explicitly supplied network-guarded fetch; ambient fetch is forbidden.");
  if(!Array.isArray(allowedHosts)||allowedHosts.length===0) throw new Error("MCP transport requires an administrator-managed hostname allowlist.");
  if(!Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>15000) throw new Error("MCP timeout must be between 1 and 15 seconds.");
  const hostAllowlist=[...new Set(allowedHosts.map(x=>String(x).toLowerCase()))];
@@ -94,7 +94,7 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
   try {
    const headers={...SAFE_HEADERS};
    if(sessionId) headers["mcp-session-id"]=sessionId;
-   const response=await fetchImpl(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
+   const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
    const session=safeSessionId(response.headers?.get("mcp-session-id")||sessionId);
    const data=await readBoundedJson(response,MAX_RESPONSE_BYTES);
    return {data,session};
@@ -110,7 +110,7 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
   try {
    const headers={...SAFE_HEADERS};
    if(sessionId) headers["mcp-session-id"]=sessionId;
-   const response=await fetchImpl(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
+   const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
    if(response.status!==202&&response.status!==204) throw new Error("MCP server rejected the initialized notification.");
    return safeSessionId(response.headers?.get("mcp-session-id")||sessionId);
   } catch(error) {
