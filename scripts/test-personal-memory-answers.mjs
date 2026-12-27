@@ -5,6 +5,14 @@ assert.equal(isSonNameQuestion("Oğlumun adı ne?"), true);
 assert.equal(isSonNameQuestion("Çocuğumun ismi nedir?"), true);
 assert.equal(isSonNameQuestion("Bugün hava nasıl?"), false);
 
+// Match the exact key shape currently stored in the live Supabase table: "oğul_adı".
+assert.equal(
+  resolveSonNameAnswer("Oğlumun adı ne?", [
+    { memory_key: "oğul_adı", memory_value: "Duha" }
+  ]),
+  "Oğlunuzun adı Duha."
+);
+
 const memory = [{ memory_key: "son_name", memory_value: "Duha Aslanoğlu" }];
 assert.equal(
   resolveSonNameAnswer("Oğlumun adı ne?", memory),
