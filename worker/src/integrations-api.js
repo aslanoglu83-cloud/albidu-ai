@@ -345,7 +345,12 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       }
       const redirectUri = env.INTEGRATION_OAUTH_REDIRECT_URI;
       if (!redirectUri) throw new Error("OAuth callback URL is not configured.");
-      assertAllowedRedirect(redirectUri, [redirectUri]);
+      const workerOrigin = new URL(request.url).origin;
+      const expectedCallback = workerOrigin + "/integrations/oauth/callback";
+      if (redirectUri !== expectedCallback) {
+        throw new Error("OAuth callback must be this Worker’s exact HTTPS callback route.");
+      }
+      assertAllowedRedirect(redirectUri, [expectedCallback]);
       const transaction = await createOAuthTransaction({
         providerId,
         redirectUri,
