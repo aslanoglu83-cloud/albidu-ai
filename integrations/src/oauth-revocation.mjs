@@ -26,8 +26,12 @@ export async function revokeOAuthToken({
       body: new URLSearchParams({ token }).toString(),
       signal: timeoutSignal(8000)
     });
-    if (response.ok || response.status === 400) {
-      return { supported: true, revoked: true, alreadyInactive: response.status === 400 };
+    if (response.ok) return { supported: true, revoked: true };
+    if (response.status === 400) {
+      const payload = await readJson(response);
+      if (payload.error === "invalid_token") {
+        return { supported: true, revoked: true, alreadyInactive: true };
+      }
     }
     throw new Error("Google OAuth revocation failed with HTTP " + response.status + ".");
   }
@@ -51,9 +55,7 @@ export async function revokeOAuthToken({
         signal: timeoutSignal(8000)
       }
     );
-    if (response.ok || response.status === 404) {
-      return { supported: true, revoked: true, alreadyInactive: response.status === 404 };
-    }
+    if (response.ok) return { supported: true, revoked: true };
     throw new Error("GitHub OAuth revocation failed with HTTP " + response.status + ".");
   }
 
