@@ -251,6 +251,17 @@ export async function handleIntegrationOAuthCallback(request, env) {
     const providerId = transactionRow.provider_id;
     auditContext = { userId: transactionRow.user_id, providerId };
     if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) throw new Error("Unsupported OAuth provider.");
+    const callbackUrl = new URL(request.url);
+    const storedRedirect = new URL(transactionRow.redirect_uri);
+    if (
+      callbackUrl.protocol !== "https:" ||
+      callbackUrl.origin !== storedRedirect.origin ||
+      callbackUrl.pathname !== storedRedirect.pathname ||
+      callbackUrl.search ||
+      callbackUrl.hash
+    ) {
+      throw new Error("OAuth callback origin or path does not match the original transaction.");
+    }
     const keyBase64 = requireEncryptionKey(env);
     const verifier = await decryptCredential({
       ciphertext: transactionRow.code_verifier_ciphertext,
