@@ -20,4 +20,21 @@ assert.match(
 );
 assert.equal(resolveSonNameAnswer("Başka bir soru", memory), null);
 
-console.log("PERSONAL_MEMORY_ANSWER_TESTS_PASSED: 6");
+// Stored extraction artifacts must not be repeated as factual names.
+for (const badValue of ["nr", "N/R", "n/a", "unknown", "bilinmiyor", "null", "undefined", "test", "   "]) {
+  const result = resolveSonNameAnswer("Oğlumun adı ne?", [
+    { memory_key: "son_name", memory_value: badValue }
+  ]);
+  assert.match(result, /güvenilir biçimde doğrulayamadım/, "reject invalid stored value: " + badValue);
+}
+
+// A bad preferred full-name row must not hide a usable regular name row.
+assert.equal(
+  resolveSonNameAnswer("Oğlumun adı ne?", [
+    { memory_key: "son_full_name", memory_value: "nr" },
+    { memory_key: "son_name", memory_value: "Duha" }
+  ]),
+  "Oğlunuzun adı Duha."
+);
+
+console.log("PERSONAL_MEMORY_ANSWER_TESTS_PASSED: question detection, valid value, abstention, disabled memory and invalid-value rejection");
