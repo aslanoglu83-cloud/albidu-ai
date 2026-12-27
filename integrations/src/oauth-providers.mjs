@@ -5,7 +5,7 @@ export const OAUTH_PROVIDERS = Object.freeze({
   authorizationEndpoint:"https://accounts.google.com/o/oauth2/v2/auth",
   tokenEndpoint:"https://oauth2.googleapis.com/token",
   userInfoEndpoint:"https://www.googleapis.com/oauth2/v3/userinfo",
-  scopes:["openid","email","profile","https://www.googleapis.com/auth/drive.metadata.readonly","https://www.googleapis.com/auth/calendar.events.readonly"],
+  scopes:["openid","email","profile","https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/drive.metadata.readonly","https://www.googleapis.com/auth/calendar.events.readonly"],
   accessType:"offline", prompt:"consent", pkce:"S256"
  },
  github: {
