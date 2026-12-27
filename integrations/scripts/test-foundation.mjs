@@ -8,7 +8,7 @@ import {createDefaultAdapterRegistry} from "../src/default-registry.mjs";
 import {encryptCredential,decryptCredential} from "../src/credential-vault.mjs";
 import {exchangeOAuthCode} from "../src/oauth-broker.mjs";
 import {revokeOAuthToken} from "../src/oauth-revocation.mjs";
-import {createIntegrationGateway} from "../src/integration-gateway.mjs";
+import {createIntegrationGateway,validateIntegrationInput} from "../src/integration-gateway.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
@@ -43,6 +43,12 @@ assert.equal(readOAuthCallbackParams("https://worker.example/integrations/oauth/
 assert.equal(readOAuthCallbackParams("https://worker.example/integrations/oauth/callback?code=auth-code-123").reason,"invalid_callback");
 const p=evaluatePermissions({requested:["repo.read.public","repo.contents.write"],granted:["repo.read.public","repo.contents.write"]});
 assert.deepEqual(p.allowed,["repo.read.public"]); assert.equal(p.requiresConfirmation,true);
+
+assert.deepEqual(validateIntegrationInput({query:"hello"}),{bytes:17});
+assert.throws(()=>validateIntegrationInput(Object.assign(Object.create(null),{query:"x"})),/plain JSON object/);
+assert.throws(()=>validateIntegrationInput({query:"x".repeat(13*1024)}),/size limit/);
+assert.throws(()=>validateIntegrationInput({nested:{a:{b:{c:{d:{e:{f:{g:{h:{i:1}}}}}}}}}}),/nesting/);
+assert.throws(()=>validateIntegrationInput(JSON.parse('{"__proto__":{"polluted":true}}')),/forbidden property/);
 assert.throws(()=>assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"]}));
 assert.equal(assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"],approvedHighRisk:["workers.deploy"]}),true);
 assert.ok(OAUTH_PROVIDERS["google-workspace"].scopes.includes("https://www.googleapis.com/auth/gmail.readonly"));
@@ -77,8 +83,10 @@ await assert.rejects(()=>exchangeOAuthCode({providerId:"github",code:"authorizat
 const gatewayRegistry=new AdapterRegistry();
 gatewayRegistry.register({id:"github",health:async()=>({ok:false}),discoverTools:async()=>["get_repository"],invoke:async({context})=>({userId:context.userId,token:context.credentials.accessToken})});
 const audit=[];
+const rateChecks=[];
 const gateway=createIntegrationGateway({
  registry:gatewayRegistry,
+ rateLimit:async args=>{rateChecks.push(args);return true;},
  loadConnection:async({userId,connectionId})=>({id:connectionId,user_id:"user-1",provider_id:"github",status:"connected",granted_permissions:["repo.read.public"]}),
  loadCredential:async()=>({access_token_ciphertext:"cipher",access_token_iv:"iv",encryption_key_version:"v1",token_expires_at:null}),
  decryptCredential:async()=> "github-access-token",
@@ -89,6 +97,12 @@ await assert.rejects(()=>gateway.invoke({userId:"user-2",connectionId:"conn-1",p
 assert.equal(audit.length,2);
 assert.equal(audit[0].outcome,"success");
 assert.equal(audit[1].outcome,"denied");
+assert.equal(audit[0].safe_metadata.input_bytes,2);
+assert.equal(audit[0].safe_metadata.adapter_invoked,true);
+assert.deepEqual(rateChecks.slice(0,2).map(x=>x.scope),["user","tool"]);
+await assert.rejects(()=>gateway.invoke({userId:"user-1",connectionId:"conn-1",providerId:"github",toolName:"get_repository",input:{query:"x".repeat(13*1024)}}),/size limit/);
+assert.equal(audit.at(-1).outcome,"denied");
+assert.equal(audit.at(-1).safe_metadata.input_bytes,0);
 let refreshCalled=false;
 const refreshingGateway=createIntegrationGateway({
  registry:gatewayRegistry,
