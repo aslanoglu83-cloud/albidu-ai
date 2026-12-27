@@ -26,8 +26,25 @@ async function readBoundedJson(response,maxBytes) {
  if(!type.includes("application/json")) throw new Error("MCP server must return application/json; streaming and redirects are disabled.");
  const declared=Number(response.headers?.get("content-length")||0);
  if(declared>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
- const text=await response.text();
- if(byteLength(text)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
+ let text="";
+ if(response.body?.getReader) {
+  const reader=response.body.getReader();
+  const decoder=new TextDecoder();
+  let total=0;
+  try {
+   while(true) {
+    const {done,value}=await reader.read();
+    if(done) break;
+    total+=value.byteLength;
+    if(total>maxBytes) { await reader.cancel(); throw new Error("MCP server response exceeds the configured size limit."); }
+    text+=decoder.decode(value,{stream:true});
+   }
+   text+=decoder.decode();
+  } finally { try{reader.releaseLock();}catch{} }
+ } else {
+  text=await response.text();
+  if(byteLength(text)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
+ }
  try{return JSON.parse(text);}catch{throw new Error("MCP server returned invalid JSON.");}
 }
 export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TIMEOUT_MS,now=()=>Date.now()}={}) {
