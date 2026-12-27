@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import {createMcpTransport} from "../src/mcp-transport.mjs";
+const manifest={
+ version:"1",id:"research-tools",name:"Research Tools",endpoint:"https://mcp.example.org/api",
+ tools:[{name:"search_records",description:"Search public records",inputSchema:{type:"object",properties:{query:{type:"string",maxLength:200}},required:["query"],additionalProperties:false}}]
+};
+const calls=[];
+const fakeFetch=async(url,options)=>{
+ calls.push({url,options});
+ assert.equal(url,manifest.endpoint);
+ assert.equal(options.redirect,"error");
+ assert.equal(options.credentials,"omit");
+ assert.equal(options.cache,"no-store");
+ const payload=JSON.parse(options.body);
+ if(payload.method==="initialize") return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",capabilities:{tools:{}},serverInfo:{name:"Test MCP",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"session-test"}});
+ if(payload.method==="notifications/initialized") return new Response(null,{status:202,headers:{"mcp-session-id":"session-test"}});
+ if(payload.method==="tools/list") return new Response(JSON.stringify({jsonrpc:"2.0",id:2,result:{tools:[{name:"search_records",description:"Search public records",inputSchema:manifest.tools[0].inputSchema},{name:"unapproved_tool",description:"No",inputSchema:{type:"object",properties:{},additionalProperties:false}}]}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"session-test"}});
+ if(payload.method==="tools/call") {
+  assert.equal(options.headers["mcp-session-id"],"session-test");
+  return new Response(JSON.stringify({jsonrpc:"2.0",id:3,result:{content:[{type:"text",text:"ok"}]}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"session-test"}});
+ }
+ throw new Error("Unexpected MCP method.");
+};
+const transport=createMcpTransport({fetchImpl:fakeFetch,allowedHosts:["mcp.example.org"]});
+const discovered=await transport.discover(manifest);
+assert.equal(discovered.tools.length,1);
+assert.equal(discovered.sessionId,"session-test");
+const called=await transport.call({manifest,sessionId:discovered.sessionId,toolName:"search_records",args:{query:"test"}});
+assert.equal(called.result.content[0].text,"ok");
+assert.equal(calls.length,4);
+await assert.rejects(()=>transport.call({manifest,sessionId:discovered.sessionId,toolName:"unapproved_tool",args:{}}),/not in the administrator-approved manifest/);
+assert.equal(calls.length,4,"Unapproved tools must never trigger network requests.");
+const badProtocol=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2099-01-01",serverInfo:{name:"bad"}}}),{status:200,headers:{"content-type":"application/json"}})});
+await assert.rejects(()=>badProtocol.discover(manifest),/unsupported protocol version/);
+const redirect=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>{throw new TypeError("redirect blocked");}});
+await assert.rejects(()=>redirect.discover(manifest),/redirect blocked/);
+console.log("MCP transport security tests passed.");
