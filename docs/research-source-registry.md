@@ -87,6 +87,7 @@ Bu bölüm mevcut Worker kaynak kodunun incelenmesine dayanır. Katalogda listel
 - **Europe PMC:** biyomedikal sorgularda en fazla 6 kayıt; özet mevcutsa kullanılır. Biyomedikal sorgu yönlendiricisi artık tanımlı ve testli.
 - **PubMed / E-utilities:** biyomedikal sorgularda en fazla 6 PMID; ESearch + EFetch XML ile başlık/özet/DOI alınır. Hakemlilik ayrıca doğrulanmaz.
 - **arXiv:** bilim/teknoloji sorgularında en fazla 6 kayıt; açıkça ön baskı olarak etiketlenir, hakemli olduğu varsayılmaz.
+- **İddia düzeyinde cevap kanıtı:** Araştırma cevabı JSON claim listesi olarak üretilir; her iddia için kaynak numarası ve birebir alıntı zorunludur. Alıntı ilgili kaynağın başlık/içeriğinde bulunmazsa iddia yanıta alınmaz; geçerli iddialar sistem tarafından kaynak numarasıyla oluşturulur.
 
 OpenAlex, PubMed ve arXiv adaptörleri için mock servis sözleşme testleri CI'ya eklendi. Bunlar gerçek servis erişim testi değildir; canlı bağlantı, kota ve yanıt şeması staging'de ayrıca doğrulanmalıdır.
 
@@ -96,7 +97,7 @@ OpenAlex, PubMed ve arXiv adaptörleri için mock servis sözleşme testleri CI'
 3. Genel web araması hâlâ tek sorguyla yürütülür; İngilizce/yerel dil çevirisi, eşanlamlılar, ülke/yargı alanı ve alternatif sorgular sistematik üretilmez.
 4. Tavily sonucu ve Wikipedia snippet'i dışında çoğu genel web kaynağının orijinal sayfası ayrıca alınmıyor. Arama snippet'inden iddia kanıtı çıkarılması sınırlıdır.
 5. Kaynaklar aynı haber ajansının kopyaları, aynı basın açıklamasını kullanan siteler veya aynı araştırma grubunun tekrarları olabilir. Alan adı sayısı bağımsız doğrulama değildir.
-6. Atıf denetimi, cevap içindeki [n] numarasının geçerli olup olmadığını kontrol ediyor; her cümlenin gerçekten atıf yapılan kaynağın içeriğiyle desteklenip desteklenmediğini doğrulamıyor.
+6. İlk claim-level doğrulayıcı artık her atomik iddia için kaynak numarası ve en az 20 karakterlik birebir alıntı ister; alıntı kaynakta yoksa iddiayı yanıta almaz. Bununla birlikte alıntının iddiayı mantıksal olarak destekleyip desteklemediğini tam otomatik kanıtlamaz; entailment değerlendirmesi ve insan etiketli benchmark hâlâ gereklidir.
 7. Kaynak çelişkisi denetimi PR #5'te yalnızca aynı dört kaynaklık semantik gruptaki adayları karşılaştırıyor. Farklı gruplar arasında ve çok sayıda kaynağın ortak iddia grafiğinde karşılaştırma yok.
 8. Akademik kayıtların yayın türü, çalışma tasarımı, popülasyon, ölçüt, ülke ve metodoloji bilgileri tam yapılandırılmış değil. Hiçbir yeni adaptör hakemlilik doğrulaması iddia etmiyor.
 9. Kaynak havuzu 20 sonuçta kesiliyor. Bu, tüm bulunan kanıtların sistematik kapsamlı biçimde tarandığı anlamına gelmez.
@@ -127,7 +128,7 @@ Her araştırma isteği aşağıdaki kontrollü işlem hattından geçmelidir:
 |---|---|---|---|
 | P0 | Genel web | Mevcut Tavily + orijinal sayfa alımı | Arama sonucunu sayfa içeriğiyle karşılaştırma |
 | P0 | Soru planlama | Çok dilli query planner | Tek sorgu/ilk cümle sınırlamasını kaldırma |
-| P0 | Atıf | Claim-evidence validator | Cümle düzeyinde destek kontrolü |
+| P0 | Atıf | İlk claim-evidence validator eklendi | Her iddia için birebir kaynak alıntısı; mantıksal entailment ve benchmark devam ediyor |
 | P1 | Akademik | OpenAlex | Crossref'ten bağımsız akademik keşif ve yayın grafiği |
 | P1 | Biyomedikal | NCBI PubMed | Europe PMC ile çapraz indeksleme |
 | P1 | Bilim/teknoloji | arXiv | Ön baskıların ayrı türde bulunması |
