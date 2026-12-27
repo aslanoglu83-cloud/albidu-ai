@@ -29,3 +29,20 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 Run: node integrations/scripts/test-foundation.mjs
 
 The SQL schema is a draft additive migration and has not been applied. Staging must verify RLS isolation, token encryption/rotation, OAuth replay protection, provider scopes, revocation and audit redaction.
+
+
+## First executable adapters
+The initial provider adapter layer now includes:
+- Google Workspace: profile, Gmail message search/metadata, Drive file metadata and Calendar event listing.
+- GitHub: repository metadata, issues, pull requests and Actions run listing.
+- Slack: workspace auth check, channel listing and channel history reads.
+- Supabase: Management API project listing and project metadata (no SQL execution or database writes).
+- Cloudflare: account and Worker script listing.
+- Dropbox: account details and folder listing.
+- Firecrawl: page scraping through the provider API with URL validation.
+- PubMed: literature search and record summaries through NCBI E-utilities.
+
+These adapters are currently read-oriented. Provider calls require a server-injected credential context; no credentials are bundled in source. OAuth metadata is defined for Google, GitHub, Slack and Dropbox. Cloudflare, Supabase and Firecrawl use scoped/manual credential setup in this phase.
+
+## Important implementation boundary
+This phase supplies provider HTTP adapters and testable contracts; it does not yet provide the production OAuth callback/token-exchange service, encrypted token-vault implementation, UI connection flow, or Worker tool-routing integration. Those are the next integration milestones. Do not mark an account connected until a real provider callback and authenticated API health check succeed.
