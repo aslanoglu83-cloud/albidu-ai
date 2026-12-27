@@ -35,9 +35,11 @@ jobs:
           node integrations/scripts/test-foundation.mjs
           node integrations/scripts/test-provider-adapters.mjs
 
-      - name: Validate integration modules
+      - name: Validate integration and Worker modules
         run: |
           for file in integrations/src/*.mjs; do node --check "$file"; done
+          node --check integrations/ui.js
+          node --check worker/src/integrations-api.js
 
       - name: Validate Worker JavaScript syntax when present
         run: |
