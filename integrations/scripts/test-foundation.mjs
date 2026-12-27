@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {INTEGRATION_CATALOG,getIntegration,listIntegrations} from "../src/catalog.mjs";
-import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect,assertCallbackOriginMatches} from "../src/oauth-security.mjs";
+import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect,assertCallbackOriginMatches,assertGrantedScopes} from "../src/oauth-security.mjs";
 import {evaluatePermissions,assertSafeToolInvocation} from "../src/permission-policy.mjs";
 import {AdapterRegistry} from "../src/adapter-registry.mjs";
 import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from "../src/oauth-providers.mjs";
@@ -22,6 +22,9 @@ assert.throws(()=>assertAllowedRedirect("https://evil.example/callback",["https:
 assert.equal(assertCallbackOriginMatches("https://worker.example/integrations/oauth/callback?code=authorization-code&state=random-state","https://worker.example/integrations/oauth/callback"),true);
 assert.throws(()=>assertCallbackOriginMatches("https://worker.example/other/callback?code=x&state=y","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("https://worker.example/integrations/oauth/callback#fragment","https://worker.example/integrations/oauth/callback"));
+assert.equal(assertGrantedScopes(["read:user","user:email"],["user:email","read:user"]),true);
+assert.throws(()=>assertGrantedScopes(["read:user","user:email"],["read:user"]));
+assert.throws(()=>assertGrantedScopes(["read:user"],["read:user","repo"]));
 assert.throws(()=>assertCallbackOriginMatches("https://attacker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("http://worker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("https://worker.example.evil/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
