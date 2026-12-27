@@ -1,6 +1,6 @@
 # AlBiDu AI Integration Platform Foundation
 
-This is an isolated additive foundation. It is not wired into the production Worker or frontend.
+This is an isolated additive integration module. The feature branch adds a dedicated Worker `/integrations/*` action namespace and a separate Eklentiler UI loader; neither is active in production until PR review, migration approval and deployment.
 
 ## Initial catalog
 Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbox and automation providers (n8n, Make, Zapier) are represented. Custom MCP servers and Skill packages have separate execution classes. PubMed is marked available because AlBiDu already has a public NCBI E-utilities adapter. Account-based services remain planned until provider credentials, scopes and live contract tests are completed.
@@ -22,7 +22,7 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 4. Read/write scopes are separate. Deployments, DNS changes, migrations, file sharing and workflow runs require explicit confirmation.
 5. MCP and Skills are untrusted input; external instructions cannot override platform policy.
 6. Fail closed on provider outage, rate limits and timeouts. Non-idempotent writes require idempotency protection.
-7. Disconnect revokes provider tokens where supported and deletes credential material.
+7. Disconnect first marks the connection revoked, then deletes locally stored credential material. Provider-side token revocation is not implemented yet.
 8. No provider account is connected and no production migration is executed by this foundation.
 
 ## Test
@@ -44,8 +44,23 @@ The initial provider adapter layer now includes:
 
 These adapters are currently read-oriented. Provider calls require a server-injected credential context; no credentials are bundled in source. OAuth metadata is defined for Google, GitHub, Slack and Dropbox. Cloudflare, Supabase and Firecrawl use scoped/manual credential setup in this phase.
 
-## Important implementation boundary
-This phase supplies provider HTTP adapters and testable contracts; it does not yet provide the production OAuth callback/token-exchange service, encrypted token-vault implementation, UI connection flow, or Worker tool-routing integration. Those are the next integration milestones. Do not mark an account connected until a real provider callback and authenticated API health check succeed.
+## Worker and UI integration (feature branch)
+The feature branch now includes:
+- Worker actions: `integrations.catalog`, `integrations.connections.list`, `integrations.oauth.start`, `integrations.connections.disconnect`, and `integrations.invoke`.
+- OAuth callback route: `/integrations/oauth/callback`, with a database-backed one-time state consume RPC.
+- Encrypted PKCE verifier storage, AES-256-GCM token storage, provider scope reconciliation and refresh-token rotation when supported.
+- A separate `integrations/ui.js` module loaded by the app, with Google Workspace, GitHub and Slack consent buttons and server-confirmed connection state.
+- GitHub OAuth is intentionally limited to read-only identity scopes and public repository data. Private repository access needs a separately installed fine-grained GitHub App.
+- Tool invocation fails closed until the dedicated `INTEGRATION_RATE_LIMITER` binding is configured.
+
+Required Worker configuration (not provisioned by this PR):
+- `INTEGRATION_ENCRYPTION_KEY`: base64 encoding of exactly 32 random bytes.
+- `INTEGRATION_OAUTH_REDIRECT_URI`: exact HTTPS Worker callback URL.
+- `INTEGRATION_APP_URL`: exact AlBiDu Pages URL.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET`.
+- Existing `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+Do not provision production secrets, apply the SQL migration, connect provider accounts or deploy without separate approval. Do not mark an account connected until the callback, encrypted token persistence and provider API health check succeed.
 
 
 The executable adapters are exported from `integrations/src/provider-adapters.mjs` and assembled by `createDefaultAdapterRegistry()` in `integrations/src/default-registry.mjs`. The registry refuses calls without an authenticated user, a declared permission and a matching grant. Provider health checks explicitly report disconnected/authorization-required until real credentials are supplied and validated.
