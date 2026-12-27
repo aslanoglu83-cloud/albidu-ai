@@ -42,6 +42,9 @@ jobs:
       - name: Test safe Worker error responses
         run: node scripts/test-worker-error-contract.mjs
 
+      - name: Test admin identity configuration
+        run: node scripts/test-admin-identity.mjs
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
