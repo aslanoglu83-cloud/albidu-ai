@@ -1,0 +1,351 @@
+import { INTEGRATION_CATALOG } from "../../integrations/src/catalog.mjs";
+import { OAUTH_PROVIDERS, buildAuthorizationUrl } from "../../integrations/src/oauth-providers.mjs";
+import { createOAuthTransaction, assertAllowedRedirect } from "../../integrations/src/oauth-security.mjs";
+import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
+import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
+import { createDefaultAdapterRegistry } from "../../integrations/src/default-registry.mjs";
+import { createIntegrationGateway } from "../../integrations/src/integration-gateway.mjs";
+
+const PROVIDER_NAMES = Object.freeze({
+  "google-workspace": "Google Workspace",
+  github: "GitHub",
+  slack: "Slack"
+});
+const OAUTH_PROVIDERS_ALLOWED = new Set(Object.keys(PROVIDER_NAMES));
+const KEY_VERSION = "v1";
+const encoder = new TextEncoder();
+
+function json(data, status = 200, cors = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+function base64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+async function sha256(value) {
+  return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+}
+function serviceHeaders(env) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Integration service is not configured.");
+  return {
+    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+    "Content-Type": "application/json"
+  };
+}
+async function dbRequest(env, path, init = {}) {
+  if (!env.SUPABASE_URL) throw new Error("Integration database is not configured.");
+  const response = await fetch(env.SUPABASE_URL + "/rest/v1/" + path, {
+    ...init,
+    headers: { ...serviceHeaders(env), ...(init.headers || {}) },
+    signal: AbortSignal.timeout(12000)
+  });
+  const raw = await response.text();
+  let data = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { throw new Error("Integration database returned invalid JSON."); }
+  if (!response.ok) {
+    console.error("INTEGRATION_DB_ERROR", response.status, raw.slice(0, 240));
+    throw new Error("Integration storage operation failed.");
+  }
+  return data;
+}
+function requireEncryptionKey(env) {
+  if (typeof env.INTEGRATION_ENCRYPTION_KEY !== "string" || !env.INTEGRATION_ENCRYPTION_KEY) {
+    throw new Error("Integration encryption key is not configured.");
+  }
+  return env.INTEGRATION_ENCRYPTION_KEY;
+}
+function oauthConfig(providerId, env) {
+  const prefix = providerId === "google-workspace" ? "GOOGLE" : providerId.toUpperCase();
+  const clientId = env[prefix + "_CLIENT_ID"];
+  const clientSecret = env[prefix + "_CLIENT_SECRET"];
+  if (!clientId || !clientSecret) throw new Error(providerId + " OAuth credentials are not configured.");
+  return { clientId, clientSecret };
+}
+function appRedirect(env, params) {
+  const raw = env.INTEGRATION_APP_URL;
+  if (!raw) throw new Error("Integration app redirect is not configured.");
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.origin !== "https://aslanoglu83-cloud.github.io") {
+    throw new Error("Integration app redirect is not allowlisted.");
+  }
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string" && value.length < 120) url.searchParams.set(key, value);
+  }
+  return Response.redirect(url.toString(), 302);
+}
+async function recordAudit(env, row) {
+  try {
+    await dbRequest(env, "integration_audit_log", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(row)
+    });
+  } catch (error) {
+    console.error("INTEGRATION_AUDIT_WRITE_FAILED", String(error?.message || error));
+    throw new Error("Integration audit could not be persisted; action was blocked.");
+  }
+}
+async function saveConnectedTokens({ env, userId, providerId, tokens }) {
+  const keyBase64 = requireEncryptionKey(env);
+  const connectionId = crypto.randomUUID();
+  const name = PROVIDER_NAMES[providerId];
+  const scopes = tokens.scope || [];
+  const missingScopes = OAUTH_PROVIDERS[providerId].scopes.filter(scope => !scopes.includes(scope));
+  if (missingScopes.length) throw new Error("Provider did not grant all requested read permissions.");
+  const connection = {
+    id: connectionId,
+    user_id: userId,
+    provider_id: providerId,
+    display_name: name,
+    status: "connected",
+    granted_permissions: scopes,
+    connected_at: new Date().toISOString()
+  };
+  await dbRequest(env, "integration_connections", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify(connection)
+  });
+  try {
+    const access = await encryptCredential({
+      plaintext: tokens.accessToken, keyBase64, keyVersion: KEY_VERSION,
+      userId, connectionId, providerId, tokenKind: "access"
+    });
+    let refresh = null;
+    if (tokens.refreshToken) {
+      refresh = await encryptCredential({
+        plaintext: tokens.refreshToken, keyBase64, keyVersion: KEY_VERSION,
+        userId, connectionId, providerId, tokenKind: "refresh"
+      });
+    }
+    await dbRequest(env, "integration_credentials", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        connection_id: connectionId,
+        access_token_ciphertext: access.ciphertext,
+        access_token_iv: access.iv,
+        refresh_token_ciphertext: refresh?.ciphertext || null,
+        refresh_token_iv: refresh?.iv || null,
+        token_expires_at: tokens.expiresAt ? new Date(tokens.expiresAt).toISOString() : null,
+        encryption_key_version: KEY_VERSION
+      })
+    });
+  } catch (error) {
+    try {
+      await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(userId), { method: "DELETE" });
+    } catch (cleanupError) {
+      console.error("INTEGRATION_CONNECTION_COMPENSATION_FAILED", String(cleanupError?.message || cleanupError));
+    }
+    throw error;
+  }
+  return connection;
+}
+
+export async function handleIntegrationOAuthCallback(request, env) {
+  const url = new URL(request.url);
+  const providerError = url.searchParams.get("error");
+  if (providerError) return appRedirect(env, { integration: "error", reason: "provider_denied" });
+  const code = url.searchParams.get("code") || "";
+  const state = url.searchParams.get("state") || "";
+  if (!code || !state || state.length > 300) return appRedirect(env, { integration: "error", reason: "invalid_callback" });
+
+  let consumed = false;
+  try {
+    const stateHash = await sha256(state);
+    const rows = await dbRequest(env, "rpc/consume_integration_oauth_transaction", {
+      method: "POST",
+      body: JSON.stringify({ p_state_hash: stateHash })
+    });
+    const transactionRow = Array.isArray(rows) ? rows[0] : rows;
+    if (!transactionRow || transactionRow.consumed_at == null) {
+      throw new Error("OAuth transaction is invalid, expired or already used.");
+    }
+    consumed = true;
+    const providerId = transactionRow.provider_id;
+    if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) throw new Error("Unsupported OAuth provider.");
+    const keyBase64 = requireEncryptionKey(env);
+    const verifier = await decryptCredential({
+      ciphertext: transactionRow.code_verifier_ciphertext,
+      iv: transactionRow.code_verifier_iv,
+      keyBase64,
+      keyVersion: transactionRow.encryption_key_version || KEY_VERSION,
+      userId: transactionRow.user_id,
+      connectionId: transactionRow.id,
+      providerId,
+      tokenKind: "oauth_verifier"
+    });
+    const config = oauthConfig(providerId, env);
+    const tokens = await exchangeOAuthCode({
+      providerId,
+      code,
+      expectedState: state,
+      receivedState: state,
+      transaction: {
+        providerId,
+        redirectUri: transactionRow.redirect_uri,
+        codeVerifier: verifier,
+        expiresAt: new Date(transactionRow.expires_at).getTime()
+      },
+      clientId: config.clientId,
+      clientSecret: config.clientSecret
+    });
+    const connection = await saveConnectedTokens({
+      env, userId: transactionRow.user_id, providerId, tokens
+    });
+    await recordAudit(env, {
+      user_id: transactionRow.user_id,
+      connection_id: connection.id,
+      provider_id: providerId,
+      action: "oauth.connect",
+      outcome: "success",
+      safe_metadata: { granted_scope_count: tokens.scope.length }
+    });
+    return appRedirect(env, { integration: "connected", provider: providerId });
+  } catch (error) {
+    console.error("INTEGRATION_OAUTH_CALLBACK_FAILED", String(error?.message || error), { consumed });
+    return appRedirect(env, { integration: "error", reason: "connection_failed" });
+  }
+}
+
+export async function handleIntegrationsApi({ request, env, user, body, cors = {} }) {
+  const action = String(body?.action || "");
+  try {
+    if (action === "integrations.catalog") {
+      return json({
+        success: true,
+        integrations: INTEGRATION_CATALOG.map(item => ({
+          ...item,
+          status: item.id === "pubmed" ? "available" : item.auth === "oauth2" || item.auth === "oauth2_or_app" ? "connectable" : item.status
+        }))
+      }, 200, cors);
+    }
+    if (action === "integrations.connections.list") {
+      const rows = await dbRequest(env,
+        "integration_connections?select=id,provider_id,display_name,status,granted_permissions,connected_at,last_used_at,created_at&user_id=eq." +
+        encodeURIComponent(user.id) + "&order=created_at.desc"
+      );
+      return json({ success: true, connections: Array.isArray(rows) ? rows : [] }, 200, cors);
+    }
+    if (action === "integrations.oauth.start") {
+      const providerId = String(body.providerId || "");
+      if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) return json({ error: "Bu sağlayıcı OAuth bağlantısını desteklemiyor." }, 400, cors);
+      const config = oauthConfig(providerId, env);
+      const redirectUri = env.INTEGRATION_OAUTH_REDIRECT_URI;
+      if (!redirectUri) throw new Error("OAuth callback URL is not configured.");
+      assertAllowedRedirect(redirectUri, [redirectUri]);
+      const transaction = await createOAuthTransaction({
+        providerId,
+        redirectUri,
+        redirectAllowlist: [redirectUri]
+      });
+      const transactionId = crypto.randomUUID();
+      const keyBase64 = requireEncryptionKey(env);
+      const encryptedVerifier = await encryptCredential({
+        plaintext: transaction.codeVerifier,
+        keyBase64,
+        keyVersion: KEY_VERSION,
+        userId: user.id,
+        connectionId: transactionId,
+        providerId,
+        tokenKind: "oauth_verifier"
+      });
+      const stateHash = await sha256(transaction.state);
+      await dbRequest(env, "integration_oauth_transactions", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          id: transactionId,
+          user_id: user.id,
+          provider_id: providerId,
+          state_hash: stateHash,
+          code_verifier_ciphertext: encryptedVerifier.ciphertext,
+          code_verifier_iv: encryptedVerifier.iv,
+          encryption_key_version: KEY_VERSION,
+          redirect_uri: transaction.redirectUri,
+          expires_at: new Date(transaction.expiresAt).toISOString()
+        })
+      });
+      const authorizationUrl = buildAuthorizationUrl({
+        providerId,
+        clientId: config.clientId,
+        redirectUri: transaction.redirectUri,
+        state: transaction.state,
+        codeChallenge: transaction.codeChallenge
+      });
+      return json({ success: true, authorizationUrl, expiresInSeconds: 600 }, 200, cors);
+    }
+    if (action === "integrations.connections.disconnect") {
+      const connectionId = String(body.connectionId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(connectionId)) return json({ error: "Bağlantı kimliği geçersiz." }, 400, cors);
+      const rows = await dbRequest(env,
+        "integration_connections?id=eq." + encodeURIComponent(connectionId) +
+        "&user_id=eq." + encodeURIComponent(user.id) + "&select=id,provider_id",
+        { method: "GET" }
+      );
+      if (!Array.isArray(rows) || !rows.length) return json({ error: "Bağlantı bulunamadı." }, 404, cors);
+      await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionId), { method: "DELETE" });
+      await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(user.id), {
+        method: "PATCH",
+        body: JSON.stringify({ status: "revoked" })
+      });
+      await recordAudit(env, {
+        user_id: user.id, connection_id: connectionId, provider_id: rows[0].provider_id,
+        action: "connection.disconnect", outcome: "success", safe_metadata: {}
+      });
+      return json({ success: true, disconnected: true }, 200, cors);
+    }
+    if (action === "integrations.invoke") {
+      const rateLimiter = env.INTEGRATION_RATE_LIMITER;
+      if (!rateLimiter || typeof rateLimiter.limit !== "function") {
+        return json({ error: "Eklenti çalıştırma güvenlik sınırı henüz yapılandırılmadı." }, 503, cors);
+      }
+      const registry = createDefaultAdapterRegistry();
+      const gateway = createIntegrationGateway({
+        registry,
+        loadConnection: async ({ userId, connectionId }) => {
+          const rows = await dbRequest(env,
+            "integration_connections?select=id,user_id,provider_id,status,granted_permissions&id=eq." +
+            encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(userId)
+          );
+          return Array.isArray(rows) ? rows[0] || null : null;
+        },
+        loadCredential: async ({ userId, connectionId }) => {
+          const owned = await dbRequest(env,
+            "integration_connections?select=id&id=eq." + encodeURIComponent(connectionId) +
+            "&user_id=eq." + encodeURIComponent(userId)
+          );
+          if (!Array.isArray(owned) || !owned.length) return null;
+          const rows = await dbRequest(env,
+            "integration_credentials?select=access_token_ciphertext,access_token_iv,encryption_key_version,token_expires_at&connection_id=eq." +
+            encodeURIComponent(connectionId)
+          );
+          return Array.isArray(rows) ? rows[0] || null : null;
+        },
+        decryptCredential: args => decryptCredential({ ...args, keyBase64: requireEncryptionKey(env) }),
+        recordAudit: row => recordAudit(env, row),
+        rateLimit: async ({ userId, providerId }) => {
+          const result = await rateLimiter.limit({ key: userId + ":" + providerId });
+          return result?.success === true;
+        }
+      });
+      const result = await gateway.invoke({
+        userId: user.id,
+        connectionId: body.connectionId,
+        providerId: body.providerId,
+        toolName: body.toolName,
+        input: body.input || {}
+      });
+      return json({ success: true, result }, 200, cors);
+    }
+    return json({ error: "Bilinmeyen entegrasyon işlemi." }, 400, cors);
+  } catch (error) {
+    console.error("INTEGRATION_API_ERROR", action, String(error?.message || error));
+    return json({ error: String(error?.message || "Integration request failed.").slice(0, 240) }, 503, cors);
+  }
+}
