@@ -1,0 +1,60 @@
+# Staging setup for Google, GitHub and Slack
+
+This is a staging-only setup guide. Do not use production accounts, secrets, database or Worker until the security gate has passed and separate approval is given.
+
+## Fixed callback and app URLs
+- OAuth callback: `https://albidu-ai-api.aslanoglu83.workers.dev/integrations/oauth/callback`
+- AlBiDu app return URL: `https://aslanoglu83-cloud.github.io/albidu-ai/`
+
+The Worker rejects an OAuth redirect URI that does not exactly match its own callback origin and path.
+
+## Provider OAuth applications
+
+### Google
+Create a Web application OAuth client in the Google Cloud project.
+- Authorized redirect URI: the exact callback URL above.
+- Request only the read-only scopes encoded by the Worker: OpenID identity, Gmail readonly, Drive metadata readonly and Calendar events readonly.
+- Configure offline access; refresh tokens are stored only after encryption.
+- Complete Google's consent-screen and test-user requirements in staging.
+
+### GitHub
+Create an OAuth App with the exact callback URL above.
+- Request only `read:user` and `user:email`.
+- Do NOT add `public_repo`, `repo`, `repo:status` or any write scope.
+- This initial OAuth connection supports identity verification and public repository API data only.
+- Private repositories require a separately reviewed GitHub App with fine-grained read-only installation permissions.
+
+### Slack
+Create a Slack app and enable OAuth v2.
+- Redirect URL: the exact callback URL above.
+- The initial scopes are read-only: `users:read`, `channels:read`, `channels:history`, `groups:history`.
+- Test workspace membership and private-channel visibility explicitly.
+
+## Cloudflare Worker staging secrets and variables
+Set these only on a separate staging Worker:
+- Secret `SUPABASE_SERVICE_ROLE_KEY`: staging Supabase service-role key.
+- Secret `INTEGRATION_ENCRYPTION_KEY`: generate 32 random bytes and base64-encode them (for example, `openssl rand -base64 32`). Never paste the value into chat, GitHub, frontend code or logs.
+- Secret `GOOGLE_CLIENT_SECRET`.
+- Secret `GITHUB_CLIENT_SECRET`.
+- Secret `SLACK_CLIENT_SECRET`.
+- Variable `GOOGLE_CLIENT_ID`.
+- Variable `GITHUB_CLIENT_ID`.
+- Variable `SLACK_CLIENT_ID`.
+- Variable `INTEGRATION_OAUTH_REDIRECT_URI`: exact callback URL above.
+- Variable `INTEGRATION_APP_URL`: exact AlBiDu app URL above.
+- Binding `INTEGRATION_RATE_LIMITER`: a dedicated rate-limit binding. Without it, integration tool invocation intentionally returns 503.
+
+Keep the existing Supabase URL and publishable key scoped to the staging project. Never copy production service-role credentials into staging.
+
+## Staging database and test order
+1. Create a separate staging Supabase project.
+2. Review and apply `supabase/migrations/20261228_integration_platform.sql` only to staging after approval.
+3. Verify table grants and RLS using two separate test users.
+4. Run GitHub Actions Quality Checks and integration tests.
+5. Test OAuth state mismatch, expiry, replay and provider denial.
+6. Connect a dedicated test account for each provider and verify the identity health check.
+7. Test token expiry/refresh, revoked connections, rate limits, provider outages and audit redaction.
+8. Verify no token, verifier, authorization code or private provider payload enters browser storage, frontend responses or logs.
+9. Record results from `integrations/SECURITY-REVIEW.md`.
+
+Do not connect personal accounts until staging tests pass. Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
