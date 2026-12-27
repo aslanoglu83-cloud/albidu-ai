@@ -51,6 +51,12 @@ jobs:
       - name: Test research source adapters
         run: node scripts/test-research-source-adapters.mjs
 
+      - name: Test claim-level answer evidence
+        run: node scripts/test-answer-evidence.mjs
+
+      - name: Validate answer evidence module syntax
+        run: node --check worker/src/answer-evidence.mjs
+
       - name: Validate research adapter module syntax
         run: node --check worker/src/research-source-adapters.mjs
 
