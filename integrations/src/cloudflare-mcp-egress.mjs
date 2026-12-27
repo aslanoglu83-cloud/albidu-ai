@@ -6,7 +6,7 @@
 const MAX_REQUEST_BYTES = 32 * 1024;
 const ALLOWED_METHODS = new Set(["initialize","notifications/initialized","tools/list","tools/call"]);
 const ALLOWED_HEADERS = new Set(["accept","content-type","mcp-session-id"]);
-const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 function validateHost(host) {
   const value = String(host || "").toLowerCase();
@@ -14,8 +14,8 @@ function validateHost(host) {
       value === "localhost" || value.endsWith(".localhost") ||
       value.endsWith(".local") || value.endsWith(".internal") ||
       value.endsWith(".test") || value.includes(":") ||
-      /^\\d+(?:\\.\\d+){3}$/.test(value) ||
-      /^0x[0-9a-f]+$/i.test(value) || /^\\d+$/.test(value)) {
+      /^\d+(?:\.\d+){3}$/.test(value) ||
+      /^0x[0-9a-f]+$/i.test(value) || /^\d+$/.test(value)) {
     throw new Error("MCP egress hostname is not a valid public DNS hostname.");
   }
   return value;
