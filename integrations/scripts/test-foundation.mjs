@@ -90,6 +90,15 @@ const googleRevoked=await revokeOAuthToken({
 assert.equal(googleRevoked.revoked,true);
 assert.equal(googleRevokeRequest.url,"https://oauth2.googleapis.com/revoke");
 assert.match(googleRevokeRequest.init.body,/token=google-refresh/);
+const googleAlreadyRevoked=await revokeOAuthToken({
+ providerId:"google-workspace",accessToken:"expired-token",
+ fetchImpl:async()=>({ok:false,status:400,text:async()=>JSON.stringify({error:"invalid_token"})})
+});
+assert.equal(googleAlreadyRevoked.alreadyInactive,true);
+await assert.rejects(()=>revokeOAuthToken({
+ providerId:"google-workspace",accessToken:"token",
+ fetchImpl:async()=>({ok:false,status:400,text:async()=>JSON.stringify({error:"invalid_request"})})
+}));
 
 let githubRevokeRequest;
 const githubRevoked=await revokeOAuthToken({
@@ -98,6 +107,10 @@ const githubRevoked=await revokeOAuthToken({
 });
 assert.equal(githubRevoked.revoked,true);
 assert.equal(githubRevokeRequest.init.method,"DELETE");
+await assert.rejects(()=>revokeOAuthToken({
+ providerId:"github",accessToken:"github-access",clientId:"client-id",clientSecret:"client-secret",
+ fetchImpl:async()=>({ok:false,status:404,text:async()=>""})
+}));
 assert.equal(JSON.parse(githubRevokeRequest.init.body).access_token,"github-access");
 assert.match(githubRevokeRequest.init.headers.Authorization,/^Basic /);
 
