@@ -2245,11 +2245,11 @@ Kurallar:
               `Kaynak [${bibliographyIndexBySourceId.get(String(item.sourceBId))}] iddiası: ${item.claimB}`,
               `Kaynak [${bibliographyIndexBySourceId.get(String(item.sourceBId))}] kanıt alıntısı: “${item.evidenceB}”`,
               `Değerlendirme: ${item.explanation}`
-            ].join("\\n")),
+            ].join("\n")),
             "Not: Alıntıların kaynak metninde bulunması doğrulanmıştır; bu, iddiaların mantıksal olarak çeliştiğini veya kaynakların bağımsız olduğunu kanıtlamaz.",
             "━━━━━━━━━━━━━━━━━━━━"
-          ].join("\\n")
-        : "\\n\\nKaynaklar arasında doğrulanmış alıntılara dayalı bir çelişki adayı raporlanmadı. Bu, çelişki bulunmadığını kanıtlamaz.";
+          ].join("\n")
+        : "\n\nKaynaklar arasında doğrulanmış alıntılara dayalı bir çelişki adayı raporlanmadı. Bu, çelişki bulunmadığını kanıtlamaz.";
 
       const sourceListText = sources.length
         ? [
