@@ -674,9 +674,10 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 "use strict";
 
 /* BAĞLANTI AYARLARI */
-const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
-const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
+const ALBIDU_CONFIG = window.ALBIDU_CONFIG || {};
+const SUPABASE_URL = ALBIDU_CONFIG.SUPABASE_URL || "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+const SUPABASE_KEY = ALBIDU_CONFIG.SUPABASE_KEY || "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
+const API_URL = ALBIDU_CONFIG.API_URL || "https://albidu-ai-api.aslanoglu83.workers.dev";
 
 const $ = id => document.getElementById(id);
 
