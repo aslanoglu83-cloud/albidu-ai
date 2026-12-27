@@ -33,6 +33,7 @@ export function createIntegrationGateway({
    const permission=requiredPermission(providerId,toolName);
    const requestId=crypto.randomUUID();
    let outcome="denied";
+   let adapterInvoked=false;
    try {
     if(!(await rateLimit({userId,providerId,toolName}))) throw new Error("Integration rate limit exceeded.");
     let connection=null,credentials={},grantedPermissions=[];
@@ -67,6 +68,7 @@ export function createIntegrationGateway({
      approvedHighRisk=[permission];
     }
     assertSafeToolInvocation({tool:toolName,permission,grantedPermissions,approvedHighRisk});
+    adapterInvoked=true;
     const result=await registry.invoke({
      integrationId:providerId,toolName,permission,input,
      context:{userId,connectionId,grantedPermissions,approvedHighRisk,credentials}
@@ -74,7 +76,7 @@ export function createIntegrationGateway({
     outcome="success";
     return result;
    } catch(error) {
-    outcome="failure";
+    outcome=adapterInvoked?"failure":"denied";
     throw error;
    } finally {
     await recordAudit({userId,connectionId:connectionId||null,providerId,action:toolName,permission,outcome,requestId});
