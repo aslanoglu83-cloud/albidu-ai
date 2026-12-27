@@ -1,0 +1,89 @@
+import {validateMcpServerManifest} from "./untrusted-extension-manifests.mjs";
+
+const PROTOCOL_VERSION="2025-03-26";
+const MAX_RESPONSE_BYTES=256*1024;
+const MAX_REQUEST_BYTES=32*1024;
+const MAX_TOOL_RESULT_BYTES=64*1024;
+const TIMEOUT_MS=8000;
+const SAFE_HEADERS={"content-type":"application/json","accept":"application/json"};
+
+function byteLength(value) { return new TextEncoder().encode(value).byteLength; }
+function boundedJson(value,maxBytes,label) {
+ const text=JSON.stringify(value);
+ if(byteLength(text)>maxBytes) throw new Error(label+" exceeds the configured size limit.");
+ return text;
+}
+function validateRpcEnvelope(value,expectedId) {
+ if(!value||typeof value!=="object"||Array.isArray(value)||value.jsonrpc!=="2.0"||value.id!==expectedId) throw new Error("MCP server returned an invalid JSON-RPC envelope.");
+ if(value.error) throw new Error("MCP server returned a JSON-RPC error.");
+ if(!Object.prototype.hasOwnProperty.call(value,"result")) throw new Error("MCP server response is missing result.");
+ return value.result;
+}
+async function readBoundedJson(response,maxBytes) {
+ if(!response||!response.ok) throw new Error("MCP server request failed.");
+ if(response.status===204) return null;
+ const type=(response.headers?.get("content-type")||"").toLowerCase();
+ if(!type.includes("application/json")) throw new Error("MCP server must return application/json; streaming and redirects are disabled.");
+ const declared=Number(response.headers?.get("content-length")||0);
+ if(declared>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
+ const text=await response.text();
+ if(byteLength(text)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
+ try{return JSON.parse(text);}catch{throw new Error("MCP server returned invalid JSON.");}
+}
+export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TIMEOUT_MS,now=()=>Date.now()}={}) {
+ if(typeof fetchImpl!=="function") throw new TypeError("MCP transport requires fetch().");
+ if(!Array.isArray(allowedHosts)||allowedHosts.length===0) throw new Error("MCP transport requires an administrator-managed hostname allowlist.");
+ if(!Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>15000) throw new Error("MCP timeout must be between 1 and 15 seconds.");
+ const hostAllowlist=[...new Set(allowedHosts.map(x=>String(x).toLowerCase()))];
+ async function post(endpoint,payload,sessionId=null) {
+  const body=boundedJson(payload,MAX_REQUEST_BYTES,"MCP request");
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try {
+   const headers={...SAFE_HEADERS};
+   if(sessionId) headers["mcp-session-id"]=sessionId;
+   const response=await fetchImpl(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
+   const session=response.headers?.get("mcp-session-id")||sessionId;
+   const data=await readBoundedJson(response,MAX_RESPONSE_BYTES);
+   return {data,session};
+  } catch(error) {
+   if(error?.name==="AbortError") throw new Error("MCP server timed out.");
+   throw error;
+  } finally { clearTimeout(timer); }
+ }
+ function validatedManifest(manifest) {
+  return validateMcpServerManifest(manifest,{allowedHosts:hostAllowlist});
+ }
+ return Object.freeze({
+  async discover(manifest) {
+   const safe=validatedManifest(manifest);
+   const init=await post(safe.endpoint,{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:PROTOCOL_VERSION,capabilities:{},clientInfo:{name:"AlBiDu AI",version:"1.0"}}});
+   const initResult=validateRpcEnvelope(init.data,1);
+   if(!initResult?.protocolVersion||!initResult?.serverInfo) throw new Error("MCP initialize response is incomplete.");
+   const listed=await post(safe.endpoint,{jsonrpc:"2.0",id:2,method:"tools/list",params:{}},init.session);
+   const result=validateRpcEnvelope(listed.data,2);
+   if(!Array.isArray(result?.tools)||result.tools.length>40) throw new Error("MCP tools/list response is invalid.");
+   const allowed=new Map(safe.tools.map(t=>[t.name,t]));
+   const discovered=[];
+   for(const tool of result.tools) {
+    if(!tool||typeof tool.name!=="string"||!allowed.has(tool.name)) continue;
+    const approved=allowed.get(tool.name);
+    if(typeof tool.description!=="string"||tool.description.length>500) continue;
+    if(JSON.stringify(tool.inputSchema)!==JSON.stringify(approved.inputSchema)) continue;
+    discovered.push({name:tool.name,description:approved.description,inputSchema:approved.inputSchema});
+   }
+   return Object.freeze({serverInfo:initResult.serverInfo,sessionId:listed.session,tools:Object.freeze(discovered)});
+  },
+  async call({manifest,sessionId,toolName,args={}}) {
+   const safe=validatedManifest(manifest);
+   const approved=safe.tools.find(t=>t.name===toolName);
+   if(!approved) throw new Error("MCP tool is not in the administrator-approved manifest.");
+   boundedJson(args,MAX_REQUEST_BYTES,"MCP tool arguments");
+   const response=await post(safe.endpoint,{jsonrpc:"2.0",id:3,method:"tools/call",params:{name:toolName,arguments:args}},sessionId);
+   const result=validateRpcEnvelope(response.data,3);
+   const serialized=boundedJson(result,MAX_TOOL_RESULT_BYTES,"MCP tool result");
+   if(result?.isError===true) throw new Error("MCP tool reported an execution error.");
+   return Object.freeze({result,sessionId:response.session,receivedAt:now(),bytes:byteLength(serialized)});
+  }
+ });
+}
