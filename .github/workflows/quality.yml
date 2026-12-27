@@ -30,6 +30,9 @@ jobs:
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
 
+      - name: Test safe Worker error responses
+        run: node scripts/test-worker-error-contract.mjs
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
