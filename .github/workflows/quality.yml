@@ -37,10 +37,13 @@ jobs:
           node integrations/scripts/test-migration-security.mjs
           node integrations/scripts/test-untrusted-extension-manifests.mjs
           node integrations/scripts/test-mcp-transport.mjs
+          node integrations/scripts/test-mcp-authorization.mjs
           node --check integrations/scripts/test-staging-rls.mjs
           node --check integrations/scripts/test-untrusted-extension-manifests.mjs
           node --check integrations/scripts/test-mcp-transport.mjs
+          node --check integrations/scripts/test-mcp-authorization.mjs
           node --check integrations/src/mcp-transport.mjs
+          node --check integrations/src/mcp-authorization.mjs
 
       - name: Validate integration and Worker modules
         run: |
