@@ -533,39 +533,17 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       const approvedTools = requestedStatus === "approved"
         ? validated.tools.filter(tool => uniqueTools.includes(tool.name))
         : [];
-      const reviewedAt = requestedStatus === "pending" ? null : new Date().toISOString();
-      const reviewedBy = requestedStatus === "pending" ? null : user.email;
-      const saved = await dbRequest(env,
-        "integration_mcp_manifests?on_conflict=manifest_id",
-        {
-          method: "POST",
-          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-          body: JSON.stringify({
-            manifest_id: validated.id,
-            display_name: validated.name,
-            endpoint: validated.endpoint,
-            status: requestedStatus,
-            manifest: validated,
-            approved_tools: approvedTools,
-            reviewed_by: reviewedBy,
-            reviewed_at: reviewedAt,
-            updated_at: new Date().toISOString()
-          })
-        }
-      );
-      await recordAudit(env, {
-        user_id: user.id,
-        provider_id: "custom-mcp",
-        action: "mcp.manifest.review",
-        outcome: "success",
-        safe_metadata: {
-          manifest_id: validated.id,
-          status: requestedStatus,
-          approved_tool_count: approvedTools.length,
-          administrator: true
-        }
+      const saved = await dbRequest(env, "rpc/review_integration_mcp_manifest", {
+        method: "POST",
+        body: JSON.stringify({
+          p_actor_user_id: user.id,
+          p_actor_email: user.email,
+          p_manifest: validated,
+          p_status: requestedStatus,
+          p_approved_tools: approvedTools
+        })
       });
-      return json({ success: true, manifest: Array.isArray(saved) ? saved[0] || null : null }, 200, cors);
+      return json({ success: true, manifest: saved || null }, 200, cors);
     }
     if (action === "integrations.mcp.manifests.list") {
       const rows = await dbRequest(env,
@@ -632,52 +610,18 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         return json({ error: "Bu araç yönetici tarafından onaylanmış araç listesinde bulunmuyor." }, 403, cors);
       }
       const permissionId = "mcp:" + manifestId + ":" + toolName;
-      if (grant) {
-        await dbRequest(env,
-          "integration_mcp_user_grants?on_conflict=user_id,connection_id,manifest_id,tool_name",
-          {
-            method: "POST",
-            headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-            body: JSON.stringify({
-              user_id: user.id,
-              connection_id: connectionId,
-              provider_id: "custom-mcp",
-              manifest_id: manifestId,
-              tool_name: toolName,
-              permission_id: permissionId,
-              status: "granted",
-              granted_at: new Date().toISOString(),
-              revoked_at: null,
-              updated_at: new Date().toISOString()
-            })
-          }
-        );
-      } else {
-        const updated = await dbRequest(env,
-          "integration_mcp_user_grants?user_id=eq." + encodeURIComponent(user.id) +
-          "&connection_id=eq." + encodeURIComponent(connectionId) +
-          "&manifest_id=eq." + encodeURIComponent(manifestId) +
-          "&tool_name=eq." + encodeURIComponent(toolName) +
-          "&status=eq.granted",
-          {
-            method: "PATCH",
-            headers: { Prefer: "return=representation" },
-            body: JSON.stringify({ status: "revoked", revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-          }
-        );
-        if (!Array.isArray(updated) || !updated.length) {
-          return json({ error: "Etkin kullanıcı izni bulunamadı." }, 404, cors);
-        }
-      }
-      await recordAudit(env, {
-        user_id: user.id,
-        connection_id: connectionId,
-        provider_id: "custom-mcp",
-        action: grant ? "mcp.tool.grant" : "mcp.tool.revoke",
-        permission: permissionId,
-        outcome: "success",
-        safe_metadata: { manifest_id: manifestId, tool_name: toolName, explicit_confirmation: grant }
+      await dbRequest(env, "rpc/set_integration_mcp_user_grant", {
+        method: "POST",
+        body: JSON.stringify({
+          p_user_id: user.id,
+          p_connection_id: connectionId,
+          p_manifest_id: manifestId,
+          p_tool_name: toolName,
+          p_grant: grant,
+          p_confirmed: body.confirmed === true
+        })
       });
+      const permissionId = "mcp:" + manifestId + ":" + toolName;
       return json({ success: true, permissionId, status: grant ? "granted" : "revoked" }, 200, cors);
     }
     if (action === "integrations.invoke") {
