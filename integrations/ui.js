@@ -74,9 +74,9 @@
     const item = make("div", "integration-connection");
     const copy = make("div");
     copy.append(make("strong", "", connection.display_name || connection.provider_id));
-    copy.append(make("small", "", "Durum: " + (connection.status === "connected" ? "Bağlı" : connection.status)));
+    copy.append(make("small", "", "Durum: " + (connection.status === "connected" ? "Bağlı" : "İptal edildi · temizlik bekliyor")));
     const actions = make("div");
-    const disconnect = make("button", "", "Bağlantıyı kaldır");
+    const disconnect = make("button", "", connection.status === "connected" ? "Bağlantıyı kaldır" : "Temizliği tamamla");
     disconnect.type = "button";
     disconnect.addEventListener("click", async () => {
       if (!confirm("Bu AlBiDu bağlantısını kaldırmak ve saklanan erişim belirtecini silmek istiyor musun?")) return;
@@ -144,9 +144,9 @@
         api("integrations.connections.list")
       ]);
       const connections = Array.isArray(connectionResult.connections) ? connectionResult.connections : [];
-      const active = connections.filter(item => item.status === "connected");
-      if (!active.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok."));
-      active.forEach(connection => renderConnection(connection, connectionList));
+      const visibleConnections = connections.filter(item => item.status === "connected" || item.status === "revoked");
+      if (!visibleConnections.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok."));
+      visibleConnections.forEach(connection => renderConnection(connection, connectionList));
 
       const byProvider = new Map();
       connections.forEach(item => {
