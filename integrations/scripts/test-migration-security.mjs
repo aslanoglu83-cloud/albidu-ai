@@ -11,7 +11,6 @@ mustMatch(/alter table public\.integration_connections enable row level security
 mustMatch(/grant select on public\.integration_connections to authenticated/i, "Authenticated users may only read their own connection metadata.");
 mustMatch(/revoke all on public\.integration_credentials from public,anon,authenticated/i, "Credentials must not be accessible to client roles.");
 mustMatch(/revoke all on public\.integration_oauth_transactions from public,anon,authenticated/i, "OAuth transactions must not be accessible to client roles.");
-mustMatch(/revoke insert,update,delete on public\.integration_audit_log from anon,authenticated/i, "Clients must not forge audit events.");
 mustMatch(/create or replace function public\.consume_integration_oauth_transaction/i, "One-time OAuth consume RPC is required.");
 mustMatch(/grant execute on function public\.consume_integration_oauth_transaction\(text\) to service_role/i, "Only service_role may consume OAuth state.");
 mustMatch(/create table if not exists public\.integration_refresh_locks/i, "Refresh lock table is required.");
@@ -23,8 +22,8 @@ mustMatch(/create or replace function public\.release_integration_refresh_lock/i
 mustMatch(/grant execute on function public\.release_integration_refresh_lock\(uuid,uuid\) to service_role/i, "Only service_role may release refresh locks.");
 assert.doesNotMatch(sql, /grant\s+(?:all|insert|update|delete)\s+on\s+public\.integration_credentials\s+to\s+(?:anon|authenticated)/i, "Credential writes must never be granted to client roles.");
 
-mustMatch(/create policy integration_connections_select_own on public\\.integration_connections for select to authenticated using\\(user_id=auth\\.uid\\(\\)\\)/i, "Connection metadata must be row-scoped to the authenticated user.");
-mustMatch(/revoke all on public\\.integration_connections from public,anon,authenticated/i, "Client connection mutations must be explicitly revoked.");
-mustMatch(/revoke all on public\\.integration_audit_log from public,anon,authenticated/i, "Clients must not forge or alter audit events.");
 
+mustMatch(/create policy integration_connections_select_own on public\.integration_connections for select to authenticated using\(user_id=auth\.uid\(\)\)/i, "Connection metadata must be row-scoped to the authenticated user.");
+mustMatch(/revoke all on public\.integration_connections from public,anon,authenticated/i, "Client connection mutations must be explicitly revoked.");
+mustMatch(/revoke all on public\.integration_audit_log from public,anon,authenticated/i, "Clients must not forge or alter audit events.");
 console.log("Integration migration security checks passed.");
