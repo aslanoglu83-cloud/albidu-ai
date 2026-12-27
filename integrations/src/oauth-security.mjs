@@ -1,0 +1,26 @@
+// Primitives only. OAuth exchange, token storage and refresh must run server-side.
+const toBase64Url = bytes => {
+ let binary=""; for (const b of bytes) binary+=String.fromCharCode(b);
+ return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+};
+const randomToken = (cryptoApi,n) => { const b=new Uint8Array(n); cryptoApi.getRandomValues(b); return toBase64Url(b); };
+export async function createOAuthTransaction({cryptoApi=globalThis.crypto,now=Date.now(),ttlMs=600000}={}) {
+ if (!cryptoApi?.subtle || !cryptoApi?.getRandomValues) throw new Error("Web Crypto API is required.");
+ if (!Number.isSafeInteger(ttlMs)||ttlMs<60000||ttlMs>900000) throw new Error("Invalid OAuth transaction lifetime.");
+ const state=randomToken(cryptoApi,32), verifier=randomToken(cryptoApi,48);
+ const digest=await cryptoApi.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+ return Object.freeze({state,codeVerifier:verifier,codeChallenge:toBase64Url(new Uint8Array(digest)),codeChallengeMethod:"S256",createdAt:now,expiresAt:now+ttlMs});
+}
+export function validateOAuthCallback({expectedState,receivedState,transaction,now=Date.now()}) {
+ if (!expectedState||!receivedState||expectedState!==receivedState) return {ok:false,reason:"state_mismatch"};
+ if (!transaction||!Number.isFinite(transaction.expiresAt)||now>transaction.expiresAt) return {ok:false,reason:"transaction_expired"};
+ if (typeof transaction.codeVerifier!=="string"||transaction.codeVerifier.length<43) return {ok:false,reason:"invalid_verifier"};
+ return {ok:true};
+}
+export function assertAllowedRedirect(redirectUri,allowlist) {
+ let candidate; try { candidate=new URL(redirectUri); } catch { throw new Error("Invalid redirect URI."); }
+ const allowed=(allowlist||[]).some(v=>{try{const u=new URL(v);return u.origin===candidate.origin&&u.pathname===candidate.pathname&&u.search===candidate.search&&u.hash===candidate.hash;}catch{return false;}});
+ if(!allowed) throw new Error("Redirect URI is not allowlisted.");
+ if(candidate.protocol!=="https:"&&candidate.hostname!=="localhost") throw new Error("OAuth redirect must use HTTPS.");
+ return candidate.toString();
+}
