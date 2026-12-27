@@ -23,6 +23,8 @@ assert.deepEqual(p.allowed,["repo.read"]); assert.equal(p.requiresConfirmation,t
 assert.throws(()=>assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"]}));
 assert.equal(assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"],approvedHighRisk:["workers.deploy"]}),true);
 assert.ok(OAUTH_PROVIDERS["google-workspace"].scopes.includes("https://www.googleapis.com/auth/gmail.readonly"));
+assert.deepEqual(OAUTH_PROVIDERS.github.scopes,["read:user","user:email"]);
+assert.equal((await import("../src/integration-gateway.mjs")).requiredPermission("github","get_repository"),"repo.read.public");
 const authUrl=new URL(buildAuthorizationUrl({providerId:"github",clientId:"client-id",redirectUri:"https://app.example.com/oauth/callback",state:"state-token",codeChallenge:"challenge"}));
 assert.equal(authUrl.searchParams.get("code_challenge_method"),"S256");
 assert.equal(authUrl.searchParams.get("redirect_uri"),"https://app.example.com/oauth/callback");
