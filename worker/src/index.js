@@ -2518,10 +2518,10 @@ SOHBET GEÇMİŞİ KULLANIMI:
         String(error?.stack || error)
       );
 
-      return sse(
-        "AlBiDu AI isteği işlerken bir hata oluştu. Lütfen tekrar deneyin. " +
-        String(error?.message || error).slice(0, 300)
-      );
+      return json({
+        error: "AlBiDu AI isteği şu anda tamamlayamadı. Lütfen kısa süre sonra tekrar deneyin.",
+        code: "INTERNAL_ERROR"
+      }, 500);
     }
   },
 
