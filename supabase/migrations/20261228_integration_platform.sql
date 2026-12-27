@@ -17,13 +17,13 @@ create index if not exists integration_connections_user_idx on public.integratio
 alter table public.integration_connections enable row level security;
 drop policy if exists integration_connections_select_own on public.integration_connections;
 create policy integration_connections_select_own on public.integration_connections for select to authenticated using(user_id=auth.uid());
+-- Clients may inspect and remove their own connection metadata, but cannot forge a
+-- connected status, provider scopes, or credential ownership. Only service_role writes.
 drop policy if exists integration_connections_insert_own on public.integration_connections;
-create policy integration_connections_insert_own on public.integration_connections for insert to authenticated with check(user_id=auth.uid());
 drop policy if exists integration_connections_update_own on public.integration_connections;
-create policy integration_connections_update_own on public.integration_connections for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 drop policy if exists integration_connections_delete_own on public.integration_connections;
 create policy integration_connections_delete_own on public.integration_connections for delete to authenticated using(user_id=auth.uid());
-grant select,insert,update,delete on public.integration_connections to authenticated;
+grant select,delete on public.integration_connections to authenticated;
 grant all on public.integration_connections to service_role;
 
 -- Credentials are never exposed to authenticated clients. Encrypt before insert using a managed key.
@@ -47,6 +47,8 @@ create table if not exists public.integration_oauth_transactions (
  provider_id text not null,
  state_hash text not null unique,
  code_verifier_ciphertext bytea not null,
+ code_verifier_iv bytea not null,
+ encryption_key_version text not null,
  redirect_uri text not null,
  expires_at timestamptz not null,
  consumed_at timestamptz,
@@ -75,3 +77,20 @@ create policy integration_audit_select_own on public.integration_audit_log for s
 revoke insert,update,delete on public.integration_audit_log from anon,authenticated;
 grant select on public.integration_audit_log to authenticated;
 grant all on public.integration_audit_log to service_role;
+
+-- Consume OAuth state exactly once, only while unexpired. The RPC is service-role-only.
+create or replace function public.consume_integration_oauth_transaction(p_state_hash text)
+returns setof public.integration_oauth_transactions
+language sql
+security definer
+set search_path = public
+as $$
+  update public.integration_oauth_transactions
+     set consumed_at = now()
+   where state_hash = p_state_hash
+     and consumed_at is null
+     and expires_at > now()
+  returning *;
+$$;
+revoke all on function public.consume_integration_oauth_transaction(text) from public, anon, authenticated;
+grant execute on function public.consume_integration_oauth_transaction(text) to service_role;
