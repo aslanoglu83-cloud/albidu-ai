@@ -48,8 +48,17 @@ Ek bulgular:
 - DOI kontrolü Crossref bibliyografik eşleşmesini doğruluyor; bu, hakemlilik veya bilimsel kalite kanıtı değildir.
 - Semantik ilgililik değerlendirmesi model çıktısına dayanıyor; PR #5 kanıt alıntısı doğrulaması, kaynak güven düzeyi ve olası çelişki kontrolü ekliyor.
 - PR #5'in bilinen sınırı: çelişki adayları mevcut dört kaynaklık gruplar içinde karşılaştırılıyor; farklı gruplara düşen kaynaklar karşılaştırılmayabilir.
-- Son cevapta her iddianın atıf yapılan kaynakla desteklenmesini doğrulayan claim-level validator henüz yok.
+- Son cevap artık atomik iddialar ve birebir kanıt alıntıları olarak yapılandırılmış JSON üretir; alıntısı kaynakta bulunmayan iddialar yanıta alınmaz. Bu ilk doğrulayıcı, alıntının iddiayı mantıksal olarak gerektirdiğini kanıtlamaz; entailment benchmark'ı hâlâ gereklidir.
 - Hafıza kullanıcı kimliğine göre sorgulanıyor ve kullanıcı ayarı okunamazsa hafıza kapalı kabul ediliyor. Bununla birlikte hafıza kayıtlarının kökeni/doğrulama seviyesi ve hassas veri filtresinin kapsamı ayrıca denetlenmeli.
+
+
+### İddia düzeyinde cevap kanıtı — entegrasyon dalı
+- Araştırma yanıtı artık serbest metin olarak doğrudan kullanıcıya aktarılmıyor; JSON claim listesi isteniyor.
+- Her atomik iddia için kaynak numarası ve kaynak başlığı/içeriğinde birebir bulunan en az 20 karakterlik alıntı zorunlu.
+- Geçersiz kaynak numarası, ilgisiz/belirsiz kaynak veya kaynakta bulunmayan alıntı taşıyan iddia reddediliyor.
+- Yalnızca doğrulanan iddialar kaynak numarasıyla sistem tarafından render ediliyor. Tüm iddialar reddedilirse sistem araştırma cevabı üretmediğini açıkça söylüyor.
+- Mock Worker akış testi, geçerli iddianın korunduğunu ve kaynakta bulunmayan "Berlin" iddiasının yanıttan çıkarıldığını doğruluyor.
+- Sınırlama: birebir alıntının kaynakta bulunması, alıntının iddiayı mantıksal olarak desteklediğini tek başına kanıtlamaz. Bu nedenle bu özellik "tam doğruluk garantisi" değil, ilk bir kanıt kapısıdır.
 
 ## 2. Dağıtım ve kalite altyapısı
 - `.github/workflows/quality.yml` ana dalda HTML doctype, yinelenen ID, satır içi JavaScript sözdizimi ve Worker sözdizimi kontrolleri yapıyor.
