@@ -117,7 +117,42 @@ export function createFirecrawlAdapter(options={}) {
  });
 }
 
-export function createPubMedAdapter(options={}) {
+
+export function createSlackAdapter(options={}) {
+ return makeAdapter({id:"slack",...options,
+  health:async()=>({ok:true,authorizationRequired:true}),
+  discoverTools:async()=>["auth_test","list_channels","read_channel_history"],
+  invoke:async({toolName,input,context,request})=>{
+   const token=requireToken(context,"Slack"), headers={Authorization:"Bearer "+token};
+   if(toolName==="auth_test") return request("https://slack.com/api/auth.test",{headers});
+   if(toolName==="list_channels") return request("https://slack.com/api/conversations.list?limit="+safeLimit(input.limit,100,200),{headers});
+   if(toolName==="read_channel_history") {
+    const channel=String(input.channelId||"");
+    if(!/^[A-Z0-9]{8,32}$/.test(channel)) throw new Error("Invalid Slack channel identifier.");
+    return request("https://slack.com/api/conversations.history?channel="+encodeURIComponent(channel)+"&limit="+safeLimit(input.limit,20,100),{headers});
+   }
+   throw new Error("Unsupported Slack tool.");
+  }
+ });
+}
+
+export function createSupabaseAdapter(options={}) {
+ return makeAdapter({id:"supabase",...options,
+  health:async()=>({ok:true,authorizationRequired:true}),
+  discoverTools:async()=>["list_projects","get_project"],
+  invoke:async({toolName,input,context,request})=>{
+   const token=requireToken(context,"Supabase"), headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+   if(toolName==="list_projects") return request("https://api.supabase.com/v1/projects",{headers});
+   if(toolName==="get_project") {
+    const project=String(input.projectRef||"");
+    if(!/^[a-z0-9]{20}$/.test(project)) throw new Error("Invalid Supabase project reference.");
+    return request("https://api.supabase.com/v1/projects/"+project,{headers});
+   }
+   throw new Error("Unsupported Supabase tool. Database writes and SQL execution are not enabled in this adapter.");
+  }
+ });
+}
+\nexport function createPubMedAdapter(options={}) {
  return makeAdapter({id:"pubmed",...options,
   health:async request=>{await request("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/einfo.fcgi?db=pubmed&retmode=json");return {ok:true};},
   discoverTools:async()=>["search_literature","fetch_record"],
