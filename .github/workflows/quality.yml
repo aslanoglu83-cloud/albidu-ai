@@ -40,6 +40,15 @@ jobs:
           node --check integrations/src/permission-policy.mjs
           node --check integrations/src/adapter-registry.mjs
 
+      - name: Test integration platform foundation
+        run: |
+          node integrations/scripts/test-foundation.mjs
+          node integrations/scripts/test-provider-adapters.mjs
+
+      - name: Validate integration modules
+        run: |
+          for file in integrations/src/*.mjs; do node --check "$file"; done
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
