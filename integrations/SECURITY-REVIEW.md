@@ -65,3 +65,11 @@ Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never
 
 ## Release gate
 Do not merge, apply SQL, provision production secrets, connect real accounts or deploy until all applicable tests above pass and the review results are recorded.
+
+## Additional MCP, Skills and Firecrawl gates
+- Firecrawl invocation is now disabled by default. The adapter exposes no tools and makes no outbound request until provider-side DNS resolution, redirect handling, IPv4/IPv6 private-range blocking, metadata endpoint protection and DNS-rebinding behavior have been independently verified. A Worker-side hostname check cannot prove the destination that Firecrawl's remote fetcher ultimately contacts.
+- Added declarative MCP manifest validation: HTTPS-only endpoint, exact hostname allowlist, no IP literals or credentials in URLs, bounded tool count, restricted JSON Schema subset, and `additionalProperties:false` for tool input objects. The validator does not establish an MCP network session or execute tools.
+- Added declarative Skill manifest validation: bounded plain-text/Markdown instructions only; executable fields, scripts, shell commands and active HTML are rejected. Skills are tagged `instruction_only` and `requiresReview`; this validator does not execute code or grant tools.
+- These are validation primitives, not a production-ready MCP transport or Skills runtime. Any future transport must separately enforce DNS/IP checks at connection time, redirect denial/revalidation, TLS verification, egress policy, timeouts, per-user quotas, tool-level permissions, output limits and audit.
+- Skill instructions must remain untrusted data, be isolated from system/developer policy, and never be concatenated as privileged instructions. Tool access must be separately granted by AlBiDu permissions.
+- CI includes regression tests for these fail-closed boundaries.
