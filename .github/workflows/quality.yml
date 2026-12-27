@@ -45,6 +45,9 @@ jobs:
       - name: Test admin identity configuration
         run: node scripts/test-admin-identity.mjs
 
+      - name: Test research intent and query preservation
+        run: node scripts/test-research-intent.mjs
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
