@@ -33,7 +33,7 @@ The SQL schema is a draft additive migration and has not been applied. Staging m
 
 ## First executable adapters
 The initial provider adapter layer now includes:
-- Google Workspace: profile, Gmail message search/metadata, Drive file metadata and Calendar event listing.
+- Google Workspace: profile, Gmail message search/metadata, Drive file metadata and Calendar event listing (read-only OAuth scopes).
 - GitHub: repository metadata, issues, pull requests and Actions run listing.
 - Slack: workspace auth check, channel listing and channel history reads.
 - Supabase: Management API project listing and project metadata (no SQL execution or database writes).
@@ -46,3 +46,8 @@ These adapters are currently read-oriented. Provider calls require a server-inje
 
 ## Important implementation boundary
 This phase supplies provider HTTP adapters and testable contracts; it does not yet provide the production OAuth callback/token-exchange service, encrypted token-vault implementation, UI connection flow, or Worker tool-routing integration. Those are the next integration milestones. Do not mark an account connected until a real provider callback and authenticated API health check succeed.
+
+
+The executable adapters are exported from `integrations/src/provider-adapters.mjs` and assembled by `createDefaultAdapterRegistry()` in `integrations/src/default-registry.mjs`. The registry refuses calls without an authenticated user, a declared permission and a matching grant. Provider health checks explicitly report disconnected/authorization-required until real credentials are supplied and validated.
+
+Automated tests use mocked HTTP responses. They validate request construction and input/permission boundaries, not live account authorization or provider-side behavior. Live contract tests must be performed in a dedicated staging environment after OAuth client registrations and API credentials are configured.
