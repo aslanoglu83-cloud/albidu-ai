@@ -41,10 +41,14 @@ Ek bulgular:
 - Zaman dilimi/tekrar mantığı için SQL ve statik kontroller var; gerçek zamanlı cron teslim testi yok.
 
 ### Araştırma ve hafıza
-- Worker kaynaklarında Tavily, Wikipedia, Crossref ve Europe PMC entegrasyonları bulunuyor.
+- Worker'ın ilk sürümünde Tavily, Wikipedia, Crossref ve Europe PMC vardı. Entegrasyon dalı bunlara OpenAlex (akademik metadata), PubMed (biyomedikal literatür) ve arXiv (ön baskı) adaptörlerini ekledi.
+- Europe PMC yönlendirmesinde kullanılan `isBiomedicalQuery` fonksiyonu ilk sürümde tanımlı değildi; artık `research-source-adapters.mjs` içinde tanımlı ve testli.
+- Araştırma tetikleyicisi Türkçe ve bazı uluslararası dillerde olgusal soru kalıplarını kapsayacak şekilde genişletildi; tam soru ilk cümlede kesilmeden arama sorgusuna taşınıyor. Ancak çok dilli çeviri, alt sorgu üretimi ve ülke/yargı alanı planlaması henüz yok.
+- Yeni OpenAlex, PubMed ve arXiv adaptörleri mock API sözleşme testlerinden geçiyor; gerçek canlı API erişimi ve kota davranışı henüz staging'de doğrulanmadı.
 - DOI kontrolü Crossref bibliyografik eşleşmesini doğruluyor; bu, hakemlilik veya bilimsel kalite kanıtı değildir.
 - Semantik ilgililik değerlendirmesi model çıktısına dayanıyor; PR #5 kanıt alıntısı doğrulaması, kaynak güven düzeyi ve olası çelişki kontrolü ekliyor.
 - PR #5'in bilinen sınırı: çelişki adayları mevcut dört kaynaklık gruplar içinde karşılaştırılıyor; farklı gruplara düşen kaynaklar karşılaştırılmayabilir.
+- Son cevapta her iddianın atıf yapılan kaynakla desteklenmesini doğrulayan claim-level validator henüz yok.
 - Hafıza kullanıcı kimliğine göre sorgulanıyor ve kullanıcı ayarı okunamazsa hafıza kapalı kabul ediliyor. Bununla birlikte hafıza kayıtlarının kökeni/doğrulama seviyesi ve hassas veri filtresinin kapsamı ayrıca denetlenmeli.
 
 ## 2. Dağıtım ve kalite altyapısı
@@ -73,7 +77,7 @@ Ek bulgular:
 ## 4. Açık düzeltme taleplerinin durumu
 Denetim sırasında PR #5, #6, #7 ve #8 açık ve birleştirilmemiş olarak görüldü. Bunlar canlı sistemde uygulanmış düzeltmeler değildir.
 
-- PR #5: araştırma kanıtı, kaynak güveni ve çelişki kontrolleri. Dört kaynaklık karşılaştırma sınırı devam ediyor.
+- PR #5: araştırma kanıtı, kaynak güveni ve çelişki kontrolleri. Dört kaynaklık karşılaştırma sınırı devam ediyor. Entegrasyon dalı ayrıca OpenAlex, PubMed, arXiv ve araştırma tetikleyicisi modüllerini içeriyor.
 - PR #6: aile adı sorularında hatalı/yer tutucu hafıza değerlerini reddediyor; ancak geçerli görünen yanlış bir değerin kökenini kanıtlamıyor.
 - PR #7: yerel sohbet önbelleği ve bulut birleştirmesi; yinelenen migration kaldırıldı, eş-ID senkronizasyonu için davranış testi eklendi. CI başarılı; gerçek tarayıcı E2E ve canlı Supabase doğrulaması bekliyor.
 - PR #8: beklenmeyen Worker hatalarını güvenli HTTP 500 JSON yanıtına çeviriyor; test artık Worker handler'ını sahte Supabase/AI bağımlılıklarıyla çalıştırıp 401 ve güvenli 500 davranışını doğruluyor. Gerçek servis entegrasyonu ayrıca gerekli.
