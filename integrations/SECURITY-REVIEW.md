@@ -1,0 +1,67 @@
+# Integration pre-production security gate
+
+This checklist is mandatory before applying the migration, provisioning production OAuth secrets, connecting real accounts, merging or deploying.
+
+## Current implementation boundary
+- Worker routes and Eklentiler UI exist only on the feature branch.
+- The migration is a draft; no database changes have been applied.
+- No provider OAuth applications or secrets have been provisioned.
+- No user accounts have been connected.
+- Provider-side token revocation, refresh-token concurrency locking and automated encryption-key rotation are not yet implemented.
+- The integration invocation route fails closed until `INTEGRATION_RATE_LIMITER` is configured.
+
+## Staging configuration
+Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never test with production credentials.
+- `INTEGRATION_ENCRYPTION_KEY`: 32 random bytes encoded as base64; store as a Worker secret.
+- `INTEGRATION_OAUTH_REDIRECT_URI`: one exact HTTPS callback URL.
+- `INTEGRATION_APP_URL`: exact AlBiDu Pages origin/path.
+- Separate Google, GitHub and Slack OAuth client IDs/secrets.
+- Existing Supabase service-role key, available only to the Worker.
+- Dedicated rate-limit binding with per-user and per-provider limits.
+
+## Required security tests
+
+### Identity and row isolation
+- User A cannot list, read, invoke, disconnect or refresh User B's connections.
+- Authenticated clients cannot insert or update connection metadata or set `status=connected`.
+- Authenticated and anonymous clients cannot read credentials or OAuth transactions.
+- Only the Worker service role can create credentials, consume OAuth transactions or write audit records.
+- Connection IDs supplied by a client are always revalidated against the authenticated user.
+
+### OAuth and callback
+- State mismatch, expired state, replayed state and unknown provider all fail closed.
+- The consume RPC allows exactly one successful callback for a state hash, including concurrent replay attempts.
+- Redirect URI mismatch, HTTP redirect, wrong provider binding and missing PKCE verifier fail closed.
+- Provider denial and callback errors create no connection.
+- The authorization code, PKCE verifier, access token and refresh token never appear in browser storage, app JSON, audit metadata or application logs.
+- Provider scopes returned by the provider are compared with the requested scopes; omitted or reduced scopes do not create a connected record.
+- The post-exchange identity health check must succeed before status becomes connected.
+
+### Credential vault and lifecycle
+- AES-GCM authentication fails if user ID, connection ID, provider ID, token kind or key version changes.
+- Invalid key length, malformed IV/ciphertext and corrupted ciphertext fail closed.
+- Expired access tokens refresh only on the server; rotated refresh tokens replace the old ciphertext atomically.
+- Concurrent refresh attempts must be serialized or safely reconciled before production use.
+- Disconnect marks the connection revoked before deleting local credentials; revoked connections cannot invoke tools.
+- Provider-side token revocation must be implemented and tested before describing disconnect as full provider revocation.
+- Key-version migration and rotation must be tested with old and new ciphertext before production use.
+
+### Provider permissions and outbound calls
+- Google scopes remain read-only and limited to the approved Gmail/Drive/Calendar surfaces.
+- GitHub OAuth remains identity-only; repository endpoints are public data only. Private repositories require a separately installed fine-grained GitHub App.
+- Slack scopes remain read-only; test public/private channel visibility and workspace restrictions.
+- Unknown tool names, missing permissions, unsupported writes and malformed inputs are rejected.
+- Firecrawl SSRF tests include localhost, private IPv4/IPv6, link-local, metadata endpoints, redirects to private hosts, DNS rebinding and non-HTTP protocols. Current hostname checks alone are not sufficient for production SSRF assurance.
+- Provider timeouts, 401/403, 429, 5xx and malformed responses fail closed without leaking tokens.
+
+### Quotas, audit and operations
+- Missing rate-limit binding blocks invocation.
+- Rate limits are enforced per user and provider, including bursts and concurrent requests.
+- Every allowed, denied, successful and failed invocation is audited with redacted metadata.
+- Audit persistence failure blocks the operation.
+- Logs contain no OAuth codes, state values, credentials, email bodies or private file contents.
+- Verify cleanup of expired OAuth transactions and orphaned connection/credential rows.
+- Run two-user, provider outage, replay, refresh rotation and disconnect tests in staging before release.
+
+## Release gate
+Do not merge, apply SQL, provision production secrets, connect real accounts or deploy until all applicable tests above pass and the review results are recorded.
