@@ -38,6 +38,8 @@ jobs:
           node integrations/scripts/test-untrusted-extension-manifests.mjs
           node integrations/scripts/test-mcp-transport.mjs
           node integrations/scripts/test-mcp-authorization.mjs
+          node integrations/scripts/test-mcp-api-contracts.mjs
+          node --check integrations/scripts/test-mcp-api-contracts.mjs
           node --check integrations/scripts/test-staging-rls.mjs
           node --check integrations/scripts/test-untrusted-extension-manifests.mjs
           node --check integrations/scripts/test-mcp-transport.mjs

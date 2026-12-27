@@ -508,6 +508,119 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(user.id), { method: "DELETE" });
       return json({ success: true, disconnected: true, providerRevocation }, 200, cors);
     }
+    if (action === "integrations.mcp.manifests.list") {
+      const rows = await dbRequest(env,
+        "integration_mcp_manifests?select=manifest_id,display_name,approved_tools,manifest&status=eq.approved&order=display_name.asc"
+      );
+      return json({ success: true, manifests: Array.isArray(rows) ? rows : [] }, 200, cors);
+    }
+    if (action === "integrations.mcp.grants.list") {
+      const connectionId = String(body.connectionId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(connectionId)) {
+        return json({ error: "Geçerli bir MCP bağlantısı seçilmelidir." }, 400, cors);
+      }
+      const owned = await dbRequest(env,
+        "integration_connections?select=id,provider_id,status&id=eq." + encodeURIComponent(connectionId) +
+        "&user_id=eq." + encodeURIComponent(user.id)
+      );
+      const connection = Array.isArray(owned) ? owned[0] : null;
+      if (!connection || connection.provider_id !== "custom-mcp" || connection.status !== "connected") {
+        return json({ error: "Bu MCP bağlantısı hesabına ait değil veya etkin değil." }, 404, cors);
+      }
+      const grants = await dbRequest(env,
+        "integration_mcp_user_grants?select=id,manifest_id,tool_name,permission_id,status,granted_at,revoked_at&user_id=eq." +
+        encodeURIComponent(user.id) + "&connection_id=eq." + encodeURIComponent(connectionId) + "&order=created_at.desc"
+      );
+      return json({ success: true, grants: Array.isArray(grants) ? grants : [] }, 200, cors);
+    }
+    if (action === "integrations.mcp.grants.update") {
+      const connectionId = String(body.connectionId || "");
+      const manifestId = String(body.manifestId || "");
+      const toolName = String(body.toolName || "");
+      const grant = body.grant === true;
+      if (!/^[0-9a-f-]{36}$/i.test(connectionId) ||
+          !/^[a-z][a-z0-9-]{1,48}$/.test(manifestId) ||
+          !/^[a-z][a-z0-9_-]{1,63}$/.test(toolName)) {
+        return json({ error: "MCP bağlantısı, sunucu veya araç kimliği geçersiz." }, 400, cors);
+      }
+      if (grant && body.confirmed !== true) {
+        return json({ error: "Bir MCP aracına izin vermek için açık kullanıcı onayı gereklidir." }, 400, cors);
+      }
+      const limiter = env.INTEGRATION_RATE_LIMITER;
+      if (!limiter || typeof limiter.limit !== "function") {
+        return json({ error: "MCP izin güvenlik sınırı yapılandırılmadı." }, 503, cors);
+      }
+      const limited = await limiter.limit({ key: "mcp-grant:" + user.id });
+      if (limited?.success !== true) return json({ error: "MCP izin işlemi için hız sınırına ulaşıldı." }, 429, cors);
+      const owned = await dbRequest(env,
+        "integration_connections?select=id,provider_id,status&id=eq." + encodeURIComponent(connectionId) +
+        "&user_id=eq." + encodeURIComponent(user.id)
+      );
+      const connection = Array.isArray(owned) ? owned[0] : null;
+      if (!connection || connection.provider_id !== "custom-mcp" || connection.status !== "connected") {
+        return json({ error: "Bu MCP bağlantısı hesabına ait değil veya etkin değil." }, 404, cors);
+      }
+      const manifestRows = await dbRequest(env,
+        "integration_mcp_manifests?select=manifest_id,approved_tools&manifest_id=eq." +
+        encodeURIComponent(manifestId) + "&status=eq.approved"
+      );
+      const approvedManifest = Array.isArray(manifestRows) ? manifestRows[0] : null;
+      const approvedTools = Array.isArray(approvedManifest?.approved_tools) ? approvedManifest.approved_tools : [];
+      const isApprovedTool = approvedTools.some(item =>
+        typeof item === "string" ? item === toolName : item && item.name === toolName
+      );
+      if (!approvedManifest || !isApprovedTool) {
+        return json({ error: "Bu araç yönetici tarafından onaylanmış araç listesinde bulunmuyor." }, 403, cors);
+      }
+      const permissionId = "mcp:" + manifestId + ":" + toolName;
+      if (grant) {
+        await dbRequest(env,
+          "integration_mcp_user_grants?on_conflict=user_id,connection_id,manifest_id,tool_name",
+          {
+            method: "POST",
+            headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify({
+              user_id: user.id,
+              connection_id: connectionId,
+              provider_id: "custom-mcp",
+              manifest_id: manifestId,
+              tool_name: toolName,
+              permission_id: permissionId,
+              status: "granted",
+              granted_at: new Date().toISOString(),
+              revoked_at: null,
+              updated_at: new Date().toISOString()
+            })
+          }
+        );
+      } else {
+        const updated = await dbRequest(env,
+          "integration_mcp_user_grants?user_id=eq." + encodeURIComponent(user.id) +
+          "&connection_id=eq." + encodeURIComponent(connectionId) +
+          "&manifest_id=eq." + encodeURIComponent(manifestId) +
+          "&tool_name=eq." + encodeURIComponent(toolName) +
+          "&status=eq.granted",
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify({ status: "revoked", revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+          }
+        );
+        if (!Array.isArray(updated) || !updated.length) {
+          return json({ error: "Etkin kullanıcı izni bulunamadı." }, 404, cors);
+        }
+      }
+      await recordAudit(env, {
+        user_id: user.id,
+        connection_id: connectionId,
+        provider_id: "custom-mcp",
+        action: grant ? "mcp.tool.grant" : "mcp.tool.revoke",
+        permission: permissionId,
+        outcome: "success",
+        safe_metadata: { manifest_id: manifestId, tool_name: toolName, explicit_confirmation: grant }
+      });
+      return json({ success: true, permissionId, status: grant ? "granted" : "revoked" }, 200, cors);
+    }
     if (action === "integrations.invoke") {
       const rateLimiter = env.INTEGRATION_RATE_LIMITER;
       if (!rateLimiter || typeof rateLimiter.limit !== "function") {
