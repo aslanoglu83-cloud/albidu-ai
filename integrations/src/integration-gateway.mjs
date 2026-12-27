@@ -12,6 +12,37 @@ const TOOL_PERMISSIONS=Object.freeze({
 });
 const PUBLIC_PROVIDERS=new Set(["pubmed"]);
 const HIGH_RISK=new Set(["database.rows.write","database.migrations.apply","repo.contents.write","pull_requests.write","workers.deploy","workers.settings.write","dns.write","files.content.write","sharing.create","messages.write","calendar.events.write","webhooks.manage","workflows.run"]);
+const MAX_INPUT_BYTES=12*1024;
+const FORBIDDEN_INPUT_KEYS=new Set(["__proto__","prototype","constructor"]);
+
+export function validateIntegrationInput(input,{maxBytes=MAX_INPUT_BYTES,maxDepth=8,maxArrayItems=100,maxObjectKeys=100}={}) {
+ if(!input||typeof input!=="object"||Array.isArray(input)||Object.getPrototypeOf(input)!==Object.prototype) throw new Error("Integration input must be a plain JSON object.");
+ let encoded;
+ try{encoded=JSON.stringify(input);}catch{throw new Error("Integration input must be valid JSON.");}
+ if(typeof encoded!=="string"||new TextEncoder().encode(encoded).byteLength>maxBytes) throw new Error("Integration input exceeds the configured size limit.");
+ function walk(value,depth,path) {
+  if(depth>maxDepth) throw new Error("Integration input nesting exceeds the configured limit.");
+  if(Array.isArray(value)) {
+   if(value.length>maxArrayItems) throw new Error("Integration input array exceeds the configured limit.");
+   value.forEach((item,index)=>walk(item,depth+1,path+"["+index+"]"));
+   return;
+  }
+  if(value&&typeof value==="object") {
+   if(Object.getPrototypeOf(value)!==Object.prototype) throw new Error("Integration input contains a non-JSON object.");
+   const keys=Object.keys(value);
+   if(keys.length>maxObjectKeys) throw new Error("Integration input object contains too many fields.");
+   for(const key of keys) {
+    if(FORBIDDEN_INPUT_KEYS.has(key)) throw new Error("Integration input contains a forbidden property.");
+    walk(value[key],depth+1,path+"."+key);
+   }
+   return;
+  }
+  if(typeof value==="number"&&!Number.isFinite(value)) throw new Error("Integration input contains a non-finite number.");
+  if(value===undefined||typeof value==="function"||typeof value==="symbol"||typeof value==="bigint") throw new Error("Integration input contains a non-JSON value.");
+ }
+ walk(input,0,"input");
+ return {bytes:new TextEncoder().encode(encoded).byteLength};
+}
 
 export function requiredPermission(providerId,toolName) {
  const permission=TOOL_PERMISSIONS[providerId]?.[toolName];
@@ -32,10 +63,15 @@ export function createIntegrationGateway({
    if(typeof userId!=="string"||!userId) throw new Error("Authenticated user is required.");
    const permission=requiredPermission(providerId,toolName);
    const requestId=crypto.randomUUID();
+   const startedAt=now();
    let outcome="denied";
    let adapterInvoked=false;
+   let inputBytes=0;
    try {
-    if(!(await rateLimit({userId,providerId,toolName}))) throw new Error("Integration rate limit exceeded.");
+    const validated=validateIntegrationInput(input);
+    inputBytes=validated.bytes;
+    if(!(await rateLimit({userId,providerId,toolName,scope:"user"}))) throw new Error("Integration user rate limit exceeded.");
+    if(!(await rateLimit({userId,providerId,toolName,scope:"tool"}))) throw new Error("Integration tool rate limit exceeded.");
     let connection=null,credentials={},grantedPermissions=[];
     if(!PUBLIC_PROVIDERS.has(providerId)) {
      if(typeof connectionId!=="string"||!connectionId) throw new Error("A user-owned integration connection is required.");
@@ -50,11 +86,10 @@ export function createIntegrationGateway({
       row=await refreshCredential({row,userId,connectionId,providerId});
       if(!row||!row.access_token_ciphertext||!row.access_token_iv) throw new Error("Integration token refresh did not return a valid credential.");
      }
-     const keyVersion=row.encryption_key_version;
      const tokenKind=providerId==="firecrawl"?"api_key":"access";
      const token=await decryptCredential({
       ciphertext:row.access_token_ciphertext,iv:row.access_token_iv,
-      keyVersion,userId,connectionId,providerId,tokenKind
+      keyVersion:row.encryption_key_version,userId,connectionId,providerId,tokenKind
      });
      if(providerId==="firecrawl") credentials.apiKey=token;
      else credentials.accessToken=token;
@@ -79,7 +114,10 @@ export function createIntegrationGateway({
     outcome=adapterInvoked?"failure":"denied";
     throw error;
    } finally {
-    await recordAudit({userId,connectionId:connectionId||null,providerId,action:toolName,permission,outcome,requestId});
+    await recordAudit({
+     userId,connectionId:connectionId||null,providerId,action:toolName,permission,outcome,requestId,
+     safe_metadata:{input_bytes:inputBytes,duration_ms:Math.max(0,now()-startedAt),adapter_invoked:adapterInvoked}
+    });
    }
   }
  };
