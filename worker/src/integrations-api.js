@@ -80,16 +80,45 @@ function appRedirect(env, params) {
 }
 async function recordAudit(env, row) {
   try {
+    const safeRow = {
+      user_id: row.user_id || row.userId,
+      connection_id: row.connection_id || row.connectionId || null,
+      provider_id: row.provider_id || row.providerId,
+      action: row.action,
+      permission: row.permission || null,
+      outcome: row.outcome,
+      request_id: row.request_id || row.requestId || null,
+      safe_metadata: row.safe_metadata || {}
+    };
     await dbRequest(env, "integration_audit_log", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(row)
+      body: JSON.stringify(safeRow)
     });
   } catch (error) {
     console.error("INTEGRATION_AUDIT_WRITE_FAILED", String(error?.message || error));
     throw new Error("Integration audit could not be persisted; action was blocked.");
   }
 }
+function permissionsFromScopes(providerId, scopes) {
+  const granted = new Set();
+  if (providerId === "google-workspace") {
+    if (scopes.includes("openid") || scopes.includes("profile") || scopes.includes("email")) granted.add("profile.read");
+    if (scopes.includes("https://www.googleapis.com/auth/gmail.readonly")) granted.add("gmail.read");
+    if (scopes.includes("https://www.googleapis.com/auth/drive.metadata.readonly")) granted.add("drive.files.read");
+    if (scopes.includes("https://www.googleapis.com/auth/calendar.events.readonly")) granted.add("calendar.read");
+  } else if (providerId === "github") {
+    if (scopes.includes("public_repo") || scopes.includes("repo") || scopes.includes("repo:status")) granted.add("repo.read");
+    if (scopes.includes("read:user")) granted.add("profile.read");
+    if (scopes.includes("public_repo")) granted.add("actions.read");
+  } else if (providerId === "slack") {
+    if (scopes.includes("users:read")) granted.add("workspace.read");
+    if (scopes.includes("channels:read")) granted.add("channels.read");
+    if (scopes.includes("channels:history") || scopes.includes("groups:history")) granted.add("messages.read");
+  }
+  return [...granted];
+}
+
 async function saveConnectedTokens({ env, userId, providerId, tokens }) {
   const keyBase64 = requireEncryptionKey(env);
   const connectionId = crypto.randomUUID();
@@ -97,13 +126,16 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
   const scopes = tokens.scope || [];
   const missingScopes = OAUTH_PROVIDERS[providerId].scopes.filter(scope => !scopes.includes(scope));
   if (missingScopes.length) throw new Error("Provider did not grant all requested read permissions.");
+  const permissions = permissionsFromScopes(providerId, scopes);
+  if (!permissions.length) throw new Error("Provider granted no supported AlBiDu capabilities.");
   const connection = {
     id: connectionId,
     user_id: userId,
     provider_id: providerId,
     display_name: name,
     status: "connected",
-    granted_permissions: scopes,
+    granted_permissions: permissions,
+    provider_scopes: scopes,
     connected_at: new Date().toISOString()
   };
   await dbRequest(env, "integration_connections", {
