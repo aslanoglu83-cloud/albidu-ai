@@ -1171,6 +1171,7 @@ async function loadConversations() {
     // Yalnızca bu cihazda kalmış sohbetleri buluta geri yüklemeyi dene.
     const remoteIds = new Set(remoteItems.map(item => item.id));
     const localOnly = localItems.filter(item => !remoteIds.has(item.id));
+    let localSyncFailed = false;
     for (const item of localOnly) {
       const { error: syncError } = await supabaseClient
         .from("conversations")
@@ -1182,9 +1183,14 @@ async function loadConversations() {
           created_at:item.created_at,
           updated_at:item.updated_at
         }, { onConflict:"id" });
-      if (syncError) throw syncError;
+      if (syncError) {
+        localSyncFailed = true;
+        conversationCloudSaveError = syncError.message || "Yerel sohbetler buluta aktarılamadı";
+        console.warn("LOCAL_CONVERSATION_CLOUD_SYNC_ERROR", syncError);
+        break;
+      }
     }
-    conversationCloudSaveError = null;
+    if (!localSyncFailed) conversationCloudSaveError = null;
 
   } catch (error) {
     console.error("CONVERSATION_LOAD_ERROR", error);
@@ -1194,8 +1200,7 @@ async function loadConversations() {
         ? "Bulut geçmişi açılamadı; bu cihazdaki " + localItems.length + " sohbet yedeği korundu. " + conversationCloudSaveError
         : "Sohbet geçmişi yüklenemedi: " + conversationCloudSaveError);
     }
-    // Yerel yedek varsa hiçbir koşulda boş listeyle üzerine yazma.
-    conversations = localItems;
+    // Bulut yüklemesi başarısızsa yerel yedeği koru; başarılı birleşim varsa onu da ezme.
     restoreActiveConversation();
   }
 }
