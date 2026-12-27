@@ -87,6 +87,95 @@
     const item = make("div", "integration-connection");
     const copy = make("div");
     copy.append(make("strong", "", connection.display_name || connection.provider_id));
+    const statusText = connection.status === "connected"
+      ? "Bağlı"
+      : connection.status === "pending"
+        ? "Kayıtlı · ağ güvenliği doğrulaması bekliyor; araç çağrıları kapalı"
+        : connection.status === "revoked"
+          ? "İptal edildi · temizlik bekliyor"
+          : "Bağlantı etkin değil";
+    copy.append(make("small", "", "Durum: " + statusText));
+    const actions = make("div");
+    const disconnect = make("button", "", connection.status === "revoked" ? "Temizliği tamamla" : "Kaydı kaldır");
+    disconnect.type = "button";
+    disconnect.addEventListener("click", async () => {
+      if (!confirm("Bu MCP bağlantı kaydını AlBiDu hesabından kaldırmak istiyor musun?")) return;
+      disconnect.disabled = true;
+      try {
+        const result = await api("integrations.connections.disconnect", { connectionId: connection.id });
+        setStatus(result.providerRevocation === "confirmed"
+          ? connection.display_name + " bağlantısı kaldırıldı; sağlayıcı erişimi de iptal edildi."
+          : connection.display_name + " bağlantı kaydı AlBiDu'dan kaldırıldı.");
+        await renderIntegrationWorkspace();
+      } catch (error) {
+        disconnect.disabled = false;
+        setStatus(error.message);
+      }
+    });
+    actions.append(disconnect);
+    item.append(copy, actions);
+    container.append(item);
+  }
+
+  async function renderMcpConnectionRegistration(container) {
+    const section = make("section", "mcp-admin-review");
+    section.append(make("h4", "", "Özel MCP sunucusu ekle"));
+    section.append(make("p", "", "Yalnızca AlBiDu yöneticisi tarafından önceden incelenip onaylanmış sunucular seçilebilir. Burada yalnızca bağlantı kaydı oluşturulur; harici sunucuya ağ isteği gönderilmez ve araç çağrıları etkinleştirilmez."));
+    const message = make("div", "workspace-empty", "Onaylı MCP sunucuları yükleniyor…");
+    section.append(message);
+    container.append(section);
+    try {
+      const result = await api("integrations.mcp.manifests.list");
+      const manifests = Array.isArray(result.manifests) ? result.manifests : [];
+      if (!manifests.length) {
+        message.textContent = "Henüz eklenebilecek yönetici onaylı MCP sunucusu yok.";
+        return;
+      }
+      message.textContent = "Bir sunucu seçerek hesabına beklemede olan bir bağlantı kaydı ekleyebilirsin.";
+      const select = make("select");
+      select.setAttribute("aria-label", "Onaylı MCP sunucusu");
+      const placeholder = make("option", "", "MCP sunucusu seç");
+      placeholder.value = "";
+      select.append(placeholder);
+      manifests.forEach(manifest => {
+        const option = make("option", "", manifest.display_name || manifest.manifest_id);
+        option.value = manifest.manifest_id;
+        select.append(option);
+      });
+      const add = make("button", "", "Sunucuyu hesabıma ekle");
+      add.type = "button";
+      add.disabled = true;
+      select.addEventListener("change", () => { add.disabled = !select.value; });
+      add.addEventListener("click", async () => {
+        if (!select.value) return;
+        const chosen = manifests.find(item => item.manifest_id === select.value);
+        if (!chosen || !confirm(
+          (chosen.display_name || chosen.manifest_id) +
+          " sunucusunu hesabına eklemek istiyor musun? Bu işlem yalnızca beklemede bağlantı kaydı oluşturur; sunucuya bağlanmaz ve araçlarına izin vermez."
+        )) return;
+        add.disabled = true;
+        select.disabled = true;
+        try {
+          const created = await api("integrations.mcp.connections.create", { manifestId: select.value });
+          message.textContent = created.message || "MCP bağlantı kaydı oluşturuldu; araç çağrıları güvenlik doğrulaması tamamlanana kadar kapalı.";
+          setStatus("MCP sunucusu hesabına beklemede olarak eklendi.");
+          await renderIntegrationWorkspace();
+        } catch (error) {
+          message.textContent = error.message;
+          add.disabled = false;
+          select.disabled = false;
+        }
+      });
+      section.append(select, add);
+    } catch (error) {
+      message.textContent = "Onaylı MCP sunucuları yüklenemedi: " + error.message;
+    }
+  }
+
+
+    const item = make("div", "integration-connection");
+    const copy = make("div");
+    copy.append(make("strong", "", connection.display_name || connection.provider_id));
     copy.append(make("small", "", "Durum: " + (connection.status === "connected" ? "Bağlı" : "İptal edildi · temizlik bekliyor")));
     const actions = make("div");
     const disconnect = make("button", "", connection.status === "connected" ? "Bağlantıyı kaldır" : "Temizliği tamamla");
@@ -363,9 +452,10 @@
         api("integrations.connections.list")
       ]);
       const connections = Array.isArray(connectionResult.connections) ? connectionResult.connections : [];
-      const visibleConnections = connections.filter(item => item.status === "connected" || item.status === "revoked");
+      const visibleConnections = connections.filter(item => item.status === "connected" || item.status === "pending" || item.status === "revoked");
       if (!visibleConnections.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok."));
       visibleConnections.forEach(connection => renderConnection(connection, connectionList));
+      await renderMcpConnectionRegistration(connectionSection);
       const mcpConnections = visibleConnections.filter(connection =>
         connection.provider_id === "custom-mcp" && connection.status === "connected"
       );

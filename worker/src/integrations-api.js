@@ -365,7 +365,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
     }
     if (action === "integrations.connections.list") {
       const rows = await dbRequest(env,
-        "integration_connections?select=id,provider_id,display_name,status,granted_permissions,connected_at,last_used_at,created_at&user_id=eq." +
+        "integration_connections?select=id,provider_id,manifest_id,display_name,status,granted_permissions,connected_at,last_used_at,created_at&user_id=eq." +
         encodeURIComponent(user.id) + "&order=created_at.desc"
       );
       return json({ success: true, connections: Array.isArray(rows) ? rows : [] }, 200, cors);
@@ -553,6 +553,52 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         "integration_mcp_manifests?select=manifest_id,display_name,approved_tools,manifest&status=eq.approved&order=display_name.asc"
       );
       return json({ success: true, manifests: Array.isArray(rows) ? rows : [] }, 200, cors);
+    }
+    if (action === "integrations.mcp.connections.create") {
+      const manifestId = String(body.manifestId || "");
+      if (!/^[a-z][a-z0-9-]{1,48}$/.test(manifestId)) {
+        return json({ error: "MCP sunucu kimliği geçersiz." }, 400, cors);
+      }
+      const limiter = env.INTEGRATION_RATE_LIMITER;
+      if (!limiter || typeof limiter.limit !== "function") {
+        return json({ error: "MCP bağlantı güvenlik sınırı yapılandırılmadı." }, 503, cors);
+      }
+      const limited = await limiter.limit({ key: "mcp-connection:" + user.id });
+      if (limited?.success !== true) {
+        return json({ error: "MCP bağlantı kayıt sınırına ulaşıldı. Daha sonra tekrar dene." }, 429, cors);
+      }
+      const manifests = await dbRequest(env,
+        "integration_mcp_manifests?select=manifest_id,display_name,endpoint&manifest_id=eq." +
+        encodeURIComponent(manifestId) + "&status=eq.approved"
+      );
+      const manifest = Array.isArray(manifests) ? manifests[0] : null;
+      if (!manifest) {
+        return json({ error: "Bu MCP sunucusu yönetici tarafından onaylanmamış veya devre dışı." }, 403, cors);
+      }
+      const allowedHosts = String(env.MCP_ALLOWED_HOSTS || "")
+        .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+      let endpointHost = "";
+      try { endpointHost = new URL(manifest.endpoint).hostname.toLowerCase(); } catch {}
+      if (!allowedHosts.length || !endpointHost || !allowedHosts.includes(endpointHost)) {
+        return json({ error: "MCP sunucusunun alan adı güncel güvenlik izin listesinde değil." }, 403, cors);
+      }
+      const connection = await dbRequest(env, "rpc/create_integration_mcp_connection", {
+        method: "POST",
+        body: JSON.stringify({ p_user_id: user.id, p_manifest_id: manifestId })
+      });
+      if (!connection || typeof connection !== "object" || connection.provider_id !== "custom-mcp" ||
+          connection.user_id !== user.id || connection.status !== "pending") {
+        if (connection?.status === "connected" && connection?.user_id === user.id) {
+          return json({ success: true, connection, alreadyConnected: true }, 200, cors);
+        }
+        throw new Error("MCP bağlantı kaydı doğrulanamadı.");
+      }
+      return json({
+        success: true,
+        connection,
+        status: "pending",
+        message: "Sunucu hesabına eklendi. Ağ güvenliği doğrulanana kadar MCP araç çağrıları kapalıdır."
+      }, 200, cors);
     }
     if (action === "integrations.mcp.grants.list") {
       const connectionId = String(body.connectionId || "");
