@@ -19,7 +19,9 @@ assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:"wrong"
 assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:tx.state,transaction:tx,now:tx.expiresAt+1}).reason,"transaction_expired");
 assert.equal(assertAllowedRedirect("https://app.example.com/oauth/callback",["https://app.example.com/oauth/callback"]),"https://app.example.com/oauth/callback");
 assert.throws(()=>assertAllowedRedirect("https://evil.example/callback",["https://app.example.com/oauth/callback"]));
-assert.equal(assertCallbackOriginMatches("https://worker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"),true);
+assert.equal(assertCallbackOriginMatches("https://worker.example/integrations/oauth/callback?code=authorization-code&state=random-state","https://worker.example/integrations/oauth/callback"),true);
+assert.throws(()=>assertCallbackOriginMatches("https://worker.example/other/callback?code=x&state=y","https://worker.example/integrations/oauth/callback"));
+assert.throws(()=>assertCallbackOriginMatches("https://worker.example/integrations/oauth/callback#fragment","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("https://attacker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("http://worker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("https://worker.example.evil/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
