@@ -2,6 +2,7 @@ import { validateSemanticEvidence } from "./semantic-evidence.mjs";
 import { buildEvidenceAssessment } from "./research-confidence.mjs";
 import { validateSourceConflicts } from "./source-conflicts.mjs";
 import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
+import { isConfiguredAdmin } from "./admin-identity.mjs";
 
 
 // ============================================================
@@ -547,9 +548,7 @@ export default {
         return json({ error: "Kullanıcı doğrulanamadı." }, 401);
       }
 
-      const isAdmin =
-        String(authenticatedUser.email).toLowerCase().trim() ===
-        String(env.ADMIN_EMAIL || "").toLowerCase().trim();
+      const isAdmin = isConfiguredAdmin(authenticatedUser.email, env);
 
       // --------------------------------------------------------
       // 2. İSTEK GÖVDESİ
