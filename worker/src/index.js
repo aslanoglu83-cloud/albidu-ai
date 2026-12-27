@@ -3,6 +3,7 @@ import { buildEvidenceAssessment } from "./research-confidence.mjs";
 import { validateSourceConflicts } from "./source-conflicts.mjs";
 import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
 import { isConfiguredAdmin } from "./admin-identity.mjs";
+import { classifyResearchIntent, buildResearchSearchQuery } from "./research-intent.mjs";
 
 
 // ============================================================
@@ -1419,11 +1420,10 @@ HAFIZA KULLANIM KURALLARI:
       // 8. ARAŞTIRMA TESPİTİ
       // --------------------------------------------------------
 
-      const researchPattern =
-        /internet|web'de|webde|araştır|araştırma|kaynak|akademik|bilimsel|tarihsel|güncel|bugün|dün|son dakika|haber|fiyat|karşılaştır|incele|listele|2026|2027/i;
-
-      const needsResearch = Boolean(userIntentMessage) &&
-        researchPattern.test(userIntentMessage);
+      const researchIntent = classifyResearchIntent(
+        userIntentMessage || message
+      );
+      const needsResearch = researchIntent.shouldResearch;
 
       let sources = [];
       let errors = [];
@@ -1438,20 +1438,9 @@ HAFIZA KULLANIM KURALLARI:
         dateExcluded: 0
       };
 
-      const buildSearchQuery = value => {
-        const cleaned = String(value || "")
-          .replace(/https?:\/\/\S+/g, "")
-          .replace(/hiçbir rakamı.*$/i, "")
-          .replace(/kaynakların bağlantılarını.*$/i, "")
-          .replace(/profesyonel.*rapor.*$/i, "")
-          .replace(/uydurma.*$/i, "")
-          .replace(/\s+/g, " ")
-          .trim();
-
-        return (cleaned.split(/[.!?\n]/)[0] || cleaned).slice(0, 300);
-      };
-
-      const searchQuery = buildSearchQuery(userIntentMessage || message);
+      const searchQuery = buildResearchSearchQuery(
+        userIntentMessage || message
+      );
 
       // --------------------------------------------------------
       // 9. ARAŞTIRMA SERVİSLERİ
