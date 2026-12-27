@@ -30,7 +30,9 @@ grant all on public.integration_connections to service_role;
 create table if not exists public.integration_credentials (
  connection_id uuid primary key references public.integration_connections(id) on delete cascade,
  access_token_ciphertext bytea,
+ access_token_iv bytea,
  refresh_token_ciphertext bytea,
+ refresh_token_iv bytea,
  token_expires_at timestamptz,
  encryption_key_version text not null,
  updated_at timestamptz not null default now()
