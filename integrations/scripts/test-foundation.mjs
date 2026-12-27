@@ -18,8 +18,8 @@ assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:"wrong"
 assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:tx.state,transaction:tx,now:tx.expiresAt+1}).reason,"transaction_expired");
 assert.equal(assertAllowedRedirect("https://app.example.com/oauth/callback",["https://app.example.com/oauth/callback"]),"https://app.example.com/oauth/callback");
 assert.throws(()=>assertAllowedRedirect("https://evil.example/callback",["https://app.example.com/oauth/callback"]));
-const p=evaluatePermissions({requested:["repo.read","repo.contents.write"],granted:["repo.read","repo.contents.write"]});
-assert.deepEqual(p.allowed,["repo.read"]); assert.equal(p.requiresConfirmation,true);
+const p=evaluatePermissions({requested:["repo.read.public","repo.contents.write"],granted:["repo.read.public","repo.contents.write"]});
+assert.deepEqual(p.allowed,["repo.read.public"]); assert.equal(p.requiresConfirmation,true);
 assert.throws(()=>assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"]}));
 assert.equal(assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"],approvedHighRisk:["workers.deploy"]}),true);
 assert.ok(OAUTH_PROVIDERS["google-workspace"].scopes.includes("https://www.googleapis.com/auth/gmail.readonly"));
@@ -56,7 +56,7 @@ gatewayRegistry.register({id:"github",health:async()=>({ok:false}),discoverTools
 const audit=[];
 const gateway=createIntegrationGateway({
  registry:gatewayRegistry,
- loadConnection:async({userId,connectionId})=>({id:connectionId,user_id:"user-1",provider_id:"github",status:"connected",granted_permissions:["repo.read"]}),
+ loadConnection:async({userId,connectionId})=>({id:connectionId,user_id:"user-1",provider_id:"github",status:"connected",granted_permissions:["repo.read.public"]}),
  loadCredential:async()=>({access_token_ciphertext:"cipher",access_token_iv:"iv",encryption_key_version:"v1",token_expires_at:null}),
  decryptCredential:async()=> "github-access-token",
  recordAudit:async row=>audit.push(row)
@@ -69,7 +69,7 @@ assert.equal(audit[1].outcome,"failure");
 let refreshCalled=false;
 const refreshingGateway=createIntegrationGateway({
  registry:gatewayRegistry,
- loadConnection:async({userId,connectionId})=>({id:connectionId,user_id:userId,provider_id:"github",status:"connected",granted_permissions:["repo.read"]}),
+ loadConnection:async({userId,connectionId})=>({id:connectionId,user_id:userId,provider_id:"github",status:"connected",granted_permissions:["repo.read.public"]}),
  loadCredential:async()=>({access_token_ciphertext:"old-cipher",access_token_iv:"iv",encryption_key_version:"v1",token_expires_at:"2000-01-01T00:00:00.000Z"}),
  refreshCredential:async({row})=>{refreshCalled=true;return {...row,access_token_ciphertext:"new-cipher",token_expires_at:null};},
  decryptCredential:async({ciphertext})=>ciphertext==="new-cipher"?"fresh-access-token":"stale-access-token",
