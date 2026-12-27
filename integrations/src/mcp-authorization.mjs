@@ -40,6 +40,10 @@ export async function authorizeMcpToolInvocation({
   if (connection.provider_id !== "custom-mcp" || connection.status !== "connected") {
     throw new Error("MCP connection is not active.");
   }
+  if (typeof connection.manifest_id !== "string" || !connection.manifest_id ||
+      !approvedManifest || connection.manifest_id !== approvedManifest.id) {
+    throw new Error("MCP connection is not bound to the approved manifest.");
+  }
   if (!approvedManifest || typeof approvedManifest !== "object" ||
       approvedManifest.status !== "approved" ||
       approvedManifest.reviewed_by_admin !== true) {

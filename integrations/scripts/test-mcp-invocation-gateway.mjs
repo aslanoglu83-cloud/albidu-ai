@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createMcpInvocationGateway } from "../src/mcp-invocation-gateway.mjs";
 const userId="user-1", connectionId="connection-1", manifestId="research-tools", toolName="search_records";
 const permissionId="mcp:research-tools:search_records";
-const connection={id:connectionId,user_id:userId,provider_id:"custom-mcp",status:"connected"};
+const connection={id:connectionId,user_id:userId,provider_id:"custom-mcp",status:"connected",manifest_id:manifestId};
 const manifest={manifest_id:manifestId,display_name:"Research Tools",endpoint:"https://mcp.example.org/api",status:"approved",reviewed_by:"admin",approved_tools:[{name:toolName,description:"Search",inputSchema:{type:"object",properties:{query:{type:"string",maxLength:100}},required:["query"],additionalProperties:false}}]};
 const grant={user_id:userId,connection_id:connectionId,permission_id:permissionId,status:"granted"};
 const audit=[], requests=[]; let egressCalls=0;
