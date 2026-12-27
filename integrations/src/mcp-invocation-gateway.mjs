@@ -40,7 +40,7 @@ export function createMcpInvocationGateway({
         const guardedFetch = await createPinnedFetch({ endpoint: manifest.endpoint, manifestId, connectionId, userId });
         if (typeof guardedFetch !== "function") throw new Error("MCP egress guard did not provide a pinned fetch implementation.");
         const transport = createMcpTransport({
-          fetchImpl: guardedFetch,
+          guardedFetch,
           allowedHosts: [new URL(manifest.endpoint).hostname],
           now
         });
