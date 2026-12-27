@@ -8,7 +8,7 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 ## Architecture
 - Catalog: provider metadata, auth class, capabilities and rollout status.
 - Connection broker: OAuth authorization-code with PKCE, state/nonce validation, exact redirect allowlists, server-side token exchange and refresh.
-- Credential vault: encrypted access/refresh tokens, service-role-only access, key versioning and rotation.
+- Credential vault: AES-256-GCM encrypted access/refresh tokens, service-role-only access, key-version metadata and a documented rotation gate.
 - Permission policy: least privilege; high-risk actions require just-in-time confirmation.
 - Adapter registry: provider-neutral health, tool discovery and invocation contract.
 - MCP gateway: isolated sessions, schema validation, outbound allowlists, timeouts, quotas and audit.
@@ -48,7 +48,7 @@ These adapters are currently read-oriented. Provider calls require a server-inje
 The feature branch now includes:
 - Worker actions: `integrations.catalog`, `integrations.connections.list`, `integrations.oauth.start`, `integrations.connections.disconnect`, and `integrations.invoke`.
 - OAuth callback route: `/integrations/oauth/callback`, with a database-backed one-time state consume RPC.
-- Encrypted PKCE verifier storage, AES-256-GCM token storage, provider scope reconciliation and refresh-token rotation when supported.
+- Encrypted PKCE verifier storage, AES-256-GCM token storage, provider scope reconciliation and refresh-token rotation when supported. Per-connection database locks serialize concurrent refreshes.
 - A separate `integrations/ui.js` module loaded by the app, with Google Workspace, GitHub and Slack consent buttons and server-confirmed connection state.
 - GitHub OAuth is intentionally limited to read-only identity scopes and public repository data. Private repository access needs a separately installed fine-grained GitHub App.
 - Tool invocation fails closed until the dedicated `INTEGRATION_RATE_LIMITER` binding is configured.
