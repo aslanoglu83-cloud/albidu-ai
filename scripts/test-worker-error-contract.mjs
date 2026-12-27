@@ -10,7 +10,8 @@ assert.match(catchBody, /return json\(\{\s*error:/, "Unexpected failures must re
 assert.match(catchBody, /\}, 500\)/, "Unexpected failures must use HTTP 500");
 const responseBody = catchBody.slice(catchBody.indexOf("return json("));
 assert.ok(responseBody.startsWith("return json("), "Catch block must return JSON error");
-assert.doesNotMatch(responseBody, /error\\?\\.message|error\\.message|error\\?\\.stack/, "Internal error details must not be returned to clients");
-assert.doesNotMatch(responseBody, /return sse\\(/, "Unexpected failures must not masquerade as successful SSE responses");
+assert.equal(responseBody.includes("error?.message"), false, "Internal error message must not be returned to clients");
+assert.equal(responseBody.includes("error?.stack"), false, "Internal stack trace must not be returned to clients");
+assert.equal(responseBody.includes("return sse("), false, "Unexpected failures must not masquerade as successful SSE responses");
 
 console.log("WORKER_ERROR_CONTRACT_TESTS_PASSED");
