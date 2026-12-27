@@ -36,10 +36,22 @@ export function assertCallbackOriginMatches(requestUrl,redirectUri) {
  return true;
 }
 
+const GOOGLE_SCOPE_ALIASES = new Map([
+ ["email","https://www.googleapis.com/auth/userinfo.email"],
+ ["profile","https://www.googleapis.com/auth/userinfo.profile"]
+]);
+function canonicalScope(scope) {
+ if(typeof scope!=="string"||!scope.trim()) throw new Error("OAuth scope response is invalid.");
+ const value=scope.trim();
+ return GOOGLE_SCOPE_ALIASES.get(value)||value;
+}
 export function assertGrantedScopes(requestedScopes,grantedScopes) {
  if(!Array.isArray(requestedScopes)||!Array.isArray(grantedScopes)) throw new Error("OAuth scope response is invalid.");
- const requested=new Set(requestedScopes);
- const granted=new Set(grantedScopes);
+ // Google may return canonical userinfo.* URLs even when the request used
+ // the OpenID Connect aliases "email" and "profile". Compare equivalent
+ // grants canonically, while still rejecting every unrequested permission.
+ const requested=new Set(requestedScopes.map(canonicalScope));
+ const granted=new Set(grantedScopes.map(canonicalScope));
  const missing=[...requested].filter(scope=>!granted.has(scope));
  const unexpected=[...granted].filter(scope=>!requested.has(scope));
  if(missing.length||unexpected.length) throw new Error("Provider OAuth scopes do not exactly match the approved permission request.");
