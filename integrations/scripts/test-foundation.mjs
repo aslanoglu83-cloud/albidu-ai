@@ -62,7 +62,7 @@ const rawKey=crypto.getRandomValues(new Uint8Array(32));
 const keyBase64=btoa(String.fromCharCode(...rawKey));
 const vaultContext={keyBase64,keyVersion:"v1",userId:"user-1",connectionId:"connection-1",providerId:"github",tokenKind:"access"};
 const encrypted=await encryptCredential({...vaultContext,plaintext:"secret-access-token"});
-assert.match(encrypted.ciphertext,/^\\\\x[0-9a-f]+$/);
+assert.match(encrypted.ciphertext,/^\\x[0-9a-f]+$/);
 assert.equal(await decryptCredential({...vaultContext,ciphertext:encrypted.ciphertext,iv:encrypted.iv}),"secret-access-token");
 await assert.rejects(()=>decryptCredential({...vaultContext,userId:"other-user",ciphertext:encrypted.ciphertext,iv:encrypted.iv}));
 const defaults=createDefaultAdapterRegistry({fetchImpl:async()=>({ok:true,status:200,headers:{get:()=>null},text:async()=>"{}"})});
