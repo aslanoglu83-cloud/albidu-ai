@@ -95,3 +95,62 @@ as $$
 $$;
 revoke all on function public.consume_integration_oauth_transaction(text) from public, anon, authenticated;
 grant execute on function public.consume_integration_oauth_transaction(text) to service_role;
+
+-- Serialize OAuth refreshes per connection to prevent rotating refresh-token races.
+create table if not exists public.integration_refresh_locks (
+ connection_id uuid primary key references public.integration_connections(id) on delete cascade,
+ lock_token uuid not null,
+ locked_until timestamptz not null
+);
+alter table public.integration_refresh_locks enable row level security;
+revoke all on public.integration_refresh_locks from public,anon,authenticated;
+grant all on public.integration_refresh_locks to service_role;
+
+create or replace function public.acquire_integration_refresh_lock(
+ p_connection_id uuid,
+ p_lock_token uuid,
+ p_ttl_seconds integer default 30
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare acquired boolean := false;
+begin
+ insert into public.integration_refresh_locks(connection_id,lock_token,locked_until)
+ values (
+   p_connection_id,
+   p_lock_token,
+   now() + make_interval(secs => greatest(10,least(coalesce(p_ttl_seconds,30),120)))
+ )
+ on conflict(connection_id) do update
+   set lock_token = excluded.lock_token,
+       locked_until = excluded.locked_until
+   where public.integration_refresh_locks.locked_until < now()
+ returning true into acquired;
+ return coalesce(acquired,false);
+end;
+$$;
+revoke all on function public.acquire_integration_refresh_lock(uuid,uuid,integer) from public,anon,authenticated;
+grant execute on function public.acquire_integration_refresh_lock(uuid,uuid,integer) to service_role;
+
+create or replace function public.release_integration_refresh_lock(
+ p_connection_id uuid,
+ p_lock_token uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare released boolean := false;
+begin
+ delete from public.integration_refresh_locks
+  where connection_id = p_connection_id and lock_token = p_lock_token
+ returning true into released;
+ return coalesce(released,false);
+end;
+$$;
+revoke all on function public.release_integration_refresh_lock(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.release_integration_refresh_lock(uuid,uuid) to service_role;
