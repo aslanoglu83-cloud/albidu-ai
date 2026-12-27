@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const ui=readFileSync("integrations/ui.js","utf8");
+assert.match(ui,/async function renderMcpPermissions/,"MCP permission UI renderer is required.");
+assert.match(ui,/integrations\.mcp\.manifests\.list/,"UI must load administrator-approved MCP manifests.");
+assert.match(ui,/integrations\.mcp\.grants\.list/,"UI must load grants for the current user and connection.");
+assert.match(ui,/integrations\.mcp\.grants\.update/,"UI must persist grant and revoke operations.");
+assert.match(ui,/if \(enable && !confirm\(/,"Granting an MCP tool must require a separate confirmation.");
+assert.match(ui,/confirmed: enable/,"Explicit confirmation must be sent to the Worker.");
+assert.match(ui,/toggle\.checked = !enable/,"A failed grant/revoke request must restore the previous UI state.");
+assert.match(ui,/connection\.provider_id === "custom-mcp" && connection\.status === "connected"/,"Only active custom MCP connections may expose tool grants.");
+console.log("MCP permission UI contract tests passed.");

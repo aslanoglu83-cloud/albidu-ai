@@ -594,20 +594,23 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         "&user_id=eq." + encodeURIComponent(user.id)
       );
       const connection = Array.isArray(owned) ? owned[0] : null;
-      if (!connection || connection.provider_id !== "custom-mcp" || connection.status !== "connected") {
+      if (!connection || connection.provider_id !== "custom-mcp" ||
+          (grant && connection.status !== "connected")) {
         return json({ error: "Bu MCP bağlantısı hesabına ait değil veya etkin değil." }, 404, cors);
       }
-      const manifestRows = await dbRequest(env,
-        "integration_mcp_manifests?select=manifest_id,approved_tools&manifest_id=eq." +
-        encodeURIComponent(manifestId) + "&status=eq.approved"
-      );
-      const approvedManifest = Array.isArray(manifestRows) ? manifestRows[0] : null;
-      const approvedTools = Array.isArray(approvedManifest?.approved_tools) ? approvedManifest.approved_tools : [];
-      const isApprovedTool = approvedTools.some(item =>
-        typeof item === "string" ? item === toolName : item && item.name === toolName
-      );
-      if (!approvedManifest || !isApprovedTool) {
-        return json({ error: "Bu araç yönetici tarafından onaylanmış araç listesinde bulunmuyor." }, 403, cors);
+      if (grant) {
+        const manifestRows = await dbRequest(env,
+          "integration_mcp_manifests?select=manifest_id,approved_tools&manifest_id=eq." +
+          encodeURIComponent(manifestId) + "&status=eq.approved"
+        );
+        const approvedManifest = Array.isArray(manifestRows) ? manifestRows[0] : null;
+        const approvedTools = Array.isArray(approvedManifest?.approved_tools) ? approvedManifest.approved_tools : [];
+        const isApprovedTool = approvedTools.some(item =>
+          typeof item === "string" ? item === toolName : item && item.name === toolName
+        );
+        if (!approvedManifest || !isApprovedTool) {
+          return json({ error: "Bu araç yönetici tarafından onaylanmış araç listesinde bulunmuyor." }, 403, cors);
+        }
       }
       const permissionId = "mcp:" + manifestId + ":" + toolName;
       await dbRequest(env, "rpc/set_integration_mcp_user_grant", {

@@ -64,6 +64,13 @@
       .integration-connection{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
       .integration-connection small{display:block;color:var(--muted);font-size:11px;margin-top:4px;overflow-wrap:anywhere}
       .integration-note{padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--muted);font-size:11px;line-height:1.6;margin:12px 0}
+      .mcp-permissions{display:grid;gap:8px;margin:10px 0}
+      .mcp-manifest{border:1px solid var(--line);border-radius:11px;padding:11px;background:var(--panel)}
+      .mcp-tool-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+      .mcp-tool-row:first-of-type{margin-top:8px}
+      .mcp-tool-copy{min-width:0}
+      .mcp-tool-copy small{display:block;color:var(--muted);font-size:11px;line-height:1.45;margin-top:3px}
+      .mcp-tool-row input{width:18px;height:18px;accent-color:var(--accent);flex:0 0 auto}
       .integration-alert{padding:10px 12px;border:1px solid #5270a0;border-radius:10px;background:#132747;color:var(--text);font-size:12px;margin:12px 0}
       @media(max-width:520px){.integration-grid{grid-template-columns:1fr}.integration-connection{align-items:flex-start;flex-direction:column}}
     `;
@@ -95,6 +102,78 @@
     actions.append(disconnect);
     item.append(copy, actions);
     container.append(item);
+  }
+
+  async function renderMcpPermissions(connection, container) {
+    const section = make("section", "integration-manifest");
+    section.append(make("h4", "", "MCP araç izinleri · " + (connection.display_name || "Özel MCP")));
+    section.append(make("p", "", "Her araç için ayrı izin verilir. İzni kaldırdığında sonraki çağrılar reddedilir."));
+    const list = make("div", "mcp-permissions");
+    section.append(list);
+    container.append(section);
+    try {
+      const [manifestResult, grantResult] = await Promise.all([
+        api("integrations.mcp.manifests.list"),
+        api("integrations.mcp.grants.list", { connectionId: connection.id })
+      ]);
+      const manifests = Array.isArray(manifestResult.manifests) ? manifestResult.manifests : [];
+      const grants = Array.isArray(grantResult.grants) ? grantResult.grants : [];
+      if (!manifests.length) {
+        list.append(make("div", "workspace-empty", "Yönetici tarafından henüz onaylanmış MCP sunucusu yok."));
+        return;
+      }
+      manifests.forEach(manifest => {
+        const card = make("article", "mcp-manifest");
+        card.append(make("strong", "", manifest.display_name || manifest.manifest_id));
+        const tools = Array.isArray(manifest.approved_tools) ? manifest.approved_tools : [];
+        tools.forEach(entry => {
+          const tool = typeof entry === "string" ? { name: entry, description: "" } : entry;
+          if (!tool || typeof tool.name !== "string") return;
+          const row = make("label", "mcp-tool-row");
+          const copy = make("span", "mcp-tool-copy");
+          copy.append(make("strong", "", tool.name));
+          if (tool.description) copy.append(make("small", "", tool.description));
+          const toggle = make("input");
+          toggle.type = "checkbox";
+          toggle.checked = grants.some(item =>
+            item.manifest_id === manifest.manifest_id &&
+            item.tool_name === tool.name &&
+            item.status === "granted"
+          );
+          toggle.setAttribute("aria-label", tool.name + " MCP izni");
+          toggle.addEventListener("change", async () => {
+            const enable = toggle.checked;
+            if (enable && !confirm(
+              tool.name + " aracına bu bağlantı üzerinden erişim izni veriyorsun. Araç, tanımlı giriş şeması kapsamında harici MCP sunucusuna veri gönderebilir. Onaylıyor musun?"
+            )) {
+              toggle.checked = false;
+              return;
+            }
+            toggle.disabled = true;
+            try {
+              await api("integrations.mcp.grants.update", {
+                connectionId: connection.id,
+                manifestId: manifest.manifest_id,
+                toolName: tool.name,
+                grant: enable,
+                confirmed: enable
+              });
+              setStatus(enable ? tool.name + " için MCP izni verildi." : tool.name + " için MCP izni kaldırıldı.");
+            } catch (error) {
+              toggle.checked = !enable;
+              setStatus(error.message);
+            } finally {
+              toggle.disabled = false;
+            }
+          });
+          row.append(copy, toggle);
+          card.append(row);
+        });
+        list.append(card);
+      });
+    } catch (error) {
+      list.append(make("div", "workspace-empty", "MCP izinleri yüklenemedi: " + error.message));
+    }
   }
 
   async function renderIntegrationWorkspace() {
@@ -147,6 +226,12 @@
       const visibleConnections = connections.filter(item => item.status === "connected" || item.status === "revoked");
       if (!visibleConnections.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok."));
       visibleConnections.forEach(connection => renderConnection(connection, connectionList));
+      const mcpConnections = visibleConnections.filter(connection =>
+        connection.provider_id === "custom-mcp" && connection.status === "connected"
+      );
+      for (const connection of mcpConnections) {
+        await renderMcpPermissions(connection, connectionSection);
+      }
 
       const byProvider = new Map();
       connections.forEach(item => {

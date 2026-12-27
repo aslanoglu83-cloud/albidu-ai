@@ -41,6 +41,7 @@ jobs:
           node integrations/scripts/test-mcp-invocation-gateway.mjs
           node integrations/scripts/test-mcp-admin-review-contracts.mjs
           node integrations/scripts/test-mcp-atomic-mutations.mjs
+          node integrations/scripts/test-mcp-permission-ui.mjs
           node integrations/scripts/test-mcp-api-contracts.mjs
           node --check integrations/scripts/test-mcp-api-contracts.mjs
           node --check integrations/scripts/test-staging-rls.mjs
