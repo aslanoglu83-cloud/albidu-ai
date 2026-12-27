@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {INTEGRATION_CATALOG,getIntegration,listIntegrations} from "../src/catalog.mjs";
-import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect} from "../src/oauth-security.mjs";
+import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect,assertCallbackOriginMatches} from "../src/oauth-security.mjs";
 import {evaluatePermissions,assertSafeToolInvocation} from "../src/permission-policy.mjs";
 import {AdapterRegistry} from "../src/adapter-registry.mjs";
 import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from "../src/oauth-providers.mjs";
@@ -18,6 +18,10 @@ assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:"wrong"
 assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:tx.state,transaction:tx,now:tx.expiresAt+1}).reason,"transaction_expired");
 assert.equal(assertAllowedRedirect("https://app.example.com/oauth/callback",["https://app.example.com/oauth/callback"]),"https://app.example.com/oauth/callback");
 assert.throws(()=>assertAllowedRedirect("https://evil.example/callback",["https://app.example.com/oauth/callback"]));
+assert.equal(assertCallbackOriginMatches("https://worker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"),true);
+assert.throws(()=>assertCallbackOriginMatches("https://attacker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
+assert.throws(()=>assertCallbackOriginMatches("http://worker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
+assert.throws(()=>assertCallbackOriginMatches("https://worker.example.evil/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
 const p=evaluatePermissions({requested:["repo.read.public","repo.contents.write"],granted:["repo.read.public","repo.contents.write"]});
 assert.deepEqual(p.allowed,["repo.read.public"]); assert.equal(p.requiresConfirmation,true);
 assert.throws(()=>assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"]}));
