@@ -4,7 +4,7 @@
 const normalize = value => String(value ?? "")
   .toLocaleLowerCase("tr-TR")
   .normalize("NFD")
-  .replace(/[\\u0300-\\u036f]/g, "")
+  .replace(/[\u0300-\u036f]/g, "")
   .replace(/[ıİ]/g, "i")
   .replace(/ç/g, "c").replace(/ğ/g, "g")
   .replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u")
@@ -18,7 +18,7 @@ const SON_NAME_KEYS = new Set([
 ]);
 
 const INVALID_NAME_VALUES = new Set([
-  "nr", "n r", "na", "n a", "n a name", "n a",
+  "nr", "n r", "na", "n a",
   "unknown", "unknown name", "not known", "not available",
   "not provided", "none", "null", "undefined", "empty",
   "test", "name", "full name", "child name", "son name",
@@ -28,13 +28,11 @@ const INVALID_NAME_VALUES = new Set([
 
 function getUsableName(value) {
   if (typeof value !== "string") return "";
-  const candidate = value.trim().replace(/\\s+/g, " ");
+  const candidate = value.trim().replace(/\s+/g, " ");
   if (!candidate || candidate.length > 120) return "";
   const normalized = normalize(candidate);
   if (!normalized || INVALID_NAME_VALUES.has(normalized)) return "";
-  if (!/[a-z]/i.test(candidate)) return "";
-  // Extraction artifacts and one-character fragments are not acceptable names.
-  if (candidate.length < 2 || /^[^\\p{L}]+$/u.test(candidate)) return "";
+  if (!/\p{L}/u.test(candidate)) return "";
   return candidate;
 }
 
