@@ -5,6 +5,7 @@ import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
 import { createDefaultAdapterRegistry } from "../../integrations/src/default-registry.mjs";
 import { createIntegrationGateway } from "../../integrations/src/integration-gateway.mjs";
+import { validateMcpServerManifest } from "../../integrations/src/untrusted-extension-manifests.mjs";
 import { revokeOAuthToken } from "../../integrations/src/oauth-revocation.mjs";
 
 const PROVIDER_NAMES = Object.freeze({
@@ -347,7 +348,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
   }
 }
 
-export async function handleIntegrationsApi({ request, env, user, body, cors = {} }) {
+export async function handleIntegrationsApi({ request, env, user, body, cors = {}, isAdmin = false }) {
   const action = String(body?.action || "");
   try {
     if (action === "integrations.catalog") {
@@ -507,6 +508,64 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       // Remove the now-revoked metadata row after the audit event is durable.
       await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(user.id), { method: "DELETE" });
       return json({ success: true, disconnected: true, providerRevocation }, 200, cors);
+    }
+    if (action === "integrations.mcp.manifests.review") {
+      if (isAdmin !== true) return json({ error: "Bu işlem yönetici yetkisi gerektirir." }, 403, cors);
+      const allowedHosts = String(env.MCP_ALLOWED_HOSTS || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+      if (!allowedHosts.length) return json({ error: "MCP sunucu alan adı izin listesi yapılandırılmadı." }, 503, cors);
+      const requestedStatus = String(body.status || "");
+      if (!["pending", "approved", "rejected", "disabled"].includes(requestedStatus)) {
+        return json({ error: "MCP inceleme durumu geçersiz." }, 400, cors);
+      }
+      const validated = validateMcpServerManifest(body.manifest, { allowedHosts });
+      const requestedTools = Array.isArray(body.approvedTools) ? body.approvedTools : [];
+      if (requestedTools.length > 40 || requestedTools.some(name => typeof name !== "string")) {
+        return json({ error: "Onaylanacak MCP araç listesi geçersiz." }, 400, cors);
+      }
+      const uniqueTools = [...new Set(requestedTools)];
+      if (uniqueTools.length !== requestedTools.length ||
+          uniqueTools.some(name => !validated.tools.some(tool => tool.name === name))) {
+        return json({ error: "Yalnızca manifestte tanımlı araçlar onaylanabilir." }, 400, cors);
+      }
+      if (requestedStatus === "approved" && !uniqueTools.length) {
+        return json({ error: "Onay için en az bir araç seçilmelidir." }, 400, cors);
+      }
+      const approvedTools = requestedStatus === "approved"
+        ? validated.tools.filter(tool => uniqueTools.includes(tool.name))
+        : [];
+      const reviewedAt = requestedStatus === "pending" ? null : new Date().toISOString();
+      const reviewedBy = requestedStatus === "pending" ? null : user.email;
+      const saved = await dbRequest(env,
+        "integration_mcp_manifests?on_conflict=manifest_id",
+        {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify({
+            manifest_id: validated.id,
+            display_name: validated.name,
+            endpoint: validated.endpoint,
+            status: requestedStatus,
+            manifest: validated,
+            approved_tools: approvedTools,
+            reviewed_by: reviewedBy,
+            reviewed_at: reviewedAt,
+            updated_at: new Date().toISOString()
+          })
+        }
+      );
+      await recordAudit(env, {
+        user_id: user.id,
+        provider_id: "custom-mcp",
+        action: "mcp.manifest.review",
+        outcome: "success",
+        safe_metadata: {
+          manifest_id: validated.id,
+          status: requestedStatus,
+          approved_tool_count: approvedTools.length,
+          administrator: true
+        }
+      });
+      return json({ success: true, manifest: Array.isArray(saved) ? saved[0] || null : null }, 200, cors);
     }
     if (action === "integrations.mcp.manifests.list") {
       const rows = await dbRequest(env,

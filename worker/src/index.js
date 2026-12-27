@@ -594,7 +594,8 @@ export default {
           env,
           user: authenticatedUser,
           body,
-          cors
+          cors,
+          isAdmin
         });
       }
 
