@@ -70,6 +70,8 @@ async function createTestUser(label, suffix, cleanupIds) {
 const suffix = randomUUID();
 const createdUsers = [];
 let connectionId = null;
+let mcpConnectionId = null;
+const manifestIds = [];
 
 try {
   const userA = await createTestUser("a", suffix, createdUsers);
@@ -93,6 +95,107 @@ try {
     throw new Error("Could not create staging-only RLS fixture (HTTP " + createdConnection.status + ").");
   }
   connectionId = createdConnection.data[0].id;
+
+  const manifestId = "staging-" + suffix;
+  manifestIds.push(manifestId);
+  const approvedManifest = await request("/rest/v1/integration_mcp_manifests", {
+    method: "POST",
+    body: {
+      manifest_id: manifestId,
+      display_name: "Staging MCP RLS test",
+      endpoint: "https://mcp.example.org/api",
+      status: "approved",
+      manifest: {
+        version: "1", id: manifestId, name: "Staging MCP RLS test",
+        endpoint: "https://mcp.example.org/api",
+        tools: [{ name: "test_tool", description: "RLS fixture", inputSchema: { type: "object", properties: {}, additionalProperties: false } }]
+      },
+      approved_tools: [{ name: "test_tool", description: "RLS fixture", inputSchema: { type: "object", properties: {}, additionalProperties: false } }],
+      reviewed_by: "staging-security-test",
+      reviewed_at: new Date().toISOString()
+    }
+  });
+  if (!approvedManifest.ok) throw new Error("Could not create approved MCP manifest fixture (HTTP " + approvedManifest.status + ").");
+
+  const createdMcpConnection = await request("/rest/v1/integration_connections?select=id", {
+    method: "POST",
+    body: {
+      user_id: userA.id,
+      provider_id: "custom-mcp",
+      display_name: "AlBiDu staging MCP RLS test",
+      status: "connected",
+      granted_permissions: ["mcp:" + manifestId + ":test_tool"],
+      provider_scopes: [],
+      provider_account_ref: "staging-mcp-" + suffix,
+      connected_at: new Date().toISOString()
+    },
+    prefer: "return=representation"
+  });
+  if (!createdMcpConnection.ok || !Array.isArray(createdMcpConnection.data) || !createdMcpConnection.data[0]?.id) {
+    throw new Error("Could not create staging MCP connection fixture (HTTP " + createdMcpConnection.status + ").");
+  }
+  mcpConnectionId = createdMcpConnection.data[0].id;
+
+  const createdGrant = await request("/rest/v1/integration_mcp_user_grants", {
+    method: "POST",
+    body: {
+      user_id: userA.id,
+      connection_id: mcpConnectionId,
+      provider_id: "custom-mcp",
+      manifest_id: manifestId,
+      tool_name: "test_tool",
+      permission_id: "mcp:" + manifestId + ":test_tool",
+      status: "granted",
+      granted_at: new Date().toISOString()
+    }
+  });
+  if (!createdGrant.ok) throw new Error("Could not create staging MCP grant fixture (HTTP " + createdGrant.status + ").");
+
+  const ownMcpGrant = await request(
+    "/rest/v1/integration_mcp_user_grants?select=id,user_id,connection_id,manifest_id,tool_name,status&manifest_id=eq." + encodeURIComponent(manifestId),
+    { token: userA.accessToken, apiKey: anonKey }
+  );
+  assert.equal(ownMcpGrant.status, 200);
+  assert.equal(ownMcpGrant.data?.length, 1, "User A must see own MCP tool grant.");
+
+  const crossUserMcpGrant = await request(
+    "/rest/v1/integration_mcp_user_grants?select=id,user_id&manifest_id=eq." + encodeURIComponent(manifestId),
+    { token: userB.accessToken, apiKey: anonKey }
+  );
+  assert.equal(crossUserMcpGrant.status, 200);
+  assert.deepEqual(crossUserMcpGrant.data, [], "User B must not see User A's MCP grant.");
+
+  const approvedManifestRead = await request(
+    "/rest/v1/integration_mcp_manifests?select=manifest_id,status&manifest_id=eq." + encodeURIComponent(manifestId),
+    { token: userA.accessToken, apiKey: anonKey }
+  );
+  assert.equal(approvedManifestRead.status, 200);
+  assert.equal(approvedManifestRead.data?.length, 1, "Authenticated users may read approved manifests.");
+
+  const forgedMcpGrant = await request("/rest/v1/integration_mcp_user_grants", {
+    method: "POST", token: userA.accessToken, apiKey: anonKey,
+    body: {
+      user_id: userA.id, connection_id: mcpConnectionId, provider_id: "custom-mcp",
+      manifest_id: manifestId, tool_name: "forged_tool",
+      permission_id: "mcp:" + manifestId + ":forged_tool", status: "granted"
+    }
+  });
+  expectDenied(forgedMcpGrant, "Client-side MCP grant insert");
+
+  const forgedMcpGrantUpdate = await request(
+    "/rest/v1/integration_mcp_user_grants?manifest_id=eq." + encodeURIComponent(manifestId),
+    { method: "PATCH", token: userA.accessToken, apiKey: anonKey, body: { status: "revoked" } }
+  );
+  expectDenied(forgedMcpGrantUpdate, "Client-side MCP grant mutation");
+
+  const forgedManifest = await request("/rest/v1/integration_mcp_manifests", {
+    method: "POST", token: userA.accessToken, apiKey: anonKey,
+    body: {
+      manifest_id: "forged-" + suffix, display_name: "Forged", endpoint: "https://mcp.example.org/api",
+      status: "approved", manifest: {}, approved_tools: []
+    }
+  });
+  expectDenied(forgedManifest, "Client-side MCP manifest insert");
 
   const ownRead = await request(
     "/rest/v1/integration_connections?select=id,user_id&id=eq." + encodeURIComponent(connectionId),
@@ -161,8 +264,15 @@ try {
   assert.equal(serviceRead.status, 200, "Service role must retain backend access.");
   assert.equal(serviceRead.data?.length, 1);
 
-  console.log("Staging RLS security tests passed: user isolation, mutation denial, credential/OAuth/lock secrecy, audit protection and service-role access.");
+  console.log("Staging RLS security tests passed: connection and MCP grant isolation, approved-manifest visibility, client mutation denial, credential/OAuth/lock secrecy, audit protection and service-role access.");
 } finally {
+  if (mcpConnectionId) {
+    await request("/rest/v1/integration_mcp_user_grants?connection_id=eq." + encodeURIComponent(mcpConnectionId), { method: "DELETE" });
+    await request("/rest/v1/integration_connections?id=eq." + encodeURIComponent(mcpConnectionId), { method: "DELETE" });
+  }
+  for (const manifestId of manifestIds) {
+    await request("/rest/v1/integration_mcp_manifests?manifest_id=eq." + encodeURIComponent(manifestId), { method: "DELETE" });
+  }
   if (connectionId) {
     await request("/rest/v1/integration_connections?id=eq." + encodeURIComponent(connectionId), { method: "DELETE" });
   }

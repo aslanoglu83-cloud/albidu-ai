@@ -43,6 +43,7 @@ jobs:
           node integrations/scripts/test-mcp-atomic-mutations.mjs
           node integrations/scripts/test-mcp-permission-ui.mjs
           node integrations/scripts/test-mcp-api-contracts.mjs
+          node integrations/scripts/test-mcp-staging-rls-contracts.mjs
           node --check integrations/scripts/test-mcp-api-contracts.mjs
           node --check integrations/scripts/test-staging-rls.mjs
           node --check integrations/scripts/test-untrusted-extension-manifests.mjs
