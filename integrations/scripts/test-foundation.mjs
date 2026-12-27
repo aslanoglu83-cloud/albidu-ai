@@ -64,6 +64,17 @@ await assert.rejects(()=>gateway.invoke({userId:"user-2",connectionId:"conn-1",p
 assert.equal(audit.length,2);
 assert.equal(audit[0].outcome,"success");
 assert.equal(audit[1].outcome,"failure");
+let refreshCalled=false;
+const refreshingGateway=createIntegrationGateway({
+ registry:gatewayRegistry,
+ loadConnection:async({userId,connectionId})=>({id:connectionId,user_id:userId,provider_id:"github",status:"connected",granted_permissions:["repo.read"]}),
+ loadCredential:async()=>({access_token_ciphertext:"old-cipher",access_token_iv:"iv",encryption_key_version:"v1",token_expires_at:"2000-01-01T00:00:00.000Z"}),
+ refreshCredential:async({row})=>{refreshCalled=true;return {...row,access_token_ciphertext:"new-cipher",token_expires_at:null};},
+ decryptCredential:async({ciphertext})=>ciphertext==="new-cipher"?"fresh-access-token":"stale-access-token",
+ recordAudit:async()=>{}
+});
+assert.deepEqual(await refreshingGateway.invoke({userId:"user-1",connectionId:"conn-2",providerId:"github",toolName:"get_repository"}),{userId:"user-1",token:"fresh-access-token"});
+assert.equal(refreshCalled,true);
 const rawKey=crypto.getRandomValues(new Uint8Array(32));
 const keyBase64=btoa(String.fromCharCode(...rawKey));
 const vaultContext={keyBase64,keyVersion:"v1",userId:"user-1",connectionId:"connection-1",providerId:"github",tokenKind:"access"};
