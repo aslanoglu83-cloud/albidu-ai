@@ -45,3 +45,23 @@ export function assertGrantedScopes(requestedScopes,grantedScopes) {
  if(missing.length||unexpected.length) throw new Error("Provider OAuth scopes do not exactly match the approved permission request.");
  return true;
 }
+
+export function readOAuthCallbackParams(requestUrl) {
+ let url;
+ try { url = new URL(requestUrl); }
+ catch { return { ok:false, reason:"invalid_callback" }; }
+ if (url.searchParams.has("error")) {
+  if (url.searchParams.getAll("error").length !== 1 || url.searchParams.has("code")) {
+   return { ok:false, reason:"invalid_callback" };
+  }
+  return { ok:false, reason:"provider_denied" };
+ }
+ const codes = url.searchParams.getAll("code");
+ const states = url.searchParams.getAll("state");
+ if (codes.length !== 1 || states.length !== 1) return { ok:false, reason:"invalid_callback" };
+ const code = codes[0], state = states[0];
+ if (code.length < 4 || code.length > 2048 || state.length < 32 || state.length > 128) {
+  return { ok:false, reason:"invalid_callback" };
+ }
+ return { ok:true, code, state };
+}
