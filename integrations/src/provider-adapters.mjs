@@ -58,7 +58,9 @@ export function createGoogleWorkspaceAdapter(options={}) {
   discoverTools:async()=>["get_profile","search_gmail","get_gmail_message","list_drive_files","list_calendar_events"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"Google Workspace"), headers={Authorization:"Bearer "+token};
-   if(toolName==="get_profile") return request("https://www.googleapis.com/oauth2/v3/userinfo",{headers});\n   if(toolName==="search_gmail") { const q=String(input.query||"").trim(); if(!q||q.length>300) throw new Error("A Gmail search query (1–300 characters) is required."); return request("https://gmail.googleapis.com/gmail/v1/users/me/messages?q="+encodeURIComponent(q)+"&maxResults="+safeLimit(input.limit,20,100),{headers}); }\n   if(toolName==="get_gmail_message") { const id=String(input.messageId||""); if(!/^[A-Za-z0-9_-]{5,200}$/.test(id)) throw new Error("Invalid Gmail message identifier."); return request("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+encodeURIComponent(id)+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date",{headers}); }
+   if(toolName==="get_profile") return request("https://www.googleapis.com/oauth2/v3/userinfo",{headers});
+   if(toolName==="search_gmail") { const q=String(input.query||"").trim(); if(!q||q.length>300) throw new Error("A Gmail search query (1–300 characters) is required."); return request("https://gmail.googleapis.com/gmail/v1/users/me/messages?q="+encodeURIComponent(q)+"&maxResults="+safeLimit(input.limit,20,100),{headers}); }
+   if(toolName==="get_gmail_message") { const id=String(input.messageId||""); if(!/^[A-Za-z0-9_-]{5,200}$/.test(id)) throw new Error("Invalid Gmail message identifier."); return request("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+encodeURIComponent(id)+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date",{headers}); }
    if(toolName==="list_drive_files") return request("https://www.googleapis.com/drive/v3/files?pageSize="+safeLimit(input.limit,20,100)+"&orderBy=modifiedTime desc&fields=files(id,name,mimeType,modifiedTime,webViewLink)",{headers});
    if(toolName==="list_calendar_events") return request("https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults="+safeLimit(input.limit,20,100)+"&singleEvents=true&orderBy=startTime",{headers});
    throw new Error("Unsupported Google Workspace tool.");
@@ -152,7 +154,8 @@ export function createSupabaseAdapter(options={}) {
   }
  });
 }
-\nexport function createPubMedAdapter(options={}) {
+
+export function createPubMedAdapter(options={}) {
  return makeAdapter({id:"pubmed",...options,
   health:async request=>{await request("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/einfo.fcgi?db=pubmed&retmode=json");return {ok:true};},
   discoverTools:async()=>["search_literature","fetch_record"],
