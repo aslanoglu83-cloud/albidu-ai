@@ -668,12 +668,19 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
           return result?.success === true;
         }
       });
+      const input = body.input === undefined ? {} : body.input;
+      if (!input || typeof input !== "object" || Array.isArray(input)) {
+        return json({ error: "Eklenti girdisi nesne biçiminde olmalı." }, 400, cors);
+      }
+      if (JSON.stringify(input).length > 12000) {
+        return json({ error: "Eklenti girdisi 12 KB sınırını aşıyor." }, 413, cors);
+      }
       const result = await gateway.invoke({
         userId: user.id,
         connectionId: body.connectionId,
         providerId: body.providerId,
         toolName: body.toolName,
-        input: body.input || {}
+        input
       });
       return json({ success: true, result }, 200, cors);
     }
