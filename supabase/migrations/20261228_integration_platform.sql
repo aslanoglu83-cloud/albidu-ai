@@ -99,7 +99,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $$
 declare recent_count integer;
 begin
  if p_expires_at <= now() or p_expires_at > now() + interval '15 minutes' then
@@ -125,7 +125,7 @@ begin
  );
  return true;
 end;
-$;
+$$;
 revoke all on function public.create_integration_oauth_transaction(uuid,uuid,text,text,bytea,bytea,text,text,timestamptz) from public,anon,authenticated;
 grant execute on function public.create_integration_oauth_transaction(uuid,uuid,text,text,bytea,bytea,text,text,timestamptz) to service_role;
 
