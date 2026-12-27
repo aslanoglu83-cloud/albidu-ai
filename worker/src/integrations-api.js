@@ -462,7 +462,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
             body: JSON.stringify({
               p_connection_id: connectionId,
               p_lock_token: lockToken,
-              p_ttl_seconds: 60
+              p_ttl_seconds: 120
             })
           });
           const lockAcquired = lockResult === true || (Array.isArray(lockResult) && lockResult[0] === true);
