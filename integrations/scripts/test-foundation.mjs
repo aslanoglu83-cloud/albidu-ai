@@ -42,6 +42,12 @@ const exchanged=await exchangeOAuthCode({
 });
 assert.equal(exchanged.accessToken,"gho_mock_token_12345");
 assert.match(tokenExchangeBody,/code_verifier=/);
+const scopeOmitted=await exchangeOAuthCode({
+ providerId:"github",code:"authorization-code",expectedState:oauthTx.state,receivedState:oauthTx.state,
+ transaction:oauthTx,clientId:"github-client",
+ fetchImpl:async()=>({ok:true,status:200,text:async()=>JSON.stringify({access_token:"gho_mock_token_12345",token_type:"bearer"})})
+});
+assert.deepEqual(scopeOmitted.scope,[]);
 await assert.rejects(()=>exchangeOAuthCode({providerId:"github",code:"authorization-code",expectedState:"expected",receivedState:"attacker",transaction:oauthTx,clientId:"x",fetchImpl:async()=>{throw new Error("must not call");}}));
 const gatewayRegistry=new AdapterRegistry();
 gatewayRegistry.register({id:"github",health:async()=>({ok:false}),discoverTools:async()=>["get_repository"],invoke:async({context})=>({userId:context.userId,token:context.credentials.accessToken})});
