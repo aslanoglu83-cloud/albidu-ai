@@ -5,6 +5,7 @@ import {evaluatePermissions,assertSafeToolInvocation} from "../src/permission-po
 import {AdapterRegistry} from "../src/adapter-registry.mjs";
 import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from "../src/oauth-providers.mjs";
 import {createDefaultAdapterRegistry} from "../src/default-registry.mjs";
+import {encryptCredential,decryptCredential} from "../src/credential-vault.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
@@ -30,6 +31,13 @@ registry.register({id:"mock-provider",health:async()=>({ok:true}),discoverTools:
 assert.deepEqual(await registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"mock.ping",input:{},context:{userId:"user-1",grantedPermissions:["mock.ping"]}}),{toolName:"ping",ok:true});
 assert.throws(()=>registry.register({id:"broken"}));
 await assert.rejects(()=>registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"admin.delete",input:{},context:{userId:"user-1",grantedPermissions:[]}}));
+const rawKey=crypto.getRandomValues(new Uint8Array(32));
+const keyBase64=btoa(String.fromCharCode(...rawKey));
+const vaultContext={keyBase64,keyVersion:"v1",userId:"user-1",connectionId:"connection-1",providerId:"github",tokenKind:"access"};
+const encrypted=await encryptCredential({...vaultContext,plaintext:"secret-access-token"});
+assert.match(encrypted.ciphertext,/^\\\\x[0-9a-f]+$/);
+assert.equal(await decryptCredential({...vaultContext,ciphertext:encrypted.ciphertext,iv:encrypted.iv}),"secret-access-token");
+await assert.rejects(()=>decryptCredential({...vaultContext,userId:"other-user",ciphertext:encrypted.ciphertext,iv:encrypted.iv}));
 const defaults=createDefaultAdapterRegistry({fetchImpl:async()=>({ok:true,status:200,headers:{get:()=>null},text:async()=>"{}"})});
 assert.deepEqual(defaults.list(),["cloudflare","dropbox","firecrawl","github","google-workspace","pubmed","slack","supabase"]);
 assert.equal((await defaults.get("github").health()).connected,false);
