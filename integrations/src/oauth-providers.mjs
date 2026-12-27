@@ -11,7 +11,7 @@ export const OAUTH_PROVIDERS = Object.freeze({
  github: {
   authorizationEndpoint:"https://github.com/login/oauth/authorize",
   tokenEndpoint:"https://github.com/login/oauth/access_token",
-  scopes:["read:user","user:email","repo:status","public_repo"],
+  scopes:["read:user","user:email"],
   pkce:"S256"
  },
  slack: {
