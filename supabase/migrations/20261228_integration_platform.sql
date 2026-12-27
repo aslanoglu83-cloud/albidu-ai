@@ -23,6 +23,7 @@ create policy integration_connections_select_own on public.integration_connectio
 drop policy if exists integration_connections_insert_own on public.integration_connections;
 drop policy if exists integration_connections_update_own on public.integration_connections;
 drop policy if exists integration_connections_delete_own on public.integration_connections;
+revoke all on public.integration_connections from public,anon,authenticated;
 grant select on public.integration_connections to authenticated;
 grant all on public.integration_connections to service_role;
 
@@ -75,7 +76,7 @@ create index if not exists integration_audit_user_time_idx on public.integration
 alter table public.integration_audit_log enable row level security;
 drop policy if exists integration_audit_select_own on public.integration_audit_log;
 create policy integration_audit_select_own on public.integration_audit_log for select to authenticated using(user_id=auth.uid());
-revoke insert,update,delete on public.integration_audit_log from anon,authenticated;
+revoke all on public.integration_audit_log from public,anon,authenticated;
 grant select on public.integration_audit_log to authenticated;
 grant all on public.integration_audit_log to service_role;
 
