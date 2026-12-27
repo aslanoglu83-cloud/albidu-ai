@@ -27,6 +27,8 @@ const cases = [
   ["광합성이란 무엇인가", true, "factual_question"],
   ["Lütfen bu metni İngilizceye çevir.", false, "creative_transformation"],
   ["Bana kısa bir e-posta yaz.", false, "creative_transformation"],
+  ["Bir görsel oluşturabilir misin?", false, "creative_transformation"],
+  ["Create an image for me?", false, "creative_transformation"],
   ["Akademik kaynaklarla fotosentezi araştır.", true, "explicit_research"],
   ["Kaynak kodu yazabilir misin?", false, "creative_transformation"],
   ["Compare current inflation in Türkiye and Germany.", true, "fresh_or_high_impact"],
