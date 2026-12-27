@@ -1,6 +1,6 @@
 import { INTEGRATION_CATALOG } from "../../integrations/src/catalog.mjs";
 import { OAUTH_PROVIDERS, buildAuthorizationUrl } from "../../integrations/src/oauth-providers.mjs";
-import { createOAuthTransaction, assertAllowedRedirect } from "../../integrations/src/oauth-security.mjs";
+import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches } from "../../integrations/src/oauth-security.mjs";
 import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
 import { createDefaultAdapterRegistry } from "../../integrations/src/default-registry.mjs";
@@ -251,17 +251,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
     const providerId = transactionRow.provider_id;
     auditContext = { userId: transactionRow.user_id, providerId };
     if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) throw new Error("Unsupported OAuth provider.");
-    const callbackUrl = new URL(request.url);
-    const storedRedirect = new URL(transactionRow.redirect_uri);
-    if (
-      callbackUrl.protocol !== "https:" ||
-      callbackUrl.origin !== storedRedirect.origin ||
-      callbackUrl.pathname !== storedRedirect.pathname ||
-      callbackUrl.search ||
-      callbackUrl.hash
-    ) {
-      throw new Error("OAuth callback origin or path does not match the original transaction.");
-    }
+    assertCallbackOriginMatches(request.url, transactionRow.redirect_uri);
     const keyBase64 = requireEncryptionKey(env);
     const verifier = await decryptCredential({
       ciphertext: transactionRow.code_verifier_ciphertext,
