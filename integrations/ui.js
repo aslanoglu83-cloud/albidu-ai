@@ -86,24 +86,32 @@
   function renderConnection(connection, container) {
     const item = make("div", "integration-connection");
     const copy = make("div");
+    const isMcp = connection.provider_id === "custom-mcp";
     copy.append(make("strong", "", connection.display_name || connection.provider_id));
     const statusText = connection.status === "connected"
       ? "Bağlı"
-      : connection.status === "pending"
+      : connection.status === "pending" && isMcp
         ? "Kayıtlı · ağ güvenliği doğrulaması bekliyor; araç çağrıları kapalı"
         : connection.status === "revoked"
           ? "İptal edildi · temizlik bekliyor"
           : "Bağlantı etkin değil";
     copy.append(make("small", "", "Durum: " + statusText));
     const actions = make("div");
-    const disconnect = make("button", "", connection.status === "revoked" ? "Temizliği tamamla" : "Kaydı kaldır");
+    const disconnect = make("button", "", connection.status === "connected" ? "Bağlantıyı kaldır" : connection.status === "revoked" ? "Temizliği tamamla" : "Kaydı kaldır");
     disconnect.type = "button";
     disconnect.addEventListener("click", async () => {
-      if (!confirm("Bu MCP bağlantı kaydını AlBiDu hesabından kaldırmak istiyor musun?")) return;
+      const prompt = isMcp
+        ? "Bu MCP bağlantı kaydını AlBiDu hesabından kaldırmak istiyor musun?"
+        : "Bu AlBiDu bağlantısını kaldırmak ve saklanan erişim belirtecini silmek istiyor musun?";
+      if (!confirm(prompt)) return;
       disconnect.disabled = true;
       try {
-        await api("integrations.connections.disconnect", { connectionId: connection.id });
-        setStatus(connection.display_name + " bağlantı kaydı AlBiDu'dan kaldırıldı.");
+        const result = await api("integrations.connections.disconnect", { connectionId: connection.id });
+        setStatus(result.providerRevocation === "confirmed"
+          ? connection.display_name + " bağlantısı kaldırıldı; sağlayıcı erişimi de iptal edildi."
+          : isMcp
+            ? connection.display_name + " bağlantı kaydı AlBiDu'dan kaldırıldı."
+            : connection.display_name + " AlBiDu'dan kaldırıldı. Sağlayıcı tarafındaki erişim iptali doğrulanamadı; sağlayıcı hesabının güvenlik ayarlarını da kontrol et.");
         await renderIntegrationWorkspace();
       } catch (error) {
         disconnect.disabled = false;
