@@ -230,6 +230,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
 
   let consumed = false;
   let connectionIdToRollback = null;
+  let auditContext = null;
   try {
     const stateHash = await sha256(state);
     const rows = await dbRequest(env, "rpc/consume_integration_oauth_transaction", {
@@ -242,6 +243,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
     }
     consumed = true;
     const providerId = transactionRow.provider_id;
+    auditContext = { userId: transactionRow.user_id, providerId };
     if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) throw new Error("Unsupported OAuth provider.");
     const keyBase64 = requireEncryptionKey(env);
     const verifier = await decryptCredential({
@@ -289,6 +291,20 @@ export async function handleIntegrationOAuthCallback(request, env) {
         await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionIdToRollback), { method: "DELETE" });
       } catch (cleanupError) {
         console.error("INTEGRATION_OAUTH_ROLLBACK_FAILED", String(cleanupError?.message || cleanupError));
+      }
+    }
+    if (auditContext) {
+      try {
+        await recordAudit(env, {
+          user_id: auditContext.userId,
+          connection_id: connectionIdToRollback,
+          provider_id: auditContext.providerId,
+          action: "oauth.connect",
+          outcome: "failure",
+          safe_metadata: { transaction_consumed: consumed }
+        });
+      } catch (auditError) {
+        console.error("INTEGRATION_OAUTH_FAILURE_AUDIT_FAILED", String(auditError?.message || auditError));
       }
     }
     console.error("INTEGRATION_OAUTH_CALLBACK_FAILED", String(error?.message || error), { consumed });
