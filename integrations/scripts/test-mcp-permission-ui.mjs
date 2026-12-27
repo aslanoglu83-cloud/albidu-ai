@@ -8,5 +8,8 @@ assert.match(ui,/integrations\.mcp\.grants\.update/,"UI must persist grant and r
 assert.match(ui,/if \(enable && !confirm\(/,"Granting an MCP tool must require a separate confirmation.");
 assert.match(ui,/confirmed: enable/,"Explicit confirmation must be sent to the Worker.");
 assert.match(ui,/toggle\.checked = !enable/,"A failed grant/revoke request must restore the previous UI state.");
+assert.match(ui,/const orphanedGrants = grants\.filter/,"Stale grants must remain visible after an administrator withdraws approval.");
+assert.match(ui,/grant: false,[\s\S]*?confirmed: false/,"Stale MCP grants must have a revoke-only cleanup path.");
+assert.match(ui,/eski izin temizlendi/,"The UI must report successful stale-grant cleanup.");
 assert.match(ui,/connection\.provider_id === "custom-mcp" && connection\.status === "connected"/,"Only active custom MCP connections may expose tool grants.");
 console.log("MCP permission UI contract tests passed.");

@@ -120,7 +120,6 @@
       const grants = Array.isArray(grantResult.grants) ? grantResult.grants : [];
       if (!manifests.length) {
         list.append(make("div", "workspace-empty", "Yönetici tarafından henüz onaylanmış MCP sunucusu yok."));
-        return;
       }
       manifests.forEach(manifest => {
         const card = make("article", "mcp-manifest");
@@ -169,6 +168,52 @@
           row.append(copy, toggle);
           card.append(row);
         });
+        list.append(card);
+      });
+
+      // Keep removed/disabled approvals visible so users can revoke stale grants.
+      const orphanedGrants = grants.filter(grant =>
+        grant.status === "granted" &&
+        !manifests.some(manifest =>
+          manifest.manifest_id === grant.manifest_id &&
+          (Array.isArray(manifest.approved_tools) ? manifest.approved_tools : []).some(entry =>
+            (typeof entry === "string" ? entry : entry?.name) === grant.tool_name
+          )
+        )
+      );
+      orphanedGrants.forEach(grant => {
+        const card = make("article", "mcp-manifest");
+        card.append(make("strong", "", grant.manifest_id + " · eski izin"));
+        card.append(make("p", "", "Bu sunucu veya araç artık yönetici onaylı listede değil. Çağrılar reddedilir; burada yalnızca eski izni kaldırabilirsin."));
+        const row = make("label", "mcp-tool-row");
+        const copy = make("span", "mcp-tool-copy");
+        copy.append(make("strong", "", grant.tool_name));
+        copy.append(make("small", "", "Eski izin · yalnızca kaldırılabilir"));
+        const toggle = make("input");
+        toggle.type = "checkbox";
+        toggle.checked = true;
+        toggle.setAttribute("aria-label", grant.tool_name + " eski MCP iznini kaldır");
+        toggle.addEventListener("change", async () => {
+          if (toggle.checked) return;
+          toggle.disabled = true;
+          try {
+            await api("integrations.mcp.grants.update", {
+              connectionId: connection.id,
+              manifestId: grant.manifest_id,
+              toolName: grant.tool_name,
+              grant: false,
+              confirmed: false
+            });
+            toggle.checked = false;
+            setStatus(grant.tool_name + " için eski MCP izni temizlendi.");
+          } catch (error) {
+            toggle.checked = true;
+            toggle.disabled = false;
+            setStatus(error.message);
+          }
+        });
+        row.append(copy, toggle);
+        card.append(row);
         list.append(card);
       });
     } catch (error) {
