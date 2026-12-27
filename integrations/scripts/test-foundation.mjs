@@ -6,6 +6,7 @@ import {AdapterRegistry} from "../src/adapter-registry.mjs";
 import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from "../src/oauth-providers.mjs";
 import {createDefaultAdapterRegistry} from "../src/default-registry.mjs";
 import {encryptCredential,decryptCredential} from "../src/credential-vault.mjs";
+import {exchangeOAuthCode} from "../src/oauth-broker.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
@@ -31,6 +32,16 @@ registry.register({id:"mock-provider",health:async()=>({ok:true}),discoverTools:
 assert.deepEqual(await registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"mock.ping",input:{},context:{userId:"user-1",grantedPermissions:["mock.ping"]}}),{toolName:"ping",ok:true});
 assert.throws(()=>registry.register({id:"broken"}));
 await assert.rejects(()=>registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"admin.delete",input:{},context:{userId:"user-1",grantedPermissions:[]}}));
+const oauthTx=await createOAuthTransaction({providerId:"github",redirectUri:"https://app.example.com/oauth/callback",redirectAllowlist:["https://app.example.com/oauth/callback"]});
+let tokenExchangeBody="";
+const exchanged=await exchangeOAuthCode({
+ providerId:"github",code:"authorization-code",expectedState:oauthTx.state,receivedState:oauthTx.state,
+ transaction:oauthTx,clientId:"github-client",clientSecret:"server-secret",
+ fetchImpl:async(url,init)=>{tokenExchangeBody=init.body;return {ok:true,status:200,text:async()=>JSON.stringify({access_token:"gho_mock_token_12345",token_type:"bearer",scope:"read:user public_repo"})};}
+});
+assert.equal(exchanged.accessToken,"gho_mock_token_12345");
+assert.match(tokenExchangeBody,/code_verifier=/);
+await assert.rejects(()=>exchangeOAuthCode({providerId:"github",code:"authorization-code",expectedState:"expected",receivedState:"attacker",transaction:oauthTx,clientId:"x",fetchImpl:async()=>{throw new Error("must not call");}}));
 const rawKey=crypto.getRandomValues(new Uint8Array(32));
 const keyBase64=btoa(String.fromCharCode(...rawKey));
 const vaultContext={keyBase64,keyVersion:"v1",userId:"user-1",connectionId:"connection-1",providerId:"github",tokenKind:"access"};
