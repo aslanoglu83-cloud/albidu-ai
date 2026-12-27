@@ -7,6 +7,7 @@ import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from 
 import {createDefaultAdapterRegistry} from "../src/default-registry.mjs";
 import {encryptCredential,decryptCredential} from "../src/credential-vault.mjs";
 import {exchangeOAuthCode} from "../src/oauth-broker.mjs";
+import {revokeOAuthToken} from "../src/oauth-revocation.mjs";
 import {createIntegrationGateway} from "../src/integration-gateway.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
@@ -81,6 +82,35 @@ const refreshingGateway=createIntegrationGateway({
 });
 assert.deepEqual(await refreshingGateway.invoke({userId:"user-1",connectionId:"conn-2",providerId:"github",toolName:"get_repository"}),{userId:"user-1",token:"fresh-access-token"});
 assert.equal(refreshCalled,true);
+let googleRevokeRequest;
+const googleRevoked=await revokeOAuthToken({
+ providerId:"google-workspace",accessToken:"google-access",refreshToken:"google-refresh",
+ fetchImpl:async(url,init)=>{googleRevokeRequest={url,init};return {ok:true,status:200,text:async()=>""};}
+});
+assert.equal(googleRevoked.revoked,true);
+assert.equal(googleRevokeRequest.url,"https://oauth2.googleapis.com/revoke");
+assert.match(googleRevokeRequest.init.body,/token=google-refresh/);
+
+let githubRevokeRequest;
+const githubRevoked=await revokeOAuthToken({
+ providerId:"github",accessToken:"github-access",clientId:"client-id",clientSecret:"client-secret",
+ fetchImpl:async(url,init)=>{githubRevokeRequest={url,init};return {ok:true,status:204,text:async()=>""};}
+});
+assert.equal(githubRevoked.revoked,true);
+assert.equal(githubRevokeRequest.init.method,"DELETE");
+assert.equal(JSON.parse(githubRevokeRequest.init.body).access_token,"github-access");
+assert.match(githubRevokeRequest.init.headers.Authorization,/^Basic /);
+
+let slackRevokeRequest;
+const slackRevoked=await revokeOAuthToken({
+ providerId:"slack",accessToken:"slack-access",
+ fetchImpl:async(url,init)=>{slackRevokeRequest={url,init};return {ok:true,status:200,text:async()=>JSON.stringify({ok:true})};}
+});
+assert.equal(slackRevoked.revoked,true);
+assert.equal(slackRevokeRequest.init.headers.Authorization,"Bearer slack-access");
+assert.deepEqual(await revokeOAuthToken({providerId:"dropbox",accessToken:"token"}),{supported:false,revoked:false,reason:"provider_not_supported"});
+await assert.rejects(()=>revokeOAuthToken({providerId:"slack",accessToken:"token",fetchImpl:async()=>({ok:true,status:200,text:async()=>JSON.stringify({ok:false,error:"invalid_auth"})})}));
+
 const rawKey=crypto.getRandomValues(new Uint8Array(32));
 const keyBase64=btoa(String.fromCharCode(...rawKey));
 const vaultContext={keyBase64,keyVersion:"v1",userId:"user-1",connectionId:"connection-1",providerId:"github",tokenKind:"access"};
