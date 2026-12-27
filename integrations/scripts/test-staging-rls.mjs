@@ -151,6 +151,22 @@ try {
   });
   if (!createdGrant.ok) throw new Error("Could not create staging MCP grant fixture (HTTP " + createdGrant.status + ").");
 
+  const ownMcpConnection = await request(
+    "/rest/v1/integration_connections?select=id,user_id,provider_id,manifest_id&id=eq." + encodeURIComponent(mcpConnectionId),
+    { token: userA.accessToken, apiKey: anonKey }
+  );
+  assert.equal(ownMcpConnection.status, 200);
+  assert.equal(ownMcpConnection.data?.length, 1, "User A must see own MCP connection.");
+  assert.equal(ownMcpConnection.data[0].user_id, userA.id);
+  assert.equal(ownMcpConnection.data[0].manifest_id, manifestId);
+
+  const crossUserMcpConnection = await request(
+    "/rest/v1/integration_connections?select=id,user_id&id=eq." + encodeURIComponent(mcpConnectionId),
+    { token: userB.accessToken, apiKey: anonKey }
+  );
+  assert.equal(crossUserMcpConnection.status, 200);
+  assert.deepEqual(crossUserMcpConnection.data, [], "User B must not see User A's MCP connection.");
+
   const ownMcpGrant = await request(
     "/rest/v1/integration_mcp_user_grants?select=id,user_id,connection_id,manifest_id,tool_name,status&manifest_id=eq." + encodeURIComponent(manifestId),
     { token: userA.accessToken, apiKey: anonKey }

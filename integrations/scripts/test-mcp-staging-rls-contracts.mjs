@@ -13,7 +13,8 @@ assert.match(rls,/if \(mcpConnectionId\)[\s\S]*?integration_mcp_user_grants[\s\S
 for (const migration of [
  "20261228_integration_platform.sql",
  "20261229_integration_mcp_security.sql",
- "20261230_integration_mcp_atomic_mutations.sql"
+ "20261230_integration_mcp_atomic_mutations.sql",
+ "20261231_integration_mcp_connection_registration.sql"
 ]) assert.ok(guide.includes(migration), "Staging guide must list " + migration + ".");
 assert.match(guide,/all three migrations listed above must first be applied to staging in order/i);
 console.log("MCP staging RLS coverage contracts passed.");

@@ -54,6 +54,7 @@ Keep the existing Supabase URL and publishable key scoped to the staging project
    - `supabase/migrations/20261228_integration_platform.sql`
    - `supabase/migrations/20261229_integration_mcp_security.sql`
    - `supabase/migrations/20261230_integration_mcp_atomic_mutations.sql`
+   - `supabase/migrations/20261231_integration_mcp_connection_registration.sql`
 3. Verify table grants, approved-manifest visibility, per-user MCP grant isolation and denied client mutations with two separate test users by running `node integrations/scripts/test-staging-rls.mjs`.
 4. Run GitHub Actions Quality Checks and integration tests.
 5. Test OAuth state mismatch, expiry, replay and provider denial.
@@ -65,7 +66,7 @@ Keep the existing Supabase URL and publishable key scoped to the staging project
 Do not connect personal accounts until staging tests pass. Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
 ## Two-user RLS test harness
 
-The repository includes `integrations/scripts/test-staging-rls.mjs`. It creates two temporary confirmed test users and one temporary connection in the configured project, verifies user isolation and denied client mutations/secret reads, then deletes the fixtures in a `finally` cleanup block.
+The repository includes `integrations/scripts/test-staging-rls.mjs`. It creates two temporary confirmed test users and one temporary connection in the configured project, verifies user isolation and denied client mutations/secret reads, then deletes the fixtures in a `finally` cleanup block. It also checks that User B cannot read User A's MCP connection or tool grant.
 
 The script explicitly blocks the production AlBiDu Supabase project and requires `STAGING_ALLOW_DESTRUCTIVE_TESTS=YES`. Run it only against a dedicated staging project.
 
@@ -79,7 +80,7 @@ $env:STAGING_ALLOW_DESTRUCTIVE_TESTS = "YES"
 node integrations/scripts/test-staging-rls.mjs
 ```
 
-The harness is not run by ordinary pull-request CI because it requires real staging credentials and creates temporary test accounts. Its JavaScript syntax is checked in CI. All three migrations listed above must first be applied to staging in order. The staging project must not contain production user data.
+The harness is not run by ordinary pull-request CI because it requires real staging credentials and creates temporary test accounts. Its JavaScript syntax is checked in CI. All four migrations listed above must first be applied to staging in order. The staging project must not contain production user data.
 
 ## Local staging frontend
 
