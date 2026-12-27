@@ -173,7 +173,7 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
     user_id: userId,
     provider_id: providerId,
     display_name: name,
-    status: "connected",
+    status: "pending",
     granted_permissions: permissions,
     provider_scopes: scopes,
     provider_account_ref: identity.ref,
@@ -209,8 +209,14 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
         encryption_key_version: KEY_VERSION
       })
     });
+    await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(userId), {
+      method: "PATCH",
+      body: JSON.stringify({ status: "connected", updated_at: new Date().toISOString() })
+    });
+    connection.status = "connected";
   } catch (error) {
     try {
+      await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionId), { method: "DELETE" });
       await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(userId), { method: "DELETE" });
     } catch (cleanupError) {
       console.error("INTEGRATION_CONNECTION_COMPENSATION_FAILED", String(cleanupError?.message || cleanupError));
@@ -335,6 +341,12 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       const providerId = String(body.providerId || "");
       if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) return json({ error: "Bu sağlayıcı OAuth bağlantısını desteklemiyor." }, 400, cors);
       const config = oauthConfig(providerId, env);
+      // Remove stale, already-expired OAuth attempts so the transaction table stays bounded.
+      const retentionCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      await dbRequest(env,
+        "integration_oauth_transactions?expires_at=lt." + encodeURIComponent(retentionCutoff),
+        { method: "DELETE" }
+      );
       const windowStart = new Date(Date.now() - 10 * 60 * 1000).toISOString();
       const recentTransactions = await dbRequest(env,
         "integration_oauth_transactions?select=id&user_id=eq." + encodeURIComponent(user.id) +
