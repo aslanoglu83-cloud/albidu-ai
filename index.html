@@ -691,6 +691,7 @@ let isSending = false;
 let pendingAttachments = [];
 let saveQueue = Promise.resolve();
 let conversationSaveTimer = null;
+let conversationCloudSaveError = null;
 let userSettings = {
   theme:"dark",
   instructions:"",
@@ -732,6 +733,73 @@ function createConversationId() {
     const r = Math.random() * 16 | 0;
     return (c === "x" ? r : (r & 3 | 8)).toString(16);
   });
+}
+
+function conversationCacheStorageKey() {
+  return "albidu_conversations_cache_v1_" + (currentUser?.id || "guest");
+}
+
+function readLocalConversationCache() {
+  if (!currentUser) return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(conversationCacheStorageKey()) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(item =>
+        item &&
+        typeof item.id === "string" &&
+        item.id.length > 0 &&
+        Array.isArray(item.messages)
+      )
+      .map(item => ({
+        id:item.id,
+        title:typeof item.title === "string" ? item.title : "Yeni sohbet",
+        messages:item.messages
+          .filter(message =>
+            message &&
+            (message.role === "user" || message.role === "assistant") &&
+            typeof message.content === "string"
+          )
+          .map(message => ({role:message.role,content:message.content})),
+        created_at:item.created_at || item.updated_at || new Date().toISOString(),
+        updated_at:item.updated_at || item.created_at || new Date().toISOString()
+      }))
+      .sort((a,b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0))
+      .slice(0,50);
+  } catch (error) {
+    console.warn("LOCAL_CONVERSATION_CACHE_READ_ERROR", error);
+    return [];
+  }
+}
+
+function writeLocalConversationCache() {
+  if (!currentUser) return false;
+  try {
+    const snapshot = conversations
+      .filter(item => item && typeof item.id === "string" && Array.isArray(item.messages))
+      .slice(0,50);
+    localStorage.setItem(conversationCacheStorageKey(), JSON.stringify(snapshot));
+    return true;
+  } catch (error) {
+    console.error("LOCAL_CONVERSATION_CACHE_WRITE_ERROR", error);
+    return false;
+  }
+}
+
+function mergeConversationLists(remoteItems, localItems) {
+  const merged = new Map();
+  for (const item of [...(Array.isArray(remoteItems) ? remoteItems : []), ...(Array.isArray(localItems) ? localItems : [])]) {
+    if (!item || typeof item.id !== "string") continue;
+    const previous = merged.get(item.id);
+    const itemTime = new Date(item.updated_at || item.created_at || 0).getTime();
+    const previousTime = previous
+      ? new Date(previous.updated_at || previous.created_at || 0).getTime()
+      : -1;
+    if (!previous || itemTime >= previousTime) merged.set(item.id, item);
+  }
+  return [...merged.values()]
+    .sort((a,b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0))
+    .slice(0,50);
 }
 
 function activeConversationStorageKey() {
@@ -1024,6 +1092,9 @@ async function saveConversation() {
   conversations = conversations.slice(0,50);
   renderHistory();
 
+  // Önce cihazdaki hesaba özel yedeği senkron olarak yaz; bulut hatası sohbeti kaybettirmesin.
+  writeLocalConversationCache();
+
   const task = async () => {
     if (!currentUser || currentUser.id !== ownerId) return;
 
@@ -1038,10 +1109,14 @@ async function saveConversation() {
       }, { onConflict:"id" });
 
     if (error) {
+      conversationCloudSaveError = error.message || "Bilinmeyen veritabanı hatası";
       console.error("CONVERSATION_SAVE_ERROR", error);
       if (currentUser?.id === ownerId) {
-        setStatus("Sohbet kaydedilemedi: " + error.message);
+        setStatus("Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError);
       }
+    } else {
+      conversationCloudSaveError = null;
+      writeLocalConversationCache();
     }
   };
 
@@ -1072,6 +1147,11 @@ async function loadConversations() {
 
   const ownerId = currentUser.id;
 
+  // Önce yerel yedeği göster; ağ/veritabanı hatası geçmişi boşaltmasın.
+  const localItems = readLocalConversationCache();
+  conversations = localItems;
+  restoreActiveConversation();
+
   try {
     const { data, error } = await supabaseClient
       .from("conversations")
@@ -1083,12 +1163,40 @@ async function loadConversations() {
     if (error) throw error;
     if (!currentUser || currentUser.id !== ownerId) return;
 
-    conversations = Array.isArray(data) ? data : [];
+    const remoteItems = Array.isArray(data) ? data : [];
+    conversations = mergeConversationLists(remoteItems, localItems);
+    writeLocalConversationCache();
     restoreActiveConversation();
+
+    // Yalnızca bu cihazda kalmış sohbetleri buluta geri yüklemeyi dene.
+    const remoteIds = new Set(remoteItems.map(item => item.id));
+    const localOnly = localItems.filter(item => !remoteIds.has(item.id));
+    for (const item of localOnly) {
+      const { error: syncError } = await supabaseClient
+        .from("conversations")
+        .upsert({
+          id:item.id,
+          user_id:ownerId,
+          title:item.title || "Yeni sohbet",
+          messages:item.messages,
+          created_at:item.created_at,
+          updated_at:item.updated_at
+        }, { onConflict:"id" });
+      if (syncError) throw syncError;
+    }
+    conversationCloudSaveError = null;
 
   } catch (error) {
     console.error("CONVERSATION_LOAD_ERROR", error);
-    setStatus("Sohbet geçmişi yüklenemedi: " + error.message);
+    conversationCloudSaveError = error.message || "Bilinmeyen yükleme hatası";
+    if (currentUser?.id === ownerId) {
+      setStatus(localItems.length
+        ? "Bulut geçmişi açılamadı; bu cihazdaki " + localItems.length + " sohbet yedeği korundu. " + conversationCloudSaveError
+        : "Sohbet geçmişi yüklenemedi: " + conversationCloudSaveError);
+    }
+    // Yerel yedek varsa hiçbir koşulda boş listeyle üzerine yazma.
+    conversations = localItems;
+    restoreActiveConversation();
   }
 }
 
