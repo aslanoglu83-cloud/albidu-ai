@@ -18,8 +18,8 @@ create index if not exists integration_connections_user_idx on public.integratio
 alter table public.integration_connections enable row level security;
 drop policy if exists integration_connections_select_own on public.integration_connections;
 create policy integration_connections_select_own on public.integration_connections for select to authenticated using(user_id=auth.uid());
--- Clients may inspect and remove their own connection metadata, but cannot forge a
--- connected status, provider scopes, or credential ownership. Only service_role writes.
+-- Authenticated clients may inspect only their own metadata. Only service_role may
+-- create, update or remove connections, scopes and credential ownership.
 drop policy if exists integration_connections_insert_own on public.integration_connections;
 drop policy if exists integration_connections_update_own on public.integration_connections;
 drop policy if exists integration_connections_delete_own on public.integration_connections;
