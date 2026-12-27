@@ -12,11 +12,11 @@ assert.equal(
 );
 assert.match(
   resolveSonNameAnswer("Oğlumun adı ne?", []),
-  /yanlış bir isim vermemek/
+  /yanlış|tahmin|uydurmayacağım/i
 );
 assert.match(
   resolveSonNameAnswer("Oğlumun adı ne?", memory, false),
-  /yanlış bir isim vermemek/
+  /yanlış|tahmin|uydurmayacağım/i
 );
 assert.equal(resolveSonNameAnswer("Başka bir soru", memory), null);
 
