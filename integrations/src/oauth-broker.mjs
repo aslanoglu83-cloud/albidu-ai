@@ -39,7 +39,7 @@ export async function exchangeOAuthCode({
   accessToken:payload.access_token,
   refreshToken:typeof payload.refresh_token==="string"?payload.refresh_token:null,
   tokenType:typeof payload.token_type==="string"?payload.token_type:"Bearer",
-  scope:typeof payload.scope==="string"?payload.scope.split(/[ ,]+/).filter(Boolean):provider.scopes,
+  scope:typeof payload.scope==="string"?payload.scope.split(/[ ,]+/).filter(Boolean):[],
   expiresAt:Number.isFinite(expiresIn)&&expiresIn>0?now+expiresIn*1000:null
  };
 }
