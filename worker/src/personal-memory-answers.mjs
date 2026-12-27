@@ -14,6 +14,7 @@ const SON_NAME_KEYS = new Set([
   "son name", "son full name", "son fullname",
   "child name", "child full name",
   "oglumun adi", "oglumun ismi",
+  "ogul adi", "ogul ismi",
   "family son name", "family son full name"
 ]);
 
