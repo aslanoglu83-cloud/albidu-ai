@@ -89,3 +89,30 @@ Denetim sırasında PR #5, #6, #7 ve #8 açık ve birleştirilmemiş olarak gör
 
 ## 6. Yayın kapısı
 Kritik güvenlik/veri kaybı/yanlış kişisel bilgi testleri geçmeden yayın yok. Gerçek veritabanı veya üretim üzerinde yapılan her işlem ayrıca yetkilendirilmeli. Bu denetim sırasında hiçbir PR birleştirilmedi, migration uygulanmadı ve üretime dağıtım yapılmadı.
+
+## 7. Read-only live configuration checks (2026-12-27)
+
+The following checks were performed by inspecting already-open production dashboards. No settings, secrets, database rows or deployments were changed.
+
+### Supabase production project
+- The dashboard identifies the project as the production branch and shows the Free plan.
+- The public schema table list includes `conversations`, `messages`, `profiles`, `user_memories`, `user_notifications`, `user_settings` and `user_tasks`.
+- The live `user_memories` table exists and exposes columns for `id`, `user_id`, `memory_key`, `memory_value`, `category`, `source`, `created_at` and `updated_at`; the dashboard reports five RLS policies.
+- A real family-memory row uses the key `oğul_adı`. The original PR #6 key allow-list did not recognize its normalized form `ogul adi`. The integration branch now recognizes this exact live key format and includes a regression fixture. This is an important example of why repository-only tests were insufficient.
+- The live table's existence does not remove the need for a reproducible schema migration and policy-definition audit. Policy names/expressions and cross-user denial behavior have not yet been independently queried.
+
+### Cloudflare production Worker
+- Production runtime configuration contains `YÖNETİCİ_E-POSTA`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and encrypted secrets for `SUPABASE_SERVICE_ROLE_KEY` and `TAVILY_API_KEY`.
+- The Worker source checks `env.ADMIN_EMAIL`, not `env["YÖNETİCİ_E-POSTA"]`. This is a real production configuration mismatch: administrator detection may fail even though the configured address is present.
+- The integration branch now centralizes this check in `worker/src/admin-identity.mjs`, preferring canonical `ADMIN_EMAIL` while supporting the currently configured legacy Turkish key. A behavioral test covers both names.
+- The dashboard shows a Workers AI binding and a D1 binding, and a one-minute Cron trigger. `wrangler.toml` declares the AI binding as `AI`; the inspected Worker source contains no direct `env.DB` reference, so the dashboard D1 binding appears unused by this Worker source.
+- Tavily dashboard showed 78 / 1,000 API credits used at inspection time. This is a snapshot, not a quota guarantee.
+
+### What remains unverified live
+- The exact SQL expressions for all five `user_memories` RLS policies and the policies for every other table.
+- A two-authenticated-user read/write denial test against the real database.
+- The exact deployed Worker version/hash versus the integrated branch.
+- Production Worker request/exception logs and service-level health under real traffic.
+- Actual Cron processing of due reminders in a controlled staging environment.
+
+No production SQL was executed, no secret values were read, and no Cloudflare environment setting was modified.
