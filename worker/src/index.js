@@ -4,6 +4,7 @@ import { validateSourceConflicts } from "./source-conflicts.mjs";
 import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
 import { isConfiguredAdmin } from "./admin-identity.mjs";
 import { classifyResearchIntent, buildResearchSearchQuery } from "./research-intent.mjs";
+import { isBiomedicalQuery, isScienceOrTechnologyQuery, searchOpenAlex, searchPubMed, searchArxiv } from "./research-source-adapters.mjs";
 
 
 // ============================================================
@@ -1670,6 +1671,14 @@ HAFIZA KULLANIM KURALLARI:
             });
         })());
 
+        // OPENALEX — genel akademik keşif
+        tasks.push((async () => {
+          return searchOpenAlex({
+            query: searchQuery,
+            fetchJson
+          });
+        })());
+
         // EUROPE PMC
         tasks.push((async () => {
           // Europe PMC biyomedikal literatür içindir. Diğer konularda
@@ -1710,12 +1719,34 @@ HAFIZA KULLANIM KURALLARI:
           }));
         })());
 
+        // NCBI PUBMED — yalnızca biyomedikal sorular
+        tasks.push((async () => {
+          if (!isBiomedicalQuery(searchQuery)) return [];
+          return searchPubMed({
+            query: searchQuery,
+            fetchJson,
+            fetchText
+          });
+        })());
+
+        // ARXIV — bilim ve teknoloji soruları; ön baskı olarak etiketlenir
+        tasks.push((async () => {
+          if (!isScienceOrTechnologyQuery(searchQuery)) return [];
+          return searchArxiv({
+            query: searchQuery,
+            fetchText
+          });
+        })());
+
         const results = await Promise.allSettled(tasks);
         const serviceNames = [
           "Tavily",
           "Wikipedia",
           "Crossref",
-          "Europe PMC"
+          "OpenAlex",
+          "Europe PMC",
+          "PubMed",
+          "arXiv"
         ];
 
         for (let i = 0; i < results.length; i++) {
