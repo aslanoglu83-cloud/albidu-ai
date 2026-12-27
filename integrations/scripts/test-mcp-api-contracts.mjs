@@ -18,5 +18,5 @@ assert.doesNotMatch(worker,/integration_mcp_user_grants\?on_conflict=/,"Worker m
 assert.doesNotMatch(worker,/integration_mcp_manifests\?on_conflict=manifest_id/,"Worker must not mutate MCP manifests outside the atomic RPC.");
 console.log("MCP Worker API atomic mutation contracts passed.");
 
-mustMatch(/integrations\\.admin\\.status/,"The Worker must expose a server-verified administrator status for UI gating.");
+mustMatch(/integrations\.admin\.status/,"The Worker must expose a server-verified administrator status for UI gating.");
 mustMatch(/isAdmin === true/,"Administrator status must be derived from the authenticated server-side role.");
