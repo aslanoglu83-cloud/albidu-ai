@@ -30,6 +30,9 @@ jobs:
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
 
+      - name: Test persistent conversation history
+        run: node scripts/test-conversation-persistence.mjs
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
