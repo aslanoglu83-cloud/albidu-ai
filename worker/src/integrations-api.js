@@ -456,97 +456,143 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         },
         decryptCredential: args => decryptCredential({ ...args, keyBase64: requireEncryptionKey(env) }),
         refreshCredential: async ({ row, userId, connectionId, providerId }) => {
-          if (!row.refresh_token_ciphertext || !row.refresh_token_iv) {
-            throw new Error("This provider did not issue a refresh token; reconnect is required.");
-          }
-          const keyBase64 = requireEncryptionKey(env);
-          const refreshToken = await decryptCredential({
-            ciphertext: row.refresh_token_ciphertext,
-            iv: row.refresh_token_iv,
-            keyBase64,
-            keyVersion: row.encryption_key_version,
-            userId,
-            connectionId,
-            providerId,
-            tokenKind: "refresh"
-          });
-          const config = oauthConfig(providerId, env);
-          const provider = OAUTH_PROVIDERS[providerId];
-          const form = new URLSearchParams({
-            grant_type: "refresh_token",
-            refresh_token: refreshToken,
-            client_id: config.clientId
-          });
-          if (config.clientSecret) form.set("client_secret", config.clientSecret);
-          const response = await fetch(provider.tokenEndpoint, {
+          const lockToken = crypto.randomUUID();
+          const lockResult = await dbRequest(env, "rpc/acquire_integration_refresh_lock", {
             method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
-            body: form.toString(),
-            signal: AbortSignal.timeout(12000)
+            body: JSON.stringify({
+              p_connection_id: connectionId,
+              p_lock_token: lockToken,
+              p_ttl_seconds: 60
+            })
           });
-          const raw = await response.text();
-          let payload;
-          try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new Error("OAuth refresh returned invalid JSON."); }
-          if (!response.ok || payload?.ok === false || typeof payload.access_token !== "string" || payload.access_token.length < 8) {
-            throw new Error("OAuth refresh failed; reconnect may be required.");
+          const lockAcquired = lockResult === true || (Array.isArray(lockResult) && lockResult[0] === true);
+          if (!lockAcquired) {
+            const latestRows = await dbRequest(env,
+              "integration_credentials?select=access_token_ciphertext,access_token_iv,refresh_token_ciphertext,refresh_token_iv,encryption_key_version,token_expires_at&connection_id=eq." +
+              encodeURIComponent(connectionId)
+            );
+            const latest = Array.isArray(latestRows) ? latestRows[0] : null;
+            if (latest?.access_token_ciphertext && latest?.access_token_iv &&
+                (!latest.token_expires_at || new Date(latest.token_expires_at).getTime() > Date.now())) {
+              return latest;
+            }
+            throw new Error("Another token refresh is in progress; retry the request shortly.");
           }
-          const access = await encryptCredential({
-            plaintext: payload.access_token,
-            keyBase64,
-            keyVersion: KEY_VERSION,
-            userId,
-            connectionId,
-            providerId,
-            tokenKind: "access"
-          });
-          let rotatedRefresh = null;
-          if (typeof payload.refresh_token === "string" && payload.refresh_token.length >= 8) {
-            rotatedRefresh = await encryptCredential({
-              plaintext: payload.refresh_token,
+          try {
+            const latestRows = await dbRequest(env,
+              "integration_credentials?select=access_token_ciphertext,access_token_iv,refresh_token_ciphertext,refresh_token_iv,encryption_key_version,token_expires_at&connection_id=eq." +
+              encodeURIComponent(connectionId)
+            );
+            const currentRow = Array.isArray(latestRows) ? latestRows[0] : null;
+            if (!currentRow) throw new Error("Integration credentials disappeared during refresh.");
+            if (!currentRow.token_expires_at || new Date(currentRow.token_expires_at).getTime() > Date.now()) {
+              return currentRow;
+            }
+            if (!currentRow.refresh_token_ciphertext || !currentRow.refresh_token_iv) {
+              throw new Error("This provider did not issue a refresh token; reconnect is required.");
+            }
+            const keyBase64 = requireEncryptionKey(env);
+            const refreshToken = await decryptCredential({
+              ciphertext: currentRow.refresh_token_ciphertext,
+              iv: currentRow.refresh_token_iv,
               keyBase64,
-              keyVersion: KEY_VERSION,
+              keyVersion: currentRow.encryption_key_version,
               userId,
               connectionId,
               providerId,
               tokenKind: "refresh"
             });
+            const config = oauthConfig(providerId, env);
+            const provider = OAUTH_PROVIDERS[providerId];
+            const form = new URLSearchParams({
+              grant_type: "refresh_token",
+              refresh_token: refreshToken,
+              client_id: config.clientId
+            });
+            if (config.clientSecret) form.set("client_secret", config.clientSecret);
+            const response = await fetch(provider.tokenEndpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+              body: form.toString(),
+              signal: AbortSignal.timeout(12000)
+            });
+            const raw = await response.text();
+            let payload;
+            try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new Error("OAuth refresh returned invalid JSON."); }
+            if (!response.ok || payload?.ok === false || typeof payload.access_token !== "string" || payload.access_token.length < 8) {
+              throw new Error("OAuth refresh failed; reconnect may be required.");
+            }
+            const expiresIn = Number(payload.expires_in);
+            if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+              throw new Error("OAuth refresh response omitted a valid token expiry.");
+            }
+            const access = await encryptCredential({
+              plaintext: payload.access_token,
+              keyBase64,
+              keyVersion: KEY_VERSION,
+              userId,
+              connectionId,
+              providerId,
+              tokenKind: "access"
+            });
+            let rotatedRefresh = null;
+            if (typeof payload.refresh_token === "string" && payload.refresh_token.length >= 8) {
+              rotatedRefresh = await encryptCredential({
+                plaintext: payload.refresh_token,
+                keyBase64,
+                keyVersion: KEY_VERSION,
+                userId,
+                connectionId,
+                providerId,
+                tokenKind: "refresh"
+              });
+            }
+            const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+            const patch = {
+              access_token_ciphertext: access.ciphertext,
+              access_token_iv: access.iv,
+              encryption_key_version: KEY_VERSION,
+              token_expires_at: tokenExpiresAt,
+              updated_at: new Date().toISOString()
+            };
+            if (rotatedRefresh) {
+              patch.refresh_token_ciphertext = rotatedRefresh.ciphertext;
+              patch.refresh_token_iv = rotatedRefresh.iv;
+            }
+            await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionId), {
+              method: "PATCH",
+              body: JSON.stringify(patch)
+            });
+            await recordAudit(env, {
+              user_id: userId,
+              connection_id: connectionId,
+              provider_id: providerId,
+              action: "oauth.token.refresh",
+              outcome: "success",
+              safe_metadata: { refresh_token_rotated: Boolean(rotatedRefresh) }
+            });
+            return {
+              ...currentRow,
+              access_token_ciphertext: access.ciphertext,
+              access_token_iv: access.iv,
+              refresh_token_ciphertext: rotatedRefresh?.ciphertext || currentRow.refresh_token_ciphertext,
+              refresh_token_iv: rotatedRefresh?.iv || currentRow.refresh_token_iv,
+              encryption_key_version: KEY_VERSION,
+              token_expires_at: tokenExpiresAt
+            };
+          } finally {
+            try {
+              await dbRequest(env, "rpc/release_integration_refresh_lock", {
+                method: "POST",
+                body: JSON.stringify({
+                  p_connection_id: connectionId,
+                  p_lock_token: lockToken
+                })
+              });
+            } catch (releaseError) {
+              console.error("INTEGRATION_REFRESH_LOCK_RELEASE_FAILED", String(releaseError?.message || releaseError));
+            }
           }
-          const expiresIn = Number(payload.expires_in);
-          const tokenExpiresAt = Number.isFinite(expiresIn) && expiresIn > 0
-            ? new Date(Date.now() + expiresIn * 1000).toISOString()
-            : null;
-          const patch = {
-            access_token_ciphertext: access.ciphertext,
-            access_token_iv: access.iv,
-            encryption_key_version: KEY_VERSION,
-            token_expires_at: tokenExpiresAt,
-            updated_at: new Date().toISOString()
-          };
-          if (rotatedRefresh) {
-            patch.refresh_token_ciphertext = rotatedRefresh.ciphertext;
-            patch.refresh_token_iv = rotatedRefresh.iv;
-          }
-          await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionId), {
-            method: "PATCH",
-            body: JSON.stringify(patch)
-          });
-          await recordAudit(env, {
-            user_id: userId,
-            connection_id: connectionId,
-            provider_id: providerId,
-            action: "oauth.token.refresh",
-            outcome: "success",
-            safe_metadata: { refresh_token_rotated: Boolean(rotatedRefresh) }
-          });
-          return {
-            ...row,
-            access_token_ciphertext: access.ciphertext,
-            access_token_iv: access.iv,
-            refresh_token_ciphertext: rotatedRefresh?.ciphertext || row.refresh_token_ciphertext,
-            refresh_token_iv: rotatedRefresh?.iv || row.refresh_token_iv,
-            encryption_key_version: KEY_VERSION,
-            token_expires_at: tokenExpiresAt
-          };
         },
         recordAudit: row => recordAudit(env, row),
         rateLimit: async ({ userId, providerId }) => {
