@@ -54,6 +54,9 @@ jobs:
       - name: Test claim-level answer evidence
         run: node scripts/test-answer-evidence.mjs
 
+      - name: Test research answer evidence flow
+        run: node scripts/test-research-answer-flow.mjs
+
       - name: Validate answer evidence module syntax
         run: node --check worker/src/answer-evidence.mjs
 
