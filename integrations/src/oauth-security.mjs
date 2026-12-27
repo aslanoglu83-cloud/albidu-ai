@@ -35,3 +35,13 @@ export function assertCallbackOriginMatches(requestUrl,redirectUri) {
  }
  return true;
 }
+
+export function assertGrantedScopes(requestedScopes,grantedScopes) {
+ if(!Array.isArray(requestedScopes)||!Array.isArray(grantedScopes)) throw new Error("OAuth scope response is invalid.");
+ const requested=new Set(requestedScopes);
+ const granted=new Set(grantedScopes);
+ const missing=[...requested].filter(scope=>!granted.has(scope));
+ const unexpected=[...granted].filter(scope=>!requested.has(scope));
+ if(missing.length||unexpected.length) throw new Error("Provider OAuth scopes do not exactly match the approved permission request.");
+ return true;
+}
