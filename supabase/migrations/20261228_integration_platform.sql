@@ -23,8 +23,7 @@ create policy integration_connections_select_own on public.integration_connectio
 drop policy if exists integration_connections_insert_own on public.integration_connections;
 drop policy if exists integration_connections_update_own on public.integration_connections;
 drop policy if exists integration_connections_delete_own on public.integration_connections;
-create policy integration_connections_delete_own on public.integration_connections for delete to authenticated using(user_id=auth.uid());
-grant select,delete on public.integration_connections to authenticated;
+grant select on public.integration_connections to authenticated;
 grant all on public.integration_connections to service_role;
 
 -- Credentials are never exposed to authenticated clients. Encrypt before insert using a managed key.
