@@ -768,6 +768,7 @@ function readLocalConversationCache() {
       .sort((a,b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0))
       .slice(0,50);
   } catch (error) {
+    conversationLocalSaveError = "Cihazdaki sohbet yedeği okunamadı.";
     console.warn("LOCAL_CONVERSATION_CACHE_READ_ERROR", error);
     return [];
   }
@@ -1277,6 +1278,8 @@ async function updateUser(user) {
   currentUser = user || null;
 
   if (!user) {
+    conversationCloudSaveError = null;
+    conversationLocalSaveError = null;
     stopTaskNotificationPolling();
     conversations = [];
     currentMessages = [];
@@ -1309,6 +1312,8 @@ async function updateUser(user) {
   hideAuth();
 
   if (previousUserId !== user.id) {
+    conversationCloudSaveError = null;
+    conversationLocalSaveError = null;
     conversations = [];
     currentMessages = [];
     activeConversationId = null;
