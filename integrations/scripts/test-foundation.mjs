@@ -25,6 +25,14 @@ assert.throws(()=>assertCallbackOriginMatches("https://worker.example/integratio
 assert.equal(assertGrantedScopes(["read:user","user:email"],["user:email","read:user"]),true);
 assert.throws(()=>assertGrantedScopes(["read:user","user:email"],["read:user"]));
 assert.throws(()=>assertGrantedScopes(["read:user"],["read:user","repo"]));
+assert.equal(assertGrantedScopes(
+ ["openid","email","profile","https://www.googleapis.com/auth/gmail.readonly"],
+ ["openid","https://www.googleapis.com/auth/userinfo.email","https://www.googleapis.com/auth/userinfo.profile","https://www.googleapis.com/auth/gmail.readonly"]
+),true);
+assert.throws(()=>assertGrantedScopes(
+ ["openid","email","profile","https://www.googleapis.com/auth/gmail.readonly"],
+ ["openid","https://www.googleapis.com/auth/userinfo.email","https://www.googleapis.com/auth/userinfo.profile","https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/drive"]
+));
 assert.throws(()=>assertCallbackOriginMatches("https://attacker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("http://worker.example/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
 assert.throws(()=>assertCallbackOriginMatches("https://worker.example.evil/integrations/oauth/callback","https://worker.example/integrations/oauth/callback"));
