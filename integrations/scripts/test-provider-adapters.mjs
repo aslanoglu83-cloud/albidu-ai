@@ -34,9 +34,10 @@ const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecra
 {
  const m=mockFetch(async url=>ok({url}));
  const a=createFirecrawlAdapter({fetchImpl:m.fetch});
- await a.invoke({toolName:"scrape_page",input:{url:"https://example.com"},context:ctx});
- await assert.rejects(()=>a.invoke({toolName:"scrape_page",input:{url:"http://127.0.0.1"},context:ctx}));
- await assert.rejects(()=>a.invoke({toolName:"scrape_page",input:{url:"file:///etc/passwd"},context:ctx}));
+ assert.equal((await a.health()).connected,false);
+ assert.deepEqual(await a.discoverTools(),[]);
+ await assert.rejects(()=>a.invoke({toolName:"scrape_page",input:{url:"https://example.com"},context:ctx}),/disabled until provider-side DNS/);
+ assert.equal(m.calls.length,0,"Firecrawl must not make outbound requests before SSRF assurance.");
 }
 {
  const m=mockFetch(async url=>ok({esearchresult:{idlist:["123"]}}));
