@@ -6,7 +6,7 @@ const connection={id:connectionId,user_id:userId,provider_id:"custom-mcp",status
 const manifest={manifest_id:manifestId,display_name:"Research Tools",endpoint:"https://mcp.example.org/api",status:"approved",reviewed_by:"admin",approved_tools:[{name:toolName,description:"Search",inputSchema:{type:"object",properties:{query:{type:"string",maxLength:100}},required:["query"],additionalProperties:false}}]};
 const grant={user_id:userId,connection_id:connectionId,permission_id:permissionId,status:"granted"};
 const audit=[], requests=[]; let egressCalls=0;
-const createPinnedFetch=async({endpoint})=>{
+const createGuardedFetch=async({endpoint})=>{
  egressCalls++; assert.equal(endpoint,manifest.endpoint);
  return async(url,options)=>{
   requests.push({url,options}); assert.equal(url,endpoint); assert.equal(options.redirect,"error");
@@ -18,7 +18,7 @@ const createPinnedFetch=async({endpoint})=>{
   throw new Error("Unexpected MCP method.");
  };
 };
-const deps={loadConnection:async()=>connection,loadApprovedManifest:async()=>manifest,loadUserGrant:async()=>grant,rateLimit:async()=>true,createPinnedFetch,recordAudit:async row=>audit.push(row)};
+const deps={loadConnection:async()=>connection,loadApprovedManifest:async()=>manifest,loadUserGrant:async()=>grant,rateLimit:async()=>true,createGuardedFetch,recordAudit:async row=>audit.push(row)};
 const gateway=createMcpInvocationGateway(deps);
 const result=await gateway.invoke({userId,connectionId,manifestId,toolName,args:{query:"test"}});
 assert.equal(result.authorization.permissionId,permissionId);
@@ -29,8 +29,8 @@ const denied=createMcpInvocationGateway({...deps,loadUserGrant:async()=>({...gra
 await assert.rejects(()=>denied.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/has not granted/);
 assert.equal(egressCalls,1,"Revoked consent must never reach the network guard.");
 assert.equal(audit.at(-1).outcome,"denied");
-const noGuard=createMcpInvocationGateway({...deps,createPinnedFetch:async()=>null});
+const noGuard=createMcpInvocationGateway({...deps,createGuardedFetch:async()=>null});
 await assert.rejects(()=>noGuard.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/egress guard/);
 assert.equal(audit.at(-1).outcome,"failure");
-assert.throws(()=>createMcpInvocationGateway({loadConnection:async()=>{},loadApprovedManifest:async()=>{},loadUserGrant:async()=>{},rateLimit:async()=>{},recordAudit:async()=>{}}),/createPinnedFetch/);
+assert.throws(()=>createMcpInvocationGateway({loadConnection:async()=>{},loadApprovedManifest:async()=>{},loadUserGrant:async()=>{},rateLimit:async()=>{},recordAudit:async()=>{}}),/createGuardedFetch/);
 console.log("MCP invocation gateway tests passed.");

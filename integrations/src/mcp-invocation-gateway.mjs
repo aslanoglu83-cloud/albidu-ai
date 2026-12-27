@@ -3,10 +3,10 @@ import { authorizeMcpToolInvocation } from "./mcp-authorization.mjs";
 
 export function createMcpInvocationGateway({
   loadConnection, loadApprovedManifest, loadUserGrant, rateLimit,
-  createPinnedFetch, recordAudit, now = () => Date.now()
+  createGuardedFetch, recordAudit, now = () => Date.now()
 } = {}) {
   for (const [name, fn] of Object.entries({
-    loadConnection, loadApprovedManifest, loadUserGrant, rateLimit, createPinnedFetch, recordAudit
+    loadConnection, loadApprovedManifest, loadUserGrant, rateLimit, createGuardedFetch, recordAudit
   })) if (typeof fn !== "function") throw new TypeError("MCP gateway requires " + name + "().");
 
   return Object.freeze({
@@ -37,8 +37,8 @@ export function createMcpInvocationGateway({
 
         // Mandatory network-boundary guard. There is deliberately no global-fetch fallback.
         egressStarted = true;
-        const guardedFetch = await createPinnedFetch({ endpoint: manifest.endpoint, manifestId, connectionId, userId });
-        if (typeof guardedFetch !== "function") throw new Error("MCP egress guard did not provide a pinned fetch implementation.");
+        const guardedFetch = await createGuardedFetch({ endpoint: manifest.endpoint, manifestId, connectionId, userId });
+        if (typeof guardedFetch !== "function") throw new Error("MCP egress guard did not provide a guarded fetch implementation.");
         const transport = createMcpTransport({
           guardedFetch,
           allowedHosts: [new URL(manifest.endpoint).hostname],
