@@ -51,6 +51,21 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
    throw error;
   } finally { clearTimeout(timer); }
  }
+ async function notifyInitialized(endpoint,sessionId=null) {
+  const body=boundedJson({jsonrpc:"2.0",method:"notifications/initialized"},MAX_REQUEST_BYTES,"MCP notification");
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try {
+   const headers={...SAFE_HEADERS};
+   if(sessionId) headers["mcp-session-id"]=sessionId;
+   const response=await fetchImpl(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
+   if(response.status!==202&&response.status!==200&&response.status!==204) throw new Error("MCP server rejected the initialized notification.");
+   return response.headers?.get("mcp-session-id")||sessionId;
+  } catch(error) {
+   if(error?.name==="AbortError") throw new Error("MCP server timed out.");
+   throw error;
+  } finally { clearTimeout(timer); }
+ }
  function validatedManifest(manifest) {
   return validateMcpServerManifest(manifest,{allowedHosts:hostAllowlist});
  }
@@ -59,8 +74,9 @@ export function createMcpTransport({fetchImpl=fetch,allowedHosts=[],timeoutMs=TI
    const safe=validatedManifest(manifest);
    const init=await post(safe.endpoint,{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:PROTOCOL_VERSION,capabilities:{},clientInfo:{name:"AlBiDu AI",version:"1.0"}}});
    const initResult=validateRpcEnvelope(init.data,1);
-   if(!initResult?.protocolVersion||!initResult?.serverInfo) throw new Error("MCP initialize response is incomplete.");
-   const listed=await post(safe.endpoint,{jsonrpc:"2.0",id:2,method:"tools/list",params:{}},init.session);
+   if(initResult?.protocolVersion!==PROTOCOL_VERSION||!initResult?.serverInfo) throw new Error("MCP initialize response is incomplete or uses an unsupported protocol version.");
+   const session=await notifyInitialized(safe.endpoint,init.session);
+   const listed=await post(safe.endpoint,{jsonrpc:"2.0",id:2,method:"tools/list",params:{}},session);
    const result=validateRpcEnvelope(listed.data,2);
    if(!Array.isArray(result?.tools)||result.tools.length>40) throw new Error("MCP tools/list response is invalid.");
    const allowed=new Map(safe.tools.map(t=>[t.name,t]));
