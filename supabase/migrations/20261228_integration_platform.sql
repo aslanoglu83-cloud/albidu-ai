@@ -80,6 +80,55 @@ revoke all on public.integration_audit_log from public,anon,authenticated;
 grant select on public.integration_audit_log to authenticated;
 grant all on public.integration_audit_log to service_role;
 
+
+-- Atomically enforce the per-user OAuth-start quota and persist the encrypted
+-- one-time transaction in the same database transaction. Concurrent requests
+-- for one user serialize on a transaction-scoped advisory lock.
+create or replace function public.create_integration_oauth_transaction(
+ p_id uuid,
+ p_user_id uuid,
+ p_provider_id text,
+ p_state_hash text,
+ p_code_verifier_ciphertext bytea,
+ p_code_verifier_iv bytea,
+ p_encryption_key_version text,
+ p_redirect_uri text,
+ p_expires_at timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $
+declare recent_count integer;
+begin
+ if p_expires_at <= now() or p_expires_at > now() + interval '15 minutes' then
+   raise exception 'Invalid OAuth transaction expiry';
+ end if;
+ if p_provider_id not in ('google-workspace','github','slack') then
+   raise exception 'Unsupported OAuth provider';
+ end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_user_id::text,0));
+ select count(*) into recent_count
+   from public.integration_oauth_transactions
+  where user_id = p_user_id
+    and created_at >= now() - interval '10 minutes';
+ if recent_count >= 10 then
+   return false;
+ end if;
+ insert into public.integration_oauth_transactions(
+   id,user_id,provider_id,state_hash,code_verifier_ciphertext,
+   code_verifier_iv,encryption_key_version,redirect_uri,expires_at
+ ) values (
+   p_id,p_user_id,p_provider_id,p_state_hash,p_code_verifier_ciphertext,
+   p_code_verifier_iv,p_encryption_key_version,p_redirect_uri,p_expires_at
+ );
+ return true;
+end;
+$;
+revoke all on function public.create_integration_oauth_transaction(uuid,uuid,text,text,bytea,bytea,text,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.create_integration_oauth_transaction(uuid,uuid,text,text,bytea,bytea,text,text,timestamptz) to service_role;
+
 -- Consume OAuth state exactly once, only while unexpired. The RPC is service-role-only.
 create or replace function public.consume_integration_oauth_transaction(p_state_hash text)
 returns setof public.integration_oauth_transactions
