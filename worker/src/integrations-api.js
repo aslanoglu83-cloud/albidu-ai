@@ -192,6 +192,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
   if (!code || !state || state.length > 300) return appRedirect(env, { integration: "error", reason: "invalid_callback" });
 
   let consumed = false;
+  let connectionIdToRollback = null;
   try {
     const stateHash = await sha256(state);
     const rows = await dbRequest(env, "rpc/consume_integration_oauth_transaction", {
@@ -234,6 +235,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
     const connection = await saveConnectedTokens({
       env, userId: transactionRow.user_id, providerId, tokens
     });
+    connectionIdToRollback = connection.id;
     await recordAudit(env, {
       user_id: transactionRow.user_id,
       connection_id: connection.id,
@@ -244,6 +246,14 @@ export async function handleIntegrationOAuthCallback(request, env) {
     });
     return appRedirect(env, { integration: "connected", provider: providerId });
   } catch (error) {
+    if (connectionIdToRollback) {
+      try {
+        await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionIdToRollback), { method: "DELETE" });
+        await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionIdToRollback), { method: "DELETE" });
+      } catch (cleanupError) {
+        console.error("INTEGRATION_OAUTH_ROLLBACK_FAILED", String(cleanupError?.message || cleanupError));
+      }
+    }
     console.error("INTEGRATION_OAUTH_CALLBACK_FAILED", String(error?.message || error), { consumed });
     return appRedirect(env, { integration: "error", reason: "connection_failed" });
   }
@@ -325,11 +335,13 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         { method: "GET" }
       );
       if (!Array.isArray(rows) || !rows.length) return json({ error: "Bağlantı bulunamadı." }, 404, cors);
-      await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionId), { method: "DELETE" });
+      // Disable invocation first; credential deletion follows. A partial failure
+      // therefore cannot leave an active connection with a usable token.
       await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(user.id), {
         method: "PATCH",
         body: JSON.stringify({ status: "revoked" })
       });
+      await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionId), { method: "DELETE" });
       await recordAudit(env, {
         user_id: user.id, connection_id: connectionId, provider_id: rows[0].provider_id,
         action: "connection.disconnect", outcome: "success", safe_metadata: {}
