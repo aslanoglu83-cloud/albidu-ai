@@ -35,7 +35,7 @@ function makeAdapter({id, fetchImpl=globalThis.fetch, timeoutMs=DEFAULT_TIMEOUT_
 
 export function createGitHubAdapter(options={}) {
  return makeAdapter({id:"github",...options,
-  health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json"}});return {ok:true,authorizationRequired:true};},
+  health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json"}});return {ok:false,connected:false,reason:"authorization_required"};},
   discoverTools:async()=>["get_repository","list_issues","list_pull_requests","list_workflow_runs"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"GitHub");
@@ -70,7 +70,7 @@ export function createGoogleWorkspaceAdapter(options={}) {
 
 export function createDropboxAdapter(options={}) {
  return makeAdapter({id:"dropbox",...options,
-  health:async()=>({ok:true,authorizationRequired:true}),
+  health:async()=>({ok:false,connected:false,reason:"authorization_required"}),
   discoverTools:async()=>["get_current_account","list_folder"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"Dropbox"), headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
@@ -87,7 +87,7 @@ export function createDropboxAdapter(options={}) {
 
 export function createCloudflareAdapter(options={}) {
  return makeAdapter({id:"cloudflare",...options,
-  health:async()=>({ok:true,credentialCheck:"deferred-until-authorized-call"}),
+  health:async()=>({ok:false,connected:false,reason:"credentials_required"}),
   discoverTools:async()=>["list_accounts","list_workers"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"Cloudflare"), headers={Authorization:"Bearer "+token};
