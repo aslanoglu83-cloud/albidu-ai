@@ -19,6 +19,7 @@ assert.throws(()=>assertSafeToolInvocation({tool:"deploy",permission:"workers.de
 assert.equal(assertSafeToolInvocation({tool:"deploy",permission:"workers.deploy",grantedPermissions:["workers.deploy"],approvedHighRisk:["workers.deploy"]}),true);
 const registry=new AdapterRegistry();
 registry.register({id:"mock-provider",health:async()=>({ok:true}),discoverTools:async()=>[],invoke:async({toolName})=>({toolName,ok:true})});
-assert.deepEqual(await registry.invoke({integrationId:"mock-provider",toolName:"ping",input:{},context:{userId:"user-1",grantedPermissions:[]}}),{toolName:"ping",ok:true});
+assert.deepEqual(await registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"mock.ping",input:{},context:{userId:"user-1",grantedPermissions:["mock.ping"]}}),{toolName:"ping",ok:true});
 assert.throws(()=>registry.register({id:"broken"}));
+await assert.rejects(()=>registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"admin.delete",input:{},context:{userId:"user-1",grantedPermissions:[]}}));
 console.log("Integration foundation tests passed.");
