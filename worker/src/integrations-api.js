@@ -483,6 +483,8 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         outcome: "success",
         safe_metadata: { provider_revocation: providerRevocation }
       });
+      // Remove the now-revoked metadata row after the audit event is durable.
+      await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(user.id), { method: "DELETE" });
       return json({ success: true, disconnected: true, providerRevocation }, 200, cors);
     }
     if (action === "integrations.invoke") {
