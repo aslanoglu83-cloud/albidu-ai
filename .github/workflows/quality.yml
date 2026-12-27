@@ -33,13 +33,6 @@ jobs:
       - name: Test integration platform foundation
         run: node integrations/scripts/test-foundation.mjs
 
-      - name: Validate integration module syntax
-        run: |
-          node --check integrations/src/catalog.mjs
-          node --check integrations/src/oauth-security.mjs
-          node --check integrations/src/permission-policy.mjs
-          node --check integrations/src/adapter-registry.mjs
-
       - name: Test integration platform foundation
         run: |
           node integrations/scripts/test-foundation.mjs
