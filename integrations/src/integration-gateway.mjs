@@ -20,7 +20,7 @@ export function requiredPermission(providerId,toolName) {
 }
 
 export function createIntegrationGateway({
- registry,loadConnection,loadCredential,decryptCredential,recordAudit,
+ registry,loadConnection,loadCredential,decryptCredential,recordAudit,refreshCredential=null,
  verifyConfirmation=async()=>false,rateLimit=async()=>true,now=()=>Date.now()
 }) {
  for(const [name,fn] of Object.entries({loadConnection,loadCredential,decryptCredential,recordAudit})) {
@@ -42,8 +42,13 @@ export function createIntegrationGateway({
      if(!connection||connection.user_id!==userId||connection.id!==connectionId) throw new Error("Integration connection not found for this user.");
      if(connection.provider_id!==providerId||connection.status!=="connected") throw new Error("Integration connection is not active for this provider.");
      grantedPermissions=Array.isArray(connection.granted_permissions)?connection.granted_permissions:[];
-     const row=await loadCredential({connectionId,userId});
+     let row=await loadCredential({connectionId,userId});
      if(!row) throw new Error("Integration credentials are unavailable.");
+     if(row.token_expires_at&&new Date(row.token_expires_at).getTime()<=now()) {
+      if(typeof refreshCredential!=="function") throw new Error("Integration access token expired; reconnect is required.");
+      row=await refreshCredential({row,userId,connectionId,providerId});
+      if(!row||!row.access_token_ciphertext||!row.access_token_iv) throw new Error("Integration token refresh did not return a valid credential.");
+     }
      const keyVersion=row.encryption_key_version;
      const tokenKind=providerId==="firecrawl"?"api_key":"access";
      const token=await decryptCredential({
@@ -52,7 +57,6 @@ export function createIntegrationGateway({
      });
      if(providerId==="firecrawl") credentials.apiKey=token;
      else credentials.accessToken=token;
-     if(row.token_expires_at&&new Date(row.token_expires_at).getTime()<=now()) throw new Error("Integration access token expired; reconnect or refresh is required.");
     } else {
      grantedPermissions=[permission];
     }
