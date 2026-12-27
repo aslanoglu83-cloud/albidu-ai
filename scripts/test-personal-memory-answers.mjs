@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { isSonNameQuestion, resolveSonNameAnswer } from "../worker/src/personal-memory-answers.mjs";
+
+assert.equal(isSonNameQuestion("Oğlumun adı ne?"), true);
+assert.equal(isSonNameQuestion("Çocuğumun ismi nedir?"), true);
+assert.equal(isSonNameQuestion("Bugün hava nasıl?"), false);
+
+const memory = [{ memory_key: "son_name", memory_value: "Duha Aslanoğlu" }];
+assert.equal(
+  resolveSonNameAnswer("Oğlumun adı ne?", memory),
+  "Oğlunuzun adı Duha Aslanoğlu."
+);
+assert.match(
+  resolveSonNameAnswer("Oğlumun adı ne?", []),
+  /yanlış|tahmin|uydurmayacağım/i
+);
+assert.match(
+  resolveSonNameAnswer("Oğlumun adı ne?", memory, false),
+  /yanlış|tahmin|uydurmayacağım/i
+);
+assert.equal(resolveSonNameAnswer("Başka bir soru", memory), null);
+
+// Stored extraction artifacts must not be repeated as factual names.
+for (const badValue of ["nr", "N/R", "n/a", "unknown", "bilinmiyor", "null", "undefined", "test", "   "]) {
+  const result = resolveSonNameAnswer("Oğlumun adı ne?", [
+    { memory_key: "son_name", memory_value: badValue }
+  ]);
+  assert.match(result, /güvenilir biçimde doğrulayamadım/, "reject invalid stored value: " + badValue);
+}
+
+// A bad preferred full-name row must not hide a usable regular name row.
+assert.equal(
+  resolveSonNameAnswer("Oğlumun adı ne?", [
+    { memory_key: "son_full_name", memory_value: "nr" },
+    { memory_key: "son_name", memory_value: "Duha" }
+  ]),
+  "Oğlunuzun adı Duha."
+);
+
+console.log("PERSONAL_MEMORY_ANSWER_TESTS_PASSED: question detection, valid value, abstention, disabled memory and invalid-value rejection");
