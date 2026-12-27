@@ -30,7 +30,7 @@ export function assertCallbackOriginMatches(requestUrl,redirectUri) {
  let request,redirect;
  try { request=new URL(requestUrl); redirect=new URL(redirectUri); }
  catch { throw new Error("Invalid OAuth callback URL."); }
- if(request.protocol!=="https:"||request.origin!==redirect.origin||request.pathname!==redirect.pathname||request.search||request.hash) {
+ if(request.protocol!=="https:"||request.origin!==redirect.origin||request.pathname!==redirect.pathname||request.hash) {
   throw new Error("OAuth callback origin or path does not match the original transaction.");
  }
  return true;
