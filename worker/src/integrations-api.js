@@ -123,10 +123,46 @@ function permissionsFromScopes(providerId, scopes) {
   return [...granted];
 }
 
+async function verifyProviderToken(providerId, accessToken) {
+  const endpoints = {
+    "google-workspace": "https://www.googleapis.com/oauth2/v3/userinfo",
+    github: "https://api.github.com/user",
+    slack: "https://slack.com/api/auth.test"
+  };
+  const response = await fetch(endpoints[providerId], {
+    headers: {
+      Authorization: "Bearer " + accessToken,
+      Accept: "application/json",
+      ...(providerId === "github" ? { "X-GitHub-Api-Version": "2022-11-28" } : {})
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+  const raw = await response.text();
+  let profile;
+  try { profile = raw ? JSON.parse(raw) : {}; } catch { throw new Error("Provider account verification returned invalid JSON."); }
+  if (!response.ok || (providerId === "slack" && profile.ok !== true)) {
+    throw new Error("Provider account verification failed; no connection was saved.");
+  }
+  if (providerId === "google-workspace" && !profile.sub) throw new Error("Google identity could not be verified.");
+  if (providerId === "github" && !profile.id) throw new Error("GitHub identity could not be verified.");
+  if (providerId === "slack" && !profile.team_id) throw new Error("Slack workspace identity could not be verified.");
+  if (providerId === "google-workspace") {
+    return { ref: String(profile.sub), displayName: profile.email || "Google Workspace" };
+  }
+  if (providerId === "github") {
+    return { ref: String(profile.id), displayName: "GitHub · " + String(profile.login || "Hesap").slice(0, 60) };
+  }
+  return {
+    ref: String(profile.team_id) + ":" + String(profile.user_id || profile.bot_id || "workspace"),
+    displayName: "Slack · " + String(profile.team || "Çalışma alanı").slice(0, 60)
+  };
+}
+
 async function saveConnectedTokens({ env, userId, providerId, tokens }) {
   const keyBase64 = requireEncryptionKey(env);
   const connectionId = crypto.randomUUID();
-  const name = PROVIDER_NAMES[providerId];
+  const identity = await verifyProviderToken(providerId, tokens.accessToken);
+  const name = identity.displayName || PROVIDER_NAMES[providerId];
   const scopes = tokens.scope || [];
   const missingScopes = OAUTH_PROVIDERS[providerId].scopes.filter(scope => !scopes.includes(scope));
   if (missingScopes.length) throw new Error("Provider did not grant all requested read permissions.");
@@ -140,6 +176,7 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
     status: "connected",
     granted_permissions: permissions,
     provider_scopes: scopes,
+    provider_account_ref: identity.ref,
     connected_at: new Date().toISOString()
   };
   await dbRequest(env, "integration_connections", {
