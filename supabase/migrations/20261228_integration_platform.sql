@@ -6,6 +6,7 @@ create table if not exists public.integration_connections (
  display_name text not null,
  status text not null default 'pending' check (status in ('pending','connected','expired','revoked','error')),
  granted_permissions text[] not null default '{}',
+ provider_scopes text[] not null default '{}',
  provider_account_ref text,
  connected_at timestamptz,
  last_used_at timestamptz,
