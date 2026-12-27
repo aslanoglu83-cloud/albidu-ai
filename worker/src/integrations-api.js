@@ -319,6 +319,14 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       const providerId = String(body.providerId || "");
       if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) return json({ error: "Bu sağlayıcı OAuth bağlantısını desteklemiyor." }, 400, cors);
       const config = oauthConfig(providerId, env);
+      const windowStart = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const recentTransactions = await dbRequest(env,
+        "integration_oauth_transactions?select=id&user_id=eq." + encodeURIComponent(user.id) +
+        "&created_at=gte." + encodeURIComponent(windowStart)
+      );
+      if (Array.isArray(recentTransactions) && recentTransactions.length >= 10) {
+        return json({ error: "Çok fazla bağlantı denemesi yapıldı. 10 dakika sonra tekrar dene." }, 429, cors);
+      }
       const redirectUri = env.INTEGRATION_OAUTH_REDIRECT_URI;
       if (!redirectUri) throw new Error("OAuth callback URL is not configured.");
       assertAllowedRedirect(redirectUri, [redirectUri]);
