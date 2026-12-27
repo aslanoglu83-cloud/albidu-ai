@@ -7,7 +7,7 @@ This checklist is mandatory before applying the migration, provisioning producti
 - The migration is a draft; no database changes have been applied.
 - No provider OAuth applications or secrets have been provisioned.
 - No user accounts have been connected.
-- Provider-side token revocation, refresh-token concurrency locking and automated encryption-key rotation are not yet implemented.
+- Provider-side token revocation and automated encryption-key rotation are not yet implemented. Per-connection database refresh locks are implemented in the draft migration; concurrent refresh behavior still requires staging verification.
 - The integration invocation route fails closed until `INTEGRATION_RATE_LIMITER` is configured.
 
 ## Staging configuration
@@ -41,7 +41,7 @@ Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never
 - AES-GCM authentication fails if user ID, connection ID, provider ID, token kind or key version changes.
 - Invalid key length, malformed IV/ciphertext and corrupted ciphertext fail closed.
 - Expired access tokens refresh only on the server; rotated refresh tokens replace the old ciphertext atomically.
-- Concurrent refresh attempts must be serialized or safely reconciled before production use.
+- Concurrent refresh attempts use a service-role-only per-connection database lock with a bounded lease; staging must verify lock contention, expiry, crash recovery and refresh-token rotation.
 - Disconnect marks the connection revoked before deleting local credentials; revoked connections cannot invoke tools.
 - Provider-side token revocation must be implemented and tested before describing disconnect as full provider revocation.
 - Key-version migration and rotation must be tested with old and new ciphertext before production use.
