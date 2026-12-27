@@ -366,14 +366,6 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         "integration_oauth_transactions?expires_at=lt." + encodeURIComponent(retentionCutoff),
         { method: "DELETE" }
       );
-      const windowStart = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const recentTransactions = await dbRequest(env,
-        "integration_oauth_transactions?select=id&user_id=eq." + encodeURIComponent(user.id) +
-        "&created_at=gte." + encodeURIComponent(windowStart)
-      );
-      if (Array.isArray(recentTransactions) && recentTransactions.length >= 10) {
-        return json({ error: "Çok fazla bağlantı denemesi yapıldı. 10 dakika sonra tekrar dene." }, 429, cors);
-      }
       const redirectUri = env.INTEGRATION_OAUTH_REDIRECT_URI;
       if (!redirectUri) throw new Error("OAuth callback URL is not configured.");
       const workerOrigin = new URL(request.url).origin;
@@ -399,21 +391,6 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         tokenKind: "oauth_verifier"
       });
       const stateHash = await sha256(transaction.state);
-      await dbRequest(env, "integration_oauth_transactions", {
-        method: "POST",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          id: transactionId,
-          user_id: user.id,
-          provider_id: providerId,
-          state_hash: stateHash,
-          code_verifier_ciphertext: encryptedVerifier.ciphertext,
-          code_verifier_iv: encryptedVerifier.iv,
-          encryption_key_version: KEY_VERSION,
-          redirect_uri: transaction.redirectUri,
-          expires_at: new Date(transaction.expiresAt).toISOString()
-        })
-      });
       const authorizationUrl = buildAuthorizationUrl({
         providerId,
         clientId: config.clientId,
@@ -421,6 +398,23 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         state: transaction.state,
         codeChallenge: transaction.codeChallenge
       });
+      const stored = await dbRequest(env, "rpc/create_integration_oauth_transaction", {
+        method: "POST",
+        body: JSON.stringify({
+          p_id: transactionId,
+          p_user_id: user.id,
+          p_provider_id: providerId,
+          p_state_hash: stateHash,
+          p_code_verifier_ciphertext: encryptedVerifier.ciphertext,
+          p_code_verifier_iv: encryptedVerifier.iv,
+          p_encryption_key_version: KEY_VERSION,
+          p_redirect_uri: transaction.redirectUri,
+          p_expires_at: new Date(transaction.expiresAt).toISOString()
+        })
+      });
+      if (stored !== true && !(Array.isArray(stored) && stored[0] === true)) {
+        return json({ error: "Çok fazla bağlantı denemesi yapıldı. 10 dakika sonra tekrar dene." }, 429, cors);
+      }
       return json({ success: true, authorizationUrl, expiresInSeconds: 600 }, 200, cors);
     }
     if (action === "integrations.connections.disconnect") {
