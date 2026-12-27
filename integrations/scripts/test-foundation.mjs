@@ -75,7 +75,7 @@ assert.deepEqual(await gateway.invoke({userId:"user-1",connectionId:"conn-1",pro
 await assert.rejects(()=>gateway.invoke({userId:"user-2",connectionId:"conn-1",providerId:"github",toolName:"get_repository"}));
 assert.equal(audit.length,2);
 assert.equal(audit[0].outcome,"success");
-assert.equal(audit[1].outcome,"failure");
+assert.equal(audit[1].outcome,"denied");
 let refreshCalled=false;
 const refreshingGateway=createIntegrationGateway({
  registry:gatewayRegistry,
