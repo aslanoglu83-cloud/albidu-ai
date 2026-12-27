@@ -360,6 +360,9 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         }))
       }, 200, cors);
     }
+    if (action === "integrations.admin.status") {
+      return json({ success: true, isAdmin: isAdmin === true }, 200, cors);
+    }
     if (action === "integrations.connections.list") {
       const rows = await dbRequest(env,
         "integration_connections?select=id,provider_id,display_name,status,granted_permissions,connected_at,last_used_at,created_at&user_id=eq." +

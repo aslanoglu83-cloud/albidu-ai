@@ -19,3 +19,7 @@ assert.match(ui,/integrations\.mcp\.manifests\.review/,"The admin UI must call t
 assert.match(ui,/Seçili araçları onayla/,"The admin UI must allow selecting individual tools for approval.");
 assert.match(ui,/Yönetici yetkisi doğrulanan hesaplarda/i,"The UI must explain that server-side admin authorization is authoritative.");
 assert.match(ui,/status, approvedTools/,"The review decision and selected tool list must be submitted together.");
+
+assert.match(ui,/integrations\.admin\.status/,"The UI must fetch server-verified administrator status.");
+assert.match(ui,/adminStatus\.isAdmin === true/,"The admin review editor must render only for server-verified administrators.");
+assert.match(ui,/do not expose the admin editor on status failure/,"Admin editor must remain hidden if role verification fails.");

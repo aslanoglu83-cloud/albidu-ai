@@ -346,7 +346,13 @@
     const grid = make("div", "integration-grid");
     catalogSection.append(grid);
     panel.append(catalogSection);
-    await renderMcpAdminReview(panel);
+    try {
+      const adminStatus = await api("integrations.admin.status");
+      if (adminStatus.isAdmin === true) await renderMcpAdminReview(panel);
+    } catch (error) {
+      // The server remains authoritative; do not expose the admin editor on status failure.
+      setStatus("Yönetici araçları için yetki durumu doğrulanamadı.");
+    }
 
     panel.append(make("div", "integration-note",
       "Güvenlik: erişim belirteçleri tarayıcıya veya sohbet geçmişine gönderilmez; sunucuda şifreli saklanır. İlk aşamada Google, GitHub ve Slack için salt okunur izinler istenir. Dosya paylaşma, mesaj gönderme, kod yazma, dağıtım, DNS ve veritabanı değişiklikleri varsayılan olarak kapalıdır."));
