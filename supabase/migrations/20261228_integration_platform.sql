@@ -54,6 +54,7 @@ create table if not exists public.integration_oauth_transactions (
  consumed_at timestamptz,
  created_at timestamptz not null default now()
 );
+create index if not exists integration_oauth_user_time_idx on public.integration_oauth_transactions(user_id,created_at desc);
 alter table public.integration_oauth_transactions enable row level security;
 revoke all on public.integration_oauth_transactions from public,anon,authenticated;
 grant all on public.integration_oauth_transactions to service_role;
