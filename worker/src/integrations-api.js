@@ -295,7 +295,16 @@ export async function handleIntegrationOAuthCallback(request, env) {
   } catch (error) {
     if (connectionIdToRollback) {
       try {
-        await dbRequest(env, "integration_credentials?connection_id=eq." + encodeURIComponent(connectionIdToRollback), { method: "DELETE" });
+        await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionIdToRollback), {
+          method: "PATCH",
+          body: JSON.stringify({ status: "revoked", updated_at: new Date().toISOString() })
+        });
+      } catch (disableError) {
+        console.error("INTEGRATION_OAUTH_ROLLBACK_DISABLE_FAILED", String(disableError?.message || disableError));
+      }
+      try {
+        // Deleting the parent cascades credential rows; never leave a connected token
+        // merely because a separate credential-delete request failed.
         await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionIdToRollback), { method: "DELETE" });
       } catch (cleanupError) {
         console.error("INTEGRATION_OAUTH_ROLLBACK_FAILED", String(cleanupError?.message || cleanupError));
