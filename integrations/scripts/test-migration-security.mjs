@@ -23,4 +23,8 @@ mustMatch(/create or replace function public\.release_integration_refresh_lock/i
 mustMatch(/grant execute on function public\.release_integration_refresh_lock\(uuid,uuid\) to service_role/i, "Only service_role may release refresh locks.");
 assert.doesNotMatch(sql, /grant\s+(?:all|insert|update|delete)\s+on\s+public\.integration_credentials\s+to\s+(?:anon|authenticated)/i, "Credential writes must never be granted to client roles.");
 
+mustMatch(/create policy integration_connections_select_own on public\\.integration_connections for select to authenticated using\\(user_id=auth\\.uid\\(\\)\\)/i, "Connection metadata must be row-scoped to the authenticated user.");
+mustMatch(/revoke all on public\\.integration_connections from public,anon,authenticated/i, "Client connection mutations must be explicitly revoked.");
+mustMatch(/revoke all on public\\.integration_audit_log from public,anon,authenticated/i, "Clients must not forge or alter audit events.");
+
 console.log("Integration migration security checks passed.");
