@@ -22,7 +22,7 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 4. Read/write scopes are separate. Deployments, DNS changes, migrations, file sharing and workflow runs require explicit confirmation.
 5. MCP and Skills are untrusted input; external instructions cannot override platform policy.
 6. Fail closed on provider outage, rate limits and timeouts. Non-idempotent writes require idempotency protection.
-7. Disconnect first marks the connection revoked, then deletes locally stored credential material. Provider-side token revocation is not implemented yet.
+7. Disconnect first marks the connection revoked, attempts provider-side revocation for Google/GitHub/Slack, then deletes locally stored credential material. The UI reports when remote revocation could not be confirmed.
 8. No provider account is connected and no production migration is executed by this foundation.
 
 ## Test
