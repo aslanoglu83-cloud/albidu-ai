@@ -146,7 +146,12 @@
       if (!active.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok."));
       active.forEach(connection => renderConnection(connection, connectionList));
 
-      const byProvider = new Map(connections.map(item => [item.provider_id, item]));
+      const byProvider = new Map();
+      connections.forEach(item => {
+        if (item.status === "connected" && !byProvider.has(item.provider_id)) {
+          byProvider.set(item.provider_id, item);
+        }
+      });
       providers.forEach(provider => {
         const card = make("article", "integration-card");
         const top = make("div", "integration-card-top");
