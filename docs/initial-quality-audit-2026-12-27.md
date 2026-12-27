@@ -60,8 +60,8 @@ Ek bulgular:
 | Öncelik | Bulgu | Kanıt / etki | Gerekli işlem |
 |---|---|---|---|
 | Kritik | Admin kimliği tek kaynaktan yönetilmiyor | Frontend yönetici panelini `app_metadata.role` ile gösteriyor; Worker `ADMIN_EMAIL` ile karar veriyor; SQL RPC `app_metadata.role` kontrol ediyor; görev kotası SQL'i e-posta sabiti kullanıyor. Yetki/arayüz/kota davranışı ayrışabilir. | Tek bir güvenilir rol kaynağı belirle; tüm katmanları aynı politikaya bağla; pozitif ve negatif yetki testleri ekle. |
-| Yüksek | Sohbet geçmişi için açık PR #7 migration'ı mevcut migration'ı tekrar ediyor | Ana dalın 20261226 migration'ı zaten conversations tablosunu ve RLS'yi kuruyor. PR #7 migration'ı gereksiz tekrar ve eski permissive politikaları bütünüyle temizlemiyor. | PR #7 migration'ını kaldır veya mevcut migration standardıyla uyumlu, tüm eski politikaları güvenli biçimde temizleyen idempotent tasarıma dönüştür. |
-| Yüksek | PR #7 bulut/yerel birleştirme senaryosu eksik | Aynı ID'li yerel kayıt buluttan daha yeniyse yerel veri ekranda seçiliyor; ancak yalnızca bulutta olmayan yerel kayıtlar geri yükleniyor. Aynı ID'li daha yeni yerel kayıt buluta aktarılmayabilir. | Yerel ve bulut sürümlerini karşılaştırıp güvenli senkronizasyon stratejisi ve çatışma testleri ekle. |
+| Yüksek | Sohbet geçmişi için açık PR #7 migration'ı mevcut migration'ı tekrar ediyor | Ana dalın 20261226 migration'ı zaten conversations tablosunu ve RLS'yi kuruyor. PR #7'nin ilk sürümündeki yinelenen migration denetim sırasında kaldırıldı; güncel PR mevcut ana migration'ı test ediyor. | PR #7 migration'ını kaldır veya mevcut migration standardıyla uyumlu, tüm eski politikaları güvenli biçimde temizleyen idempotent tasarıma dönüştür. |
+| Yüksek | PR #7 eş-ID senkronizasyonu | İlk sürümde daha yeni yerel kayıt, aynı kimlikteki bulut kaydına geri senkronize edilmiyordu. | PR dalında düzeltildi; daha yeni yerel/bulut, yerel-only ve cloud-only davranış testleri eklendi. Gerçek tarayıcı E2E hâlâ gerekli. |
 | Yüksek | Sohbet önbelleği mesajları localStorage'da açık metin tutuyor | Tarayıcı profiline erişen kişi veya XSS, yerel sohbet içeriğini okuyabilir. | Veri saklama/temizleme davranışını belgele; güvenlik modelini değerlendir; mümkünse IndexedDB ve kullanıcı kontrollü yerel saklama/temizleme politikası tasarla. |
 | Yüksek | Worker genel rate limit ve günlük sohbet kotası görünmüyor | Normal sohbet uç noktası kimlik doğruluyor fakat kullanıcı başına hız/kullanım sayacı bulunamadı. Ücretsiz kota ve kötüye kullanım maliyeti kontrol edilemiyor. | Sunucu tarafı atomik kota, hız sınırı, idempotency ve abuse kontrolleri tasarla. |
 | Yüksek | Hafıza tablosu migration'ı depoda yok | Worker `user_memories` tablosunu okuyor/yazıyor; yeniden kurulum ve şema denetimi tekrarlanabilir değil. | Şema, unique constraint, RLS, indeks ve migration sahipliğini ekle; canlı şemayla karşılaştır. |
@@ -75,8 +75,8 @@ Denetim sırasında PR #5, #6, #7 ve #8 açık ve birleştirilmemiş olarak gör
 
 - PR #5: araştırma kanıtı, kaynak güveni ve çelişki kontrolleri. Dört kaynaklık karşılaştırma sınırı devam ediyor.
 - PR #6: aile adı sorularında hatalı/yer tutucu hafıza değerlerini reddediyor; ancak geçerli görünen yanlış bir değerin kökenini kanıtlamıyor.
-- PR #7: yerel sohbet önbelleği ve bulut birleştirmesi; migration tekrarı ve eş-ID senkronizasyonu incelenmeli.
-- PR #8: beklenmeyen Worker hatalarını güvenli HTTP 500 JSON yanıtına çeviriyor; mevcut testi kaynak metni kontrolü, gerçek handler davranış testi değil.
+- PR #7: yerel sohbet önbelleği ve bulut birleştirmesi; yinelenen migration kaldırıldı, eş-ID senkronizasyonu için davranış testi eklendi. CI başarılı; gerçek tarayıcı E2E ve canlı Supabase doğrulaması bekliyor.
+- PR #8: beklenmeyen Worker hatalarını güvenli HTTP 500 JSON yanıtına çeviriyor; test artık Worker handler'ını sahte Supabase/AI bağımlılıklarıyla çalıştırıp 401 ve güvenli 500 davranışını doğruluyor. Gerçek servis entegrasyonu ayrıca gerekli.
 
 ## 5. Sonraki uygulama sırası
 1. Canlı Supabase şemasını ve Cloudflare üretim Worker sürümünü depo kaynaklarıyla karşılaştır.
