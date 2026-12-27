@@ -108,9 +108,13 @@ function permissionsFromScopes(providerId, scopes) {
     if (scopes.includes("https://www.googleapis.com/auth/drive.metadata.readonly")) granted.add("drive.files.read");
     if (scopes.includes("https://www.googleapis.com/auth/calendar.events.readonly")) granted.add("calendar.read");
   } else if (providerId === "github") {
-    if (scopes.includes("public_repo") || scopes.includes("repo") || scopes.includes("repo:status")) granted.add("repo.read");
-    if (scopes.includes("read:user")) granted.add("profile.read");
-    if (scopes.includes("public_repo")) granted.add("actions.read");
+    if (scopes.includes("read:user")) {
+      granted.add("profile.read");
+      // Public repository endpoints are public data; private repository access
+      // requires a separately installed, fine-grained GitHub App.
+      granted.add("repo.read.public");
+      granted.add("actions.read.public");
+    }
   } else if (providerId === "slack") {
     if (scopes.includes("users:read")) granted.add("workspace.read");
     if (scopes.includes("channels:read")) granted.add("channels.read");
