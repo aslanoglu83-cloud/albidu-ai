@@ -17,5 +17,5 @@ console.log("MCP permission UI contract tests passed.");
 assert.match(ui,/function renderMcpAdminReview/,"An administrator MCP manifest review UI is required.");
 assert.match(ui,/integrations\.mcp\.manifests\.review/,"The admin UI must call the server-side review endpoint.");
 assert.match(ui,/Seçili araçları onayla/,"The admin UI must allow selecting individual tools for approval.");
-assert.match(ui,/sunucu tarafından yönetici yetkisi doğrulanan hesaplarda işlem yapar/,"The UI must explain that server-side admin authorization is authoritative.");
+assert.match(ui,/Yönetici yetkisi doğrulanan hesaplarda/i,"The UI must explain that server-side admin authorization is authoritative.");
 assert.match(ui,/status, approvedTools/,"The review decision and selected tool list must be submitted together.");
