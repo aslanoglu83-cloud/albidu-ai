@@ -70,8 +70,8 @@ Automated tests use mocked HTTP responses. They validate request construction an
 
 ## MCP and Skills compatibility boundary
 - `integrations/src/untrusted-extension-manifests.mjs` validates declarative MCP server manifests and instruction-only Skill packages.
-- MCP manifest validation requires HTTPS, an exact hostname allowlist, no IP literals or URL credentials, bounded tool definitions and a restricted JSON Schema subset. This is not yet an MCP transport or an authorization grant.
+- MCP manifest validation requires HTTPS, an exact hostname allowlist, no IP literals or URL credentials, bounded tool definitions and a strict JSON Schema subset. A separate limited HTTP transport now implements initialize, initialized notification, tools/list and tools/call with redirect denial, bounded streaming responses, session-ID validation, protocol checks and local argument validation. It is not yet wired into the Worker gateway or a persisted user connection, and is not an authorization grant.
 - Skill packages may contain bounded plain-text/Markdown instructions only. Executable fields, shell commands, scripts and active HTML are rejected. Validated Skills are marked `instruction_only` and `requiresReview`; they never execute package code.
 - Skill instructions remain untrusted user content and cannot override AlBiDu policy or receive tools unless separately authorized.
 - Firecrawl scraping is disabled and makes no network request until the remote fetcher's DNS, redirect, private-network and DNS-rebinding protections have passed independent verification. Worker-side URL checks alone cannot guarantee where a remote scraping service connects.
-- CI runs regression tests for these fail-closed boundaries. Live MCP transport and real Skill execution are not claimed as implemented.
+- CI includes mocked transport contract and adversarial argument tests. The transport has not been verified against a live MCP server and is not reachable from the production Worker.
