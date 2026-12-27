@@ -365,7 +365,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
     }
     if (action === "integrations.connections.list") {
       const rows = await dbRequest(env,
-        "integration_connections?select=id,provider_id,manifest_id,display_name,status,granted_permissions,connected_at,last_used_at,created_at&user_id=eq." +
+        "integration_connections?select=id,provider_id,display_name,status,granted_permissions,connected_at,last_used_at,created_at&user_id=eq." +
         encodeURIComponent(user.id) + "&order=created_at.desc"
       );
       return json({ success: true, connections: Array.isArray(rows) ? rows : [] }, 200, cors);
