@@ -811,18 +811,39 @@ function getConversationSaveStatus() {
 
 function mergeConversationLists(remoteItems, localItems) {
   const merged = new Map();
+  // Bulut kaydı eşit zaman damgasında önceliklidir; yerel kayıt yalnızca
+  // açıkça daha yeniyse bulut sürümünün üzerine çıkar.
   for (const item of [...(Array.isArray(remoteItems) ? remoteItems : []), ...(Array.isArray(localItems) ? localItems : [])]) {
     if (!item || typeof item.id !== "string") continue;
     const previous = merged.get(item.id);
-    const itemTime = new Date(item.updated_at || item.created_at || 0).getTime();
+    const itemTime = Date.parse(item.updated_at || item.created_at || "");
     const previousTime = previous
-      ? new Date(previous.updated_at || previous.created_at || 0).getTime()
-      : -1;
-    if (!previous || itemTime >= previousTime) merged.set(item.id, item);
+      ? Date.parse(previous.updated_at || previous.created_at || "")
+      : Number.NEGATIVE_INFINITY;
+    if (!previous || (Number.isFinite(itemTime) && (!Number.isFinite(previousTime) || itemTime > previousTime))) {
+      merged.set(item.id, item);
+    }
   }
   return [...merged.values()]
-    .sort((a,b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0))
+    .sort((a,b) => Date.parse(b.updated_at || b.created_at || 0) - Date.parse(a.updated_at || a.created_at || 0))
     .slice(0,50);
+}
+
+function getLocalConversationsNeedingSync(remoteItems, localItems) {
+  const remoteById = new Map(
+    (Array.isArray(remoteItems) ? remoteItems : [])
+      .filter(item => item && typeof item.id === "string")
+      .map(item => [item.id, item])
+  );
+  return (Array.isArray(localItems) ? localItems : []).filter(local => {
+    if (!local || typeof local.id !== "string") return false;
+    const remote = remoteById.get(local.id);
+    if (!remote) return true;
+    const localTime = Date.parse(local.updated_at || local.created_at || "");
+    const remoteTime = Date.parse(remote.updated_at || remote.created_at || "");
+    return Number.isFinite(localTime) &&
+      (!Number.isFinite(remoteTime) || localTime > remoteTime);
+  });
 }
 
 function activeConversationStorageKey() {
@@ -1194,11 +1215,11 @@ async function loadConversations() {
     writeLocalConversationCache();
     restoreActiveConversation();
 
-    // Yalnızca bu cihazda kalmış sohbetleri buluta geri yüklemeyi dene.
-    const remoteIds = new Set(remoteItems.map(item => item.id));
-    const localOnly = localItems.filter(item => !remoteIds.has(item.id));
+    // Bulutta bulunmayan veya bulut sürümünden daha yeni olan yerel kayıtları eşitle.
+    // Aynı kimlikteki yerel güncelleme de böylece buluta geri aktarılır.
+    const localNeedingSync = getLocalConversationsNeedingSync(remoteItems, localItems);
     let localSyncFailed = false;
-    for (const item of localOnly) {
+    for (const item of localNeedingSync) {
       const { error: syncError } = await supabaseClient
         .from("conversations")
         .upsert({
