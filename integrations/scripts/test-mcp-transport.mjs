@@ -36,6 +36,14 @@ await assert.rejects(()=>transport.call({manifest,sessionId:discovered.sessionId
 assert.equal(calls.length,4,"Invalid tool arguments must be rejected before network requests.");
 const badProtocol=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2099-01-01",serverInfo:{name:"bad"}}}),{status:200,headers:{"content-type":"application/json"}})});
 await assert.rejects(()=>badProtocol.discover(manifest),/unsupported protocol version/);
+const badSession=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"bad session value"}})});
+await assert.rejects(()=>badSession.discover(manifest),/invalid session identifier/);
+const badNotification=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async(url,options)=>{
+ const payload=JSON.parse(options.body);
+ if(payload.method==="initialize") return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json"}});
+ return new Response("unexpected body",{status:200,headers:{"content-type":"text/plain"}});
+}});
+await assert.rejects(()=>badNotification.discover(manifest),/rejected the initialized notification/);
 const redirect=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>{throw new TypeError("redirect blocked");}});
 await assert.rejects(()=>redirect.discover(manifest),/redirect blocked/);
 const oversized=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response("x".repeat(270*1024),{status:200,headers:{"content-type":"application/json"}})});
