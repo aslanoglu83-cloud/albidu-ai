@@ -1,6 +1,6 @@
 import { INTEGRATION_CATALOG } from "../../integrations/src/catalog.mjs";
 import { OAUTH_PROVIDERS, buildAuthorizationUrl } from "../../integrations/src/oauth-providers.mjs";
-import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches, assertGrantedScopes } from "../../integrations/src/oauth-security.mjs";
+import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches, assertGrantedScopes, readOAuthCallbackParams } from "../../integrations/src/oauth-security.mjs";
 import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
 import { createDefaultAdapterRegistry } from "../../integrations/src/default-registry.mjs";
@@ -86,7 +86,15 @@ function appRedirect(env, params) {
   for (const [key, value] of Object.entries(params)) {
     if (typeof value === "string" && value.length < 120) url.searchParams.set(key, value);
   }
-  return Response.redirect(url.toString(), 302);
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: url.toString(),
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
 }
 async function recordAudit(env, row) {
   try {
@@ -236,12 +244,14 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
 }
 
 export async function handleIntegrationOAuthCallback(request, env) {
-  const url = new URL(request.url);
-  const providerError = url.searchParams.get("error");
-  if (providerError) return appRedirect(env, { integration: "error", reason: "provider_denied" });
-  const code = url.searchParams.get("code") || "";
-  const state = url.searchParams.get("state") || "";
-  if (!code || !state || state.length > 300) return appRedirect(env, { integration: "error", reason: "invalid_callback" });
+  const callback = readOAuthCallbackParams(request.url);
+  if (!callback.ok) {
+    return appRedirect(env, {
+      integration: "error",
+      reason: callback.reason === "provider_denied" ? "provider_denied" : "invalid_callback"
+    });
+  }
+  const { code, state } = callback;
 
   let consumed = false;
   let connectionIdToRollback = null;
