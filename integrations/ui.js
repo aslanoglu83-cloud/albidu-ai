@@ -3,7 +3,7 @@
 
   const providers = [
     { id: "google-workspace", name: "Google Workspace", detail: "Gmail, Drive ve Takvim için salt okunur erişim.", group: "Üretkenlik", oauth: true },
-    { id: "github", name: "GitHub", detail: "Depolar, issue'lar, pull request'ler ve Actions kayıtları.", group: "Geliştirme", oauth: true },
+    { id: "github", name: "GitHub", detail: "İlk aşamada herkese açık depolar ve Actions verileri. Özel depolar için ayrıca salt okunur GitHub App kurulumu gerekir.", group: "Geliştirme", oauth: true },
     { id: "slack", name: "Slack", detail: "Çalışma alanı, kanal listesi ve yetkili kanal geçmişi.", group: "İletişim", oauth: true },
     { id: "supabase", name: "Supabase", detail: "Proje bilgileri. SQL ve veritabanı yazma işlemleri kapalı.", group: "Geliştirme" },
     { id: "cloudflare", name: "Cloudflare", detail: "Hesap ve Worker envanteri. Dağıtım ve DNS yazma kapalı.", group: "Geliştirme" },
