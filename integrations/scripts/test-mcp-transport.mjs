@@ -34,4 +34,6 @@ const badProtocol=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl
 await assert.rejects(()=>badProtocol.discover(manifest),/unsupported protocol version/);
 const redirect=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>{throw new TypeError("redirect blocked");}});
 await assert.rejects(()=>redirect.discover(manifest),/redirect blocked/);
+const oversized=createMcpTransport({allowedHosts:["mcp.example.org"],fetchImpl:async()=>new Response("x".repeat(270*1024),{status:200,headers:{"content-type":"application/json"}})});
+await assert.rejects(()=>oversized.discover(manifest),/response exceeds the configured size limit/);
 console.log("MCP transport security tests passed.");
