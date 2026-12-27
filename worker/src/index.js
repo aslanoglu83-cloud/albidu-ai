@@ -5,6 +5,7 @@ import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
 import { isConfiguredAdmin } from "./admin-identity.mjs";
 import { classifyResearchIntent, buildResearchSearchQuery } from "./research-intent.mjs";
 import { isBiomedicalQuery, isScienceOrTechnologyQuery, searchOpenAlex, searchPubMed, searchArxiv } from "./research-source-adapters.mjs";
+import { answerEvidenceSchema, validateAnswerEvidence } from "./answer-evidence.mjs";
 
 
 // ============================================================
@@ -2493,7 +2494,33 @@ ARAŞTIRMA CEVABI:
 5. Eksik verileri listele.
 6. Varsayımları açıkça etiketle.
 
-Cevabın içinde ayrıca kaynakça oluşturma.
+ÇIKTI BİÇİMİ — YALNIZCA JSON:
+{
+  "claims": [
+    {
+      "text": "Kullanıcının dilinde tek ve atomik bir olgusal iddia.",
+      "evidence": [
+        { "sourceNumber": 1, "excerpt": "Kaynak başlığı veya içeriğinden birebir kopyalanmış en az 20 karakterlik alıntı." }
+      ]
+    }
+  ],
+  "limitations": []
+}
+
+ZORUNLU KANIT KURALLARI:
+1. Her claims öğesi tek bir olgusal iddia içermelidir.
+2. Her iddia için en az bir kaynak numarası ve o kaynağın başlık/içeriğinden birebir kopyalanmış kanıt alıntısı ver.
+3. sourceNumber, yukarıdaki kaynak listesindeki 1 tabanlı numara olmalıdır.
+4. Alıntıyı yeniden yazma, tercüme etme veya özetleme; kaynakta geçtiği biçimde kopyala.
+5. Alıntı kaynakta birebir bulunmuyorsa iddiayı tamamen çıkar.
+6. Yalnızca direct veya indirect olarak sınıflandırılmış kaynaklara dayan.
+7. Başlık/özet dışında içeriğine erişmediğin tam metni okumuş gibi davranma.
+8. Hakemlilik, bağımsızlık veya nedensellik kanıtlanmadıysa iddia etme.
+9. Desteklenmeyen iddia, tahmin veya genel model bilgisini yanıta ekleme.
+10. Kanıtlanabilir iddia yoksa claims dizisini boş bırak.
+11. JSON dışında Markdown veya açıklama yazma.
+12. limitations dizisine yalnızca kaynakların açıkça gösterdiği araştırma sınırlamalarını ekle.
+
 Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
 `;
 
@@ -2510,45 +2537,43 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
       if (needsResearch) {
         const result = await env.AI.run(MODEL, {
           messages,
+          response_format: {
+            type: "json_schema",
+            json_schema: answerEvidenceSchema
+          },
           stream: false,
           max_tokens: 4000,
-          temperature: 0.2
+          temperature: 0.1
         });
 
-        const answer = extractAIAnswer(result);
+        const rawAnswer = extractAIAnswer(result);
+        const parsedAnswer = parseModelJson(rawAnswer);
 
-        if (!answer) {
+        if (!parsedAnswer) {
           console.error(
-            "AI_EMPTY_RESPONSE",
+            "AI_RESEARCH_JSON_INVALID",
             JSON.stringify({
               resultKeys: Object.keys(result || {}),
               choiceKeys: Object.keys(result?.choices?.[0] || {}),
-              finishReason:
-                result?.choices?.[0]?.finish_reason || null
+              finishReason: result?.choices?.[0]?.finish_reason || null
             })
           );
         }
 
-        const invalidCitations = [];
+        const answerEvidence = evidenceGate
+          ? { claims: [], rejectedClaims: [], acceptedCount: 0, rejectedCount: 0 }
+          : validateAnswerEvidence(parsedAnswer, sources);
 
-        const checkedAnswer = answer.replace(
-          /\[(\d+)\]/g,
-          (match, number) => {
-            const index = Number(number);
+        const checkedAnswer = answerEvidence.claims
+          .map(claim => claim.text + " [" + claim.sourceNumbers.join(", ") + "]")
+          .join("\n\n");
 
-            if (index < 1 || index > sources.length) {
-              invalidCitations.push(match);
-              return "[GEÇERSİZ KAYNAK NUMARASI]";
-            }
-
-            return match;
-          }
-        );
-
-        const citationWarning = invalidCitations.length
-          ? "\n\nKAYNAK KONTROL UYARISI: Geçersiz kaynak numaraları: " +
-            [...new Set(invalidCitations)].join(", ")
-          : "";
+        const citationWarning = answerEvidence.rejectedCount
+          ? "\n\nKAYNAK KANIT KONTROLÜ: " + answerEvidence.rejectedCount +
+            " desteklenmeyen veya birebir kaynak alıntısıyla doğrulanamayan iddia yanıta alınmadı."
+          : parsedAnswer
+            ? ""
+            : "\n\nKAYNAK KANIT KONTROLÜ: Model geçerli kanıt JSON'u üretemedi; doğrulanmamış iddialar gösterilmedi.";
 
         console.log(
           "RESEARCH_SUMMARY",
@@ -2572,13 +2597,17 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
             sourceConflictRejected: sourceConflictRejected.length,
             semanticErrors: semanticErrors.length,
             serviceErrors: errors.length,
-            answerLength: answer.length
+            answerLength: checkedAnswer.length,
+            acceptedClaims: answerEvidence.acceptedCount,
+            rejectedClaims: answerEvidence.rejectedCount
           })
         );
 
         const safeAnswer =
           checkedAnswer ||
-          "Araştırma yanıtı modelden alınamadı. Kaynaklardan sonuç çıkarılmadı; lütfen isteği yeniden deneyin.";
+          (evidenceGate
+            ? "Bu akademik talep için doğrudan ilgili akademik kaynak doğrulanamadı. Yanlış veya doğrulanmamış bulguları cevap olarak sunmuyorum."
+            : "Kaynak metinlerinde iddiaları doğrulayacak yeterli birebir kanıt bulunamadı. Bu nedenle güvenilir bir araştırma cevabı oluşturamadım.");
 
         return sse(
           safeAnswer +
