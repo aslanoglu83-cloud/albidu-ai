@@ -27,3 +27,8 @@ mustMatch(/create policy integration_connections_select_own on public\.integrati
 mustMatch(/revoke all on public\.integration_connections from public,anon,authenticated/i, "Client connection mutations must be explicitly revoked.");
 mustMatch(/revoke all on public\.integration_audit_log from public,anon,authenticated/i, "Clients must not forge or alter audit events.");
 console.log("Integration migration security checks passed.");
+
+mustMatch(/create or replace function public\\.create_integration_oauth_transaction/i, "Atomic OAuth transaction creation and quota RPC is required.");
+mustMatch(/pg_advisory_xact_lock\\(hashtextextended\\(p_user_id::text,0\\)\\)/i, "OAuth quota must serialize concurrent starts per user.");
+mustMatch(/recent_count >= 10/i, "OAuth start quota must be enforced in the database transaction.");
+mustMatch(/grant execute on function public\\.create_integration_oauth_transaction\\(uuid,uuid,text,text,bytea,bytea,text,text,timestamptz\\) to service_role/i, "Only service_role may create OAuth transactions.");
