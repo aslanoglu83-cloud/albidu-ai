@@ -692,6 +692,7 @@ let pendingAttachments = [];
 let saveQueue = Promise.resolve();
 let conversationSaveTimer = null;
 let conversationCloudSaveError = null;
+let conversationLocalSaveError = null;
 let userSettings = {
   theme:"dark",
   instructions:"",
@@ -773,17 +774,38 @@ function readLocalConversationCache() {
 }
 
 function writeLocalConversationCache() {
-  if (!currentUser) return false;
+  if (!currentUser) {
+    conversationLocalSaveError = "Oturum olmadığı için cihaz yedeği oluşturulamadı.";
+    return false;
+  }
   try {
     const snapshot = conversations
       .filter(item => item && typeof item.id === "string" && Array.isArray(item.messages))
       .slice(0,50);
     localStorage.setItem(conversationCacheStorageKey(), JSON.stringify(snapshot));
+    conversationLocalSaveError = null;
     return true;
   } catch (error) {
+    conversationLocalSaveError = error?.name === "QuotaExceededError"
+      ? "Cihazın yerel depolama alanı dolu."
+      : "Tarayıcı yerel depolamaya erişemedi.";
     console.error("LOCAL_CONVERSATION_CACHE_WRITE_ERROR", error);
     return false;
   }
+}
+
+function getConversationSaveStatus() {
+  if (conversationCloudSaveError && conversationLocalSaveError) {
+    return "Sohbet ne buluta ne de cihaz yedeğine kaydedilebildi. Bulut: " +
+      conversationCloudSaveError + " | Cihaz: " + conversationLocalSaveError;
+  }
+  if (conversationCloudSaveError) {
+    return "Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError;
+  }
+  if (conversationLocalSaveError) {
+    return "Sohbet buluta kaydedildi; cihaz yedeği oluşturulamadı: " + conversationLocalSaveError;
+  }
+  return "";
 }
 
 function mergeConversationLists(remoteItems, localItems) {
@@ -1092,8 +1114,11 @@ async function saveConversation() {
   conversations = conversations.slice(0,50);
   renderHistory();
 
-  // Önce cihazdaki hesaba özel yedeği senkron olarak yaz; bulut hatası sohbeti kaybettirmesin.
-  writeLocalConversationCache();
+  // Önce cihazdaki hesaba özel yedeği senkron olarak yaz; başarısızlığı gizleme.
+  const localBackupSaved = writeLocalConversationCache();
+  if (!localBackupSaved) {
+    setStatus("Cihaz yedeği oluşturulamadı; bulut kaydı deneniyor. " + conversationLocalSaveError);
+  }
 
   const task = async () => {
     if (!currentUser || currentUser.id !== ownerId) return;
@@ -1112,7 +1137,7 @@ async function saveConversation() {
       conversationCloudSaveError = error.message || "Bilinmeyen veritabanı hatası";
       console.error("CONVERSATION_SAVE_ERROR", error);
       if (currentUser?.id === ownerId) {
-        setStatus("Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError);
+        setStatus(getConversationSaveStatus());
       }
     } else {
       conversationCloudSaveError = null;
@@ -1831,9 +1856,7 @@ async function sendMessage() {
       pendingAttachments = [];
       renderAttachments();
       await saveConversation();
-      setStatus(conversationCloudSaveError
-        ? "Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError
-        : "");
+      setStatus(getConversationSaveStatus());
       if ($("workspacePanel") && !$("workspacePanel").classList.contains("hidden")) {
         const heading = $("panelTitle")?.textContent || "";
         if (heading === "Sohbetler ve görevler") renderTaskWorkspace();
@@ -1879,9 +1902,7 @@ async function sendMessage() {
     renderAttachments();
     await saveConversation();
 
-    setStatus(conversationCloudSaveError
-      ? "Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError
-      : "");
+    setStatus(getConversationSaveStatus());
 
   } catch (error) {
     console.error("SEND_MESSAGE_ERROR", error);
@@ -1893,9 +1914,7 @@ async function sendMessage() {
     else currentMessages.push({role:"assistant",content:message});
     await saveConversation();
 
-    setStatus(conversationCloudSaveError
-      ? message + " | Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: " + conversationCloudSaveError
-      : message);
+    setStatus(message + (getConversationSaveStatus() ? " | " + getConversationSaveStatus() : ""));
 
   } finally {
     isSending = false;
