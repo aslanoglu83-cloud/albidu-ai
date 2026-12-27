@@ -58,3 +58,20 @@ Keep the existing Supabase URL and publishable key scoped to the staging project
 9. Record results from `integrations/SECURITY-REVIEW.md`.
 
 Do not connect personal accounts until staging tests pass. Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
+## Two-user RLS test harness
+
+The repository includes `integrations/scripts/test-staging-rls.mjs`. It creates two temporary confirmed test users and one temporary connection in the configured project, verifies user isolation and denied client mutations/secret reads, then deletes the fixtures in a `finally` cleanup block.
+
+The script explicitly blocks the production AlBiDu Supabase project and requires `STAGING_ALLOW_DESTRUCTIVE_TESTS=YES`. Run it only against a dedicated staging project.
+
+Windows PowerShell example (set the values locally; never paste the service-role key into chat or commit it):
+
+```powershell
+$env:STAGING_SUPABASE_URL = "https://YOUR-STAGING-PROJECT.supabase.co"
+$env:STAGING_SUPABASE_ANON_KEY = "YOUR-STAGING-ANON-KEY"
+$env:STAGING_SUPABASE_SERVICE_ROLE_KEY = "YOUR-STAGING-SERVICE-ROLE-KEY"
+$env:STAGING_ALLOW_DESTRUCTIVE_TESTS = "YES"
+node integrations/scripts/test-staging-rls.mjs
+```
+
+The harness is not run by ordinary pull-request CI because it requires real staging credentials and creates temporary test accounts. Its JavaScript syntax is checked in CI. The migration must first be applied to staging, and the staging project must not contain production user data.
