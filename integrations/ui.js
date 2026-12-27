@@ -82,8 +82,10 @@
       if (!confirm("Bu AlBiDu bağlantısını kaldırmak ve saklanan erişim belirtecini silmek istiyor musun?")) return;
       disconnect.disabled = true;
       try {
-        await api("integrations.connections.disconnect", { connectionId: connection.id });
-        setStatus(connection.display_name + " bağlantısı kaldırıldı.");
+        const result = await api("integrations.connections.disconnect", { connectionId: connection.id });
+        setStatus(result.providerRevocation === "confirmed"
+          ? connection.display_name + " bağlantısı kaldırıldı; sağlayıcı erişimi de iptal edildi."
+          : connection.display_name + " AlBiDu'dan kaldırıldı. Sağlayıcı tarafındaki erişim iptali doğrulanamadı; sağlayıcı hesabının güvenlik ayarlarını da kontrol et.");
         await renderIntegrationWorkspace();
       } catch (error) {
         disconnect.disabled = false;
