@@ -57,7 +57,7 @@ Ek bulgular:
 - Her atomik iddia için kaynak numarası ve kaynak başlığı/içeriğinde birebir bulunan en az 20 karakterlik alıntı zorunlu.
 - Geçersiz kaynak numarası, ilgisiz/belirsiz kaynak veya kaynakta bulunmayan alıntı taşıyan iddia reddediliyor.
 - Yalnızca doğrulanan iddialar kaynak numarasıyla sistem tarafından render ediliyor. Tüm iddialar reddedilirse sistem araştırma cevabı üretmediğini açıkça söylüyor.
-- Mock Worker akış testi, geçerli iddianın korunduğunu ve kaynakta bulunmayan "Berlin" iddiasının yanıttan çıkarıldığını doğruluyor.
+- Mock Worker akış testi, geçerli iddianın korunduğunu ve kaynakta bulunmayan "Berlin" iddiasının yanıttan çıkarıldığını doğruluyor. Bu testte AI ve Supabase bağımlılıkları mock'tur; canlı Cloudflare Workers AI JSON Schema çıktısı staging ortamında ayrıca doğrulanmalıdır.
 - Sınırlama: birebir alıntının kaynakta bulunması, alıntının iddiayı mantıksal olarak desteklediğini tek başına kanıtlamaz. Bu nedenle bu özellik "tam doğruluk garantisi" değil, ilk bir kanıt kapısıdır.
 
 ## 2. Dağıtım ve kalite altyapısı
