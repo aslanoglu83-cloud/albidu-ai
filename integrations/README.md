@@ -66,3 +66,12 @@ Do not provision production secrets, apply the SQL migration, connect provider a
 The executable adapters are exported from `integrations/src/provider-adapters.mjs` and assembled by `createDefaultAdapterRegistry()` in `integrations/src/default-registry.mjs`. The registry refuses calls without an authenticated user, a declared permission and a matching grant. Provider health checks explicitly report disconnected/authorization-required until real credentials are supplied and validated.
 
 Automated tests use mocked HTTP responses. They validate request construction and input/permission boundaries, not live account authorization or provider-side behavior. Live contract tests must be performed in a dedicated staging environment after OAuth client registrations and API credentials are configured.
+
+
+## MCP and Skills compatibility boundary
+- `integrations/src/untrusted-extension-manifests.mjs` validates declarative MCP server manifests and instruction-only Skill packages.
+- MCP manifest validation requires HTTPS, an exact hostname allowlist, no IP literals or URL credentials, bounded tool definitions and a restricted JSON Schema subset. This is not yet an MCP transport or an authorization grant.
+- Skill packages may contain bounded plain-text/Markdown instructions only. Executable fields, shell commands, scripts and active HTML are rejected. Validated Skills are marked `instruction_only` and `requiresReview`; they never execute package code.
+- Skill instructions remain untrusted user content and cannot override AlBiDu policy or receive tools unless separately authorized.
+- Firecrawl scraping is disabled and makes no network request until the remote fetcher's DNS, redirect, private-network and DNS-rebinding protections have passed independent verification. Worker-side URL checks alone cannot guarantee where a remote scraping service connects.
+- CI runs regression tests for these fail-closed boundaries. Live MCP transport and real Skill execution are not claimed as implemented.
