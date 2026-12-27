@@ -7,6 +7,7 @@ import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from 
 import {createDefaultAdapterRegistry} from "../src/default-registry.mjs";
 import {encryptCredential,decryptCredential} from "../src/credential-vault.mjs";
 import {exchangeOAuthCode} from "../src/oauth-broker.mjs";
+import {createIntegrationGateway} from "../src/integration-gateway.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
@@ -42,6 +43,21 @@ const exchanged=await exchangeOAuthCode({
 assert.equal(exchanged.accessToken,"gho_mock_token_12345");
 assert.match(tokenExchangeBody,/code_verifier=/);
 await assert.rejects(()=>exchangeOAuthCode({providerId:"github",code:"authorization-code",expectedState:"expected",receivedState:"attacker",transaction:oauthTx,clientId:"x",fetchImpl:async()=>{throw new Error("must not call");}}));
+const gatewayRegistry=new AdapterRegistry();
+gatewayRegistry.register({id:"github",health:async()=>({ok:false}),discoverTools:async()=>["get_repository"],invoke:async({context})=>({userId:context.userId,token:context.credentials.accessToken})});
+const audit=[];
+const gateway=createIntegrationGateway({
+ registry:gatewayRegistry,
+ loadConnection:async({userId,connectionId})=>({id:connectionId,user_id:"user-1",provider_id:"github",status:"connected",granted_permissions:["repo.read"]}),
+ loadCredential:async()=>({access_token_ciphertext:"cipher",access_token_iv:"iv",encryption_key_version:"v1",token_expires_at:null}),
+ decryptCredential:async()=> "github-access-token",
+ recordAudit:async row=>audit.push(row)
+});
+assert.deepEqual(await gateway.invoke({userId:"user-1",connectionId:"conn-1",providerId:"github",toolName:"get_repository"}),{userId:"user-1",token:"github-access-token"});
+await assert.rejects(()=>gateway.invoke({userId:"user-2",connectionId:"conn-1",providerId:"github",toolName:"get_repository"}));
+assert.equal(audit.length,2);
+assert.equal(audit[0].outcome,"success");
+assert.equal(audit[1].outcome,"failure");
 const rawKey=crypto.getRandomValues(new Uint8Array(32));
 const keyBase64=btoa(String.fromCharCode(...rawKey));
 const vaultContext={keyBase64,keyVersion:"v1",userId:"user-1",connectionId:"connection-1",providerId:"github",tokenKind:"access"};
