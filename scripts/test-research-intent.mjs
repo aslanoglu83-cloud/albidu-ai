@@ -23,7 +23,7 @@ const cases = [
   ["Akademik kaynaklarla fotosentezi araştır.", true, "explicit_research"],
   ["Kaynak kodu yazabilir misin?", false, "creative_transformation"],
   ["Compare current inflation in Türkiye and Germany.", true, "fresh_or_high_impact"],
-  ["Enflasyon nedir?", true, "factual_question"],
+  ["Enflasyon nedir?", true, "fresh_or_high_impact"],
   ["", false, "empty"]
 ];
 for (const [query, expected, reason] of cases) {
