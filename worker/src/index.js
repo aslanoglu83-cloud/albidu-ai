@@ -1,3 +1,4 @@
+import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
 
 // ============================================================
 // ALBIDU AI WORKER v3.9
@@ -491,6 +492,11 @@ export default {
       });
     }
 
+    if (new URL(request.url).pathname === "/integrations/oauth/callback") {
+      if (request.method !== "GET") return json({ error: "OAuth callback GET yöntemi gerektirir." }, 405);
+      return handleIntegrationOAuthCallback(request, env);
+    }
+
     if (request.method !== "POST") {
       return json({ error: "POST yöntemi gerekli." }, 405);
     }
@@ -567,6 +573,18 @@ export default {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json"
       };
+
+      // Entegrasyon API'si ayrı ad alanında çalışır; mevcut sohbet,
+      // hafıza, araştırma ve görev akışlarına müdahale etmez.
+      if (String(body.action || "").startsWith("integrations.")) {
+        return handleIntegrationsApi({
+          request,
+          env,
+          user: authenticatedUser,
+          body,
+          cors
+        });
+      }
 
       // --------------------------------------------------------
       // 3. GÖREV / HATIRLATMA DOĞAL DİL API
