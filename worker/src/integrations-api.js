@@ -1,6 +1,6 @@
 import { INTEGRATION_CATALOG } from "../../integrations/src/catalog.mjs";
 import { OAUTH_PROVIDERS, buildAuthorizationUrl } from "../../integrations/src/oauth-providers.mjs";
-import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches } from "../../integrations/src/oauth-security.mjs";
+import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches, assertGrantedScopes } from "../../integrations/src/oauth-security.mjs";
 import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
 import { createDefaultAdapterRegistry } from "../../integrations/src/default-registry.mjs";
@@ -165,8 +165,7 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
   const identity = await verifyProviderToken(providerId, tokens.accessToken);
   const name = identity.displayName || PROVIDER_NAMES[providerId];
   const scopes = tokens.scope || [];
-  const missingScopes = OAUTH_PROVIDERS[providerId].scopes.filter(scope => !scopes.includes(scope));
-  if (missingScopes.length) throw new Error("Provider did not grant all requested read permissions.");
+  assertGrantedScopes(OAUTH_PROVIDERS[providerId].scopes, scopes);
   const permissions = permissionsFromScopes(providerId, scopes);
   if (!permissions.length) throw new Error("Provider granted no supported AlBiDu capabilities.");
   const connection = {
