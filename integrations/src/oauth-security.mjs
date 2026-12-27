@@ -4,12 +4,13 @@ const toBase64Url = bytes => {
  return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 };
 const randomToken = (cryptoApi,n) => { const b=new Uint8Array(n); cryptoApi.getRandomValues(b); return toBase64Url(b); };
-export async function createOAuthTransaction({cryptoApi=globalThis.crypto,now=Date.now(),ttlMs=600000}={}) {
+export async function createOAuthTransaction({cryptoApi=globalThis.crypto,now=Date.now(),ttlMs=600000,providerId=null,redirectUri=null,redirectAllowlist=[]}={}) {
  if (!cryptoApi?.subtle || !cryptoApi?.getRandomValues) throw new Error("Web Crypto API is required.");
  if (!Number.isSafeInteger(ttlMs)||ttlMs<60000||ttlMs>900000) throw new Error("Invalid OAuth transaction lifetime.");
  const state=randomToken(cryptoApi,32), verifier=randomToken(cryptoApi,48);
  const digest=await cryptoApi.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
- return Object.freeze({state,codeVerifier:verifier,codeChallenge:toBase64Url(new Uint8Array(digest)),codeChallengeMethod:"S256",createdAt:now,expiresAt:now+ttlMs});
+ const safeRedirectUri=redirectUri?assertAllowedRedirect(redirectUri,redirectAllowlist):null;
+ return Object.freeze({providerId,redirectUri:safeRedirectUri,state,codeVerifier:verifier,codeChallenge:toBase64Url(new Uint8Array(digest)),codeChallengeMethod:"S256",createdAt:now,expiresAt:now+ttlMs});
 }
 export function validateOAuthCallback({expectedState,receivedState,transaction,now=Date.now()}) {
  if (!expectedState||!receivedState||expectedState!==receivedState) return {ok:false,reason:"state_mismatch"};
