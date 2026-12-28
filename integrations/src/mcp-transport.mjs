@@ -67,9 +67,9 @@ function mergeSessionId(previous,next) {
  return received||current;
 }
 async function readBoundedJson(response,maxBytes) {
- if(!response||!response.ok||response.status===204) throw new Error("MCP server request failed.");
- const type=(response.headers?.get("content-type")||"").toLowerCase();
- if(!type.includes("application/json")) throw new Error("MCP server must return application/json; streaming and redirects are disabled.");
+ if(!response||response.status!==200) throw new Error("MCP server request failed.");
+ const type=(response.headers?.get("content-type")||"").split(";",1)[0].trim().toLowerCase();
+ if(type!=="application/json") throw new Error("MCP server must return application/json; streaming and redirects are disabled.");
  const declared=Number(response.headers?.get("content-length")||0);
  if(declared>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
  let text="";
@@ -103,10 +103,11 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try {
+   const requestedSession=safeSessionId(sessionId);
    const headers={...SAFE_HEADERS};
-   if(sessionId) headers["mcp-session-id"]=sessionId;
+   if(requestedSession) headers["mcp-session-id"]=requestedSession;
    const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
-   const session=mergeSessionId(sessionId,response.headers?.get("mcp-session-id"));
+   const session=mergeSessionId(requestedSession,response.headers?.get("mcp-session-id"));
    const data=await readBoundedJson(response,MAX_RESPONSE_BYTES);
    return {data,session};
   } catch(error) {
@@ -119,11 +120,12 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try {
+   const requestedSession=safeSessionId(sessionId);
    const headers={...SAFE_HEADERS};
-   if(sessionId) headers["mcp-session-id"]=sessionId;
+   if(requestedSession) headers["mcp-session-id"]=requestedSession;
    const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
    if(response.status!==202&&response.status!==204) throw new Error("MCP server rejected the initialized notification.");
-   return mergeSessionId(sessionId,response.headers?.get("mcp-session-id"));
+   return mergeSessionId(requestedSession,response.headers?.get("mcp-session-id"));
   } catch(error) {
    if(error?.name==="AbortError") throw new Error("MCP server timed out.");
    throw error;
