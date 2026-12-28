@@ -7,6 +7,8 @@ import { createDefaultAdapterRegistry } from "../../integrations/src/default-reg
 import { createIntegrationGateway } from "../../integrations/src/integration-gateway.mjs";
 import { validateMcpServerManifest } from "../../integrations/src/untrusted-extension-manifests.mjs";
 import { revokeOAuthToken } from "../../integrations/src/oauth-revocation.mjs";
+import { createMcpInvocationGateway } from "../../integrations/src/mcp-invocation-gateway.mjs";
+import { createCloudflareMcpGuardedFetch } from "../../integrations/src/cloudflare-mcp-egress.mjs";
 
 const PROVIDER_NAMES = Object.freeze({
   "google-workspace": "Google Workspace",
@@ -701,8 +703,6 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       if (!allowedHosts.length) {
         return json({ error: "MCP ağ güvenliği alan adı izin listesi yapılandırılmadı." }, 503, cors);
       }
-      const { createMcpInvocationGateway } = await import("../../integrations/src/mcp-invocation-gateway.mjs");
-      const { createCloudflareMcpGuardedFetch } = await import("../../integrations/src/cloudflare-mcp-egress.mjs");
       const gateway = createMcpInvocationGateway({
         loadConnection: async ({ userId, connectionId: ownedConnectionId }) => {
           const rows = await dbRequest(env,
