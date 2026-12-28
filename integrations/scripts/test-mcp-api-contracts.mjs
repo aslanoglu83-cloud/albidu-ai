@@ -25,3 +25,4 @@ mustMatch(/status=eq\.approved/,"MCP registration must load only approved manife
 mustMatch(/MCP_ALLOWED_HOSTS/,"MCP registration must recheck the current host allowlist.");
 mustMatch(/rpc\/create_integration_mcp_connection/,"MCP connection registration must use the atomic audited RPC.");
 mustMatch(/status: "pending"/,"New MCP connections must remain pending until network security is verified.");
+mustMatch(/connection\.provider_id !== "custom-mcp"[\s\S]{0,120}grant && \(connection\.status !== "connected" \|\| connection\.manifest_id !== manifestId\)/,"New grants require an active custom MCP connection bound to the selected manifest.");
