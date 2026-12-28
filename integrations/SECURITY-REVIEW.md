@@ -7,7 +7,7 @@ This checklist is mandatory before provisioning production OAuth secrets, connec
 - The four additive integration migrations were applied to the dedicated staging project in chronological order and verified. No production database changes have been applied.
 - No provider OAuth applications or secrets have been provisioned.
 - No user accounts have been connected.
-- Provider-side token revocation is implemented for Google, GitHub and Slack; live provider behavior still requires staging verification. Automated encryption-key rotation is not yet implemented. Per-connection database refresh locks are present in the applied staging schema; concurrent refresh behavior still requires staging verification.
+- Provider-side token revocation is implemented for Google, GitHub and Slack; live provider behavior still requires staging verification. A storage-neutral AES-256-GCM credential rotation engine and mocked regression tests are now present on this feature branch. It re-encrypts access/refresh token pairs using a versioned keyring and atomic compare-and-swap storage contract. The Worker/Supabase storage adapter, operational keyring configuration, OAuth-transaction verifier migration, and staging execution are not yet wired or verified; therefore automated rotation remains disabled and is not production-ready. Per-connection database refresh locks are present in the applied staging schema; concurrent refresh behavior still requires staging verification.
 - The integration invocation route fails closed until `INTEGRATION_RATE_LIMITER` is configured.
 
 ## Staging configuration
@@ -44,7 +44,9 @@ Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never
 - Concurrent refresh attempts use a service-role-only per-connection database lock with a bounded lease; staging must verify lock contention, expiry, crash recovery and refresh-token rotation.
 - Disconnect marks the connection revoked before deleting local credentials; revoked connections cannot invoke tools.
 - Provider-side token revocation is attempted for Google, GitHub and Slack. Staging must test valid, expired, already-revoked and provider-outage cases; if remote revocation is unconfirmed, the UI must direct the user to the provider's security settings.
-- Key-version migration and rotation must be tested with old and new ciphertext before production use.
+- The rotation engine must be wired to a service-role-only paginated credential reader and atomic compare-and-swap updater; no plaintext may enter logs or persistence calls.
+- Keep old key versions available until every credential row and every still-valid OAuth transaction encrypted with that version has expired or been safely re-encrypted. OAuth transactions are short-lived and must not become undecryptable during a key cutover.
+- Test partial batches, concurrent token refresh conflicts, missing/corrupt old keys, rollback/retry, and old/new ciphertext before production use. Do not retire an old key while any live row references it.
 
 ### Provider permissions and outbound calls
 - Google scopes remain read-only and limited to the approved Gmail/Drive/Calendar surfaces.
