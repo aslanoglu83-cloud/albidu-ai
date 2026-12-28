@@ -28,7 +28,7 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 ## Test
 Run: node integrations/scripts/test-foundation.mjs
 
-The SQL schema is a draft additive migration and has not been applied. Staging must verify RLS isolation, token encryption/rotation, OAuth replay protection, provider scopes, revocation and audit redaction.
+The four additive SQL migrations listed in `STAGING-SETUP.md` have been applied to the dedicated staging Supabase project and verified. The two-user staging RLS harness passed, including per-user connection/grant isolation, approved-manifest visibility, denied client mutations, credential/OAuth/lock secrecy, audit protection and service-role access. This does not validate live OAuth providers, token encryption/rotation, refresh/revocation behavior or production deployment. Those remain pre-release gates.
 
 
 ## First executable adapters
