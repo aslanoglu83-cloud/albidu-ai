@@ -8,7 +8,7 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 ## Architecture
 - Catalog: provider metadata, auth class, capabilities and rollout status.
 - Connection broker: OAuth authorization-code with PKCE, state/nonce validation, exact redirect allowlists, server-side token exchange and refresh.
-- Credential vault: AES-256-GCM encrypted access/refresh tokens, service-role-only access, key-version metadata and a documented rotation gate.
+- Credential vault: AES-256-GCM encrypted access/refresh tokens, service-role-only access and key-version metadata. A storage-neutral, compare-and-swap rotation engine is implemented with mocked regression tests; its Worker/Supabase adapter, keyring configuration and staging execution remain pending.
 - Permission policy: least privilege; high-risk actions require just-in-time confirmation.
 - Adapter registry: provider-neutral health, tool discovery and invocation contract.
 - MCP gateway: isolated sessions, schema validation, outbound allowlists, timeouts, quotas and audit.
@@ -28,7 +28,9 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 ## Test
 Run: node integrations/scripts/test-foundation.mjs
 
-The four additive SQL migrations listed in `STAGING-SETUP.md` have been applied to the dedicated staging Supabase project and verified. The two-user staging RLS harness passed, including per-user connection/grant isolation, approved-manifest visibility, denied client mutations, credential/OAuth/lock secrecy, audit protection and service-role access. This does not validate live OAuth providers, token encryption/rotation, refresh/revocation behavior or production deployment. Those remain pre-release gates.
+Credential rotation regression tests: `node integrations/scripts/test-credential-rotation.mjs`. These use mocked storage and ephemeral test keys; they do not rotate staging or production credentials.
+
+The four additive SQL migrations listed in `STAGING-SETUP.md` have been applied to the dedicated staging Supabase project and verified. The two-user staging RLS harness passed, including per-user connection/grant isolation, approved-manifest visibility, denied client mutations, credential/OAuth/lock secrecy, audit protection and service-role access. This does not validate live OAuth providers, staging token encryption/rotation, refresh/revocation behavior or production deployment. Those remain pre-release gates.
 
 
 ## First executable adapters
