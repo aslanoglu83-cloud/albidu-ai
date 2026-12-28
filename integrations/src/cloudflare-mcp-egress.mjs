@@ -86,7 +86,8 @@ export function createCloudflareMcpGuardedFetch({
   return async function guardedFetch(input, init = {}) {
     const url = validateEndpoint(input, allowlist);
     const headers = validateRequest(init);
-    const signal = init.signal || AbortSignal.timeout(timeoutMs);
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
     // Cloudflare's deployed global fetch enforces public-IP destination protections
     // after DNS resolution. redirect:error prevents an approved host redirecting elsewhere.
     return fetchImpl(url.toString(), {
