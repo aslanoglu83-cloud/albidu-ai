@@ -49,19 +49,29 @@ Set these only on a separate staging Worker:
 Keep the existing Supabase URL and publishable key scoped to the staging project. Never copy production service-role credentials into staging.
 
 ## Staging database and test order
-1. Create a separate staging Supabase project.
-2. Review and apply these migrations in chronological order to staging only, after approval:
+
+### Completed in the dedicated staging environment
+1. Created and used the separate staging Supabase project `albidu-ai-staging` (`zsjleevjjaruwtuavttq`).
+2. Applied and verified these four migrations in chronological order to staging only:
    - `supabase/migrations/20261228_integration_platform.sql`
    - `supabase/migrations/20261229_integration_mcp_security.sql`
    - `supabase/migrations/20261230_integration_mcp_atomic_mutations.sql`
    - `supabase/migrations/20261231_integration_mcp_connection_registration.sql`
-3. Verify table grants, approved-manifest visibility, per-user MCP grant isolation and denied client mutations with two separate test users by running `node integrations/scripts/test-staging-rls.mjs`.
-4. Run GitHub Actions Quality Checks and integration tests.
-5. Test OAuth state mismatch, expiry, replay and provider denial.
+3. Ran `node integrations/scripts/test-staging-rls.mjs` successfully. The harness verified two-user connection/grant isolation, approved-manifest visibility, denied client mutations, credential/OAuth/lock secrecy, audit protection and service-role access. Temporary test fixtures are cleaned up by the harness.
+
+For a newly created staging project, all four migrations listed above must first be applied to staging in order. This project's migration sequence is already complete and verified.
+
+### Remaining pre-release verification
+4. Run and retain the current-head GitHub Actions Quality Checks and all integration tests after every code change.
+5. Test OAuth state mismatch, expiry, replay and provider denial with dedicated staging OAuth applications.
 6. Connect a dedicated test account for each provider and verify the identity health check.
 7. Test token expiry/refresh, revoked connections, rate limits, provider outages and audit redaction.
 8. Verify no token, verifier, authorization code, MCP session identifier or private provider payload enters browser storage, frontend responses or logs.
-9. Record results from `integrations/SECURITY-REVIEW.md`.
+9. Record all remaining results in `integrations/SECURITY-REVIEW.md`.
+
+The successful staging migration and RLS checks do not constitute approval to alter production, provision production secrets, connect personal accounts, merge the PR or deploy.
+
+Do not connect personal accounts until all applicable staging tests pass. The RLS harness passing alone is not sufficient. Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
 
 Do not connect personal accounts until staging tests pass. Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
 ## Two-user RLS test harness
@@ -80,7 +90,7 @@ $env:STAGING_ALLOW_DESTRUCTIVE_TESTS = "YES"
 node integrations/scripts/test-staging-rls.mjs
 ```
 
-The harness is not run by ordinary pull-request CI because it requires real staging credentials and creates temporary test accounts. Its JavaScript syntax is checked in CI. All four migrations listed above must first be applied to staging in order. The staging project must not contain production user data.
+The harness is not run by ordinary pull-request CI because it requires real staging credentials and creates temporary test accounts. Its JavaScript syntax is checked in CI. All four migrations listed above have been applied and verified in the dedicated staging project. The two-user RLS harness has passed there. The staging project must not contain production user data.
 
 ## Local staging frontend
 
