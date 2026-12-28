@@ -13,7 +13,7 @@ assert.throws(()=>validateMcpServerManifest({...mcp,command:"node"},{allowedHost
 assert.throws(()=>validateMcpServerManifest({...mcp,unexpected:"field"},{allowedHosts:["mcp.example.org"]}),/Unsupported MCP manifest field/);
 assert.throws(()=>validateMcpServerManifest({...mcp,tools:[{...mcp.tools[0],inputSchema:{type:"string",maxLength:"200"}}]},{allowedHosts:["mcp.example.org"]}),/Invalid maxLength/);
 assert.throws(()=>validateMcpServerManifest({...mcp,tools:[{...mcp.tools[0],inputSchema:{type:"object",properties:{query:{type:"string"}},required:["missing"],additionalProperties:false}}]},{allowedHosts:["mcp.example.org"]}),/required fields/);
-assert.throws(()=>validateMcpServerManifest({...mcp,endpoint:"https://mcp.example.org./api"},{allowedHosts:["mcp.example.org."]}),/host is not allowed/);
+assert.throws(()=>validateMcpServerManifest({...mcp,endpoint:"https://mcp.example.org./api"},{allowedHosts:["mcp.example.org."]}),/public DNS hostname/);
 
 for (const endpoint of [
  "https://mcp.example/api",
