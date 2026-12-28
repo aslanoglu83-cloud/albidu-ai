@@ -31,9 +31,9 @@ function validateHttpsEndpoint(raw,allowedHosts) {
  const host=url.hostname.toLowerCase();
  if(url.protocol!=="https:"||url.username||url.password||url.hash||url.search||(url.port&&url.port!=="443")) throw new Error("MCP endpoint must use HTTPS without credentials, query, fragment or a non-standard port.");
  const reservedSuffixes=[".localhost",".local",".internal",".test",".example",".invalid",".onion",".arpa"];
- const validDns=/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host);
+ const validDns=/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host);
  if(!validDns||host.endsWith(".")||RESERVED_HOSTS.has(host)||reservedSuffixes.some(suffix=>host.endsWith(suffix))) throw new Error("MCP endpoint host is not an allowed public DNS hostname.");
- if(host.includes(":")||/^\\d+(?:\\.\\d+){3}$/.test(host)||/^0x[0-9a-f]+$/i.test(host)||/^\\d+$/.test(host)||host.split(".").every(label=>/^\\d+$/.test(label))) throw new Error("MCP endpoint must use a DNS hostname, not an IP literal.");
+ if(host.includes(":")||/^\d+(?:\.\d+){3}$/.test(host)||/^0x[0-9a-f]+$/i.test(host)||/^\d+$/.test(host)||host.split(".").every(label=>/^\d+$/.test(label))) throw new Error("MCP endpoint must use a DNS hostname, not an IP literal.");
  if(!Array.isArray(allowedHosts)||!allowedHosts.some(x=>typeof x==="string"&&x.toLowerCase()===host)) throw new Error("MCP endpoint hostname must be explicitly allowlisted.");
  return url.toString();
 }
