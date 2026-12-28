@@ -66,49 +66,98 @@ function mergeSessionId(previous,next) {
  if(current&&received&&current!==received) throw new Error("MCP server changed its session identifier unexpectedly.");
  return received||current;
 }
-async function readBoundedJson(response,maxBytes) {
+async function readBoundedJson(response,maxBytes,expectedId) {
  if(!response||response.status!==200) throw new Error("MCP server request failed.");
  const type=(response.headers?.get("content-type")||"").split(";",1)[0].trim().toLowerCase();
  if(type!=="application/json"&&type!=="text/event-stream") throw new Error("MCP server must return application/json or text/event-stream; redirects are disabled.");
- const declared=Number(response.headers?.get("content-length")||0);
- if(declared>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
- let text="";
- if(response.body?.getReader) {
-  const reader=response.body.getReader();
-  const decoder=new TextDecoder();
-  let total=0;
-  try {
-   while(true) {
-    const {done,value}=await reader.read();
-    if(done) break;
-    total+=value.byteLength;
-    if(total>maxBytes) { await reader.cancel(); throw new Error("MCP server response exceeds the configured size limit."); }
-    text+=decoder.decode(value,{stream:true});
-   }
-   text+=decoder.decode();
-  } finally { try{reader.releaseLock();}catch{} }
- } else {
-  text=await response.text();
-  if(byteLength(text)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
+ const declaredHeader=response.headers?.get("content-length");
+ if(declaredHeader!==null&&declaredHeader!==undefined) {
+  if(!/^\\d+$/.test(declaredHeader)) throw new Error("MCP server response has an invalid Content-Length.");
+  if(Number(declaredHeader)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
  }
- try {
-  if(type==="application/json") return JSON.parse(text);
-  const normalized=text.replace(/\r\n/g,"\n").replace(/\r/g,"\n");
-  const payloads=[];
-  for(const event of normalized.split("\n\n")) {
-   const data=event.split("\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
-   if(!data.length) continue;
-   const payload=JSON.parse(data.join("\n"));
-   if(!payload||typeof payload!=="object"||Array.isArray(payload)||payload.jsonrpc!=="2.0"||!("id" in payload)) throw new Error("MCP SSE stream contained an unsupported server message.");
-   payloads.push(payload);
-   if(payloads.length>1) throw new Error("MCP SSE stream contained multiple responses; server-initiated messages are not supported.");
+ if(type==="application/json") {
+  let text="";
+  if(response.body?.getReader) {
+   const reader=response.body.getReader(),decoder=new TextDecoder();
+   let total=0;
+   try {
+    while(true) {
+     const {done,value}=await reader.read();
+     if(done) break;
+     total+=value.byteLength;
+     if(total>maxBytes) { await reader.cancel(); throw new Error("MCP server response exceeds the configured size limit."); }
+     text+=decoder.decode(value,{stream:true});
+    }
+    text+=decoder.decode();
+   } finally { try{reader.releaseLock();}catch{} }
+  } else {
+   text=await response.text();
+   if(byteLength(text)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
   }
-  if(payloads.length!==1) throw new Error("MCP SSE stream did not contain exactly one JSON-RPC response.");
-  return payloads[0];
- } catch(error) {
-  if(error?.message?.startsWith("MCP SSE")) throw error;
-  throw new Error("MCP server returned invalid JSON or SSE data.");
+  try{return JSON.parse(text);}catch{throw new Error("MCP server returned invalid JSON.");}
  }
+ if(!response.body?.getReader) {
+  const text=await response.text();
+  if(byteLength(text)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
+  return parseMcpSseResponse(text,expectedId);
+ }
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let buffer="",total=0;
+ try {
+  while(true) {
+   const {done,value}=await reader.read();
+   if(done) break;
+   total+=value.byteLength;
+   if(total>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
+   buffer+=decoder.decode(value,{stream:true});
+   const parsed=takeMcpSseResponse(buffer,expectedId);
+   buffer=parsed.remaining;
+   if(parsed.response) {
+    try{await reader.cancel();}catch{}
+    return parsed.response;
+   }
+  }
+  buffer+=decoder.decode();
+  const parsed=takeMcpSseResponse(buffer,expectedId,true);
+  if(parsed.response) return parsed.response;
+  throw new Error("MCP SSE stream ended before the expected JSON-RPC response arrived.");
+ } finally { try{reader.releaseLock();}catch{} }
+}
+function parseMcpSseResponse(text,expectedId) {
+ const parsed=takeMcpSseResponse(text,expectedId,true);
+ if(!parsed.response) throw new Error("MCP SSE stream did not contain the expected JSON-RPC response.");
+ return parsed.response;
+}
+function takeMcpSseResponse(input,expectedId,final=false) {
+ const normalized=input.replace(/\\r\\n/g,"\\n").replace(/\\r/g,"\\n");
+ const events=normalized.split("\\n\\n");
+ const remainder=final?"":events.pop()||"";
+ for(const event of events) {
+  const data=event.split("\\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
+  if(!data.length) continue;
+  let payload;
+  try{payload=JSON.parse(data.join("\\n"));}catch{throw new Error("MCP server returned invalid SSE data.");}
+  if(!payload||typeof payload!=="object"||Array.isArray(payload)||payload.jsonrpc!=="2.0") throw new Error("MCP SSE stream contained an invalid JSON-RPC message.");
+  if(Object.prototype.hasOwnProperty.call(payload,"id")) {
+   if(payload.id!==expectedId) throw new Error("MCP SSE stream contained an unsupported server-initiated request or unexpected response.");
+   return {response:payload,remaining:remainder};
+  }
+  if(typeof payload.method!=="string") throw new Error("MCP SSE stream contained an invalid server notification.");
+ }
+ if(final&&remainder.trim()) {
+  const data=remainder.split("\\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
+  if(data.length) {
+   let payload;
+   try{payload=JSON.parse(data.join("\\n"));}catch{throw new Error("MCP server returned invalid SSE data.");}
+   if(!payload||typeof payload!=="object"||Array.isArray(payload)||payload.jsonrpc!=="2.0") throw new Error("MCP SSE stream contained an invalid JSON-RPC message.");
+   if(Object.prototype.hasOwnProperty.call(payload,"id")) {
+    if(payload.id!==expectedId) throw new Error("MCP SSE stream contained an unsupported server-initiated request or unexpected response.");
+    return {response:payload,remaining:""};
+   }
+   if(typeof payload.method!=="string") throw new Error("MCP SSE stream contained an invalid server notification.");
+  }
+ }
+ return {response:null,remaining:remainder};
 }
 export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEOUT_MS,now=()=>Date.now()}={}) {
  if(typeof guardedFetch!=="function") throw new TypeError("MCP transport requires an explicitly supplied network-guarded fetch; ambient fetch is forbidden.");
@@ -125,7 +174,7 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
    if(requestedSession) headers["mcp-session-id"]=requestedSession;
    const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
    const session=mergeSessionId(requestedSession,response.headers?.get("mcp-session-id"));
-   const data=await readBoundedJson(response,MAX_RESPONSE_BYTES);
+   const data=await readBoundedJson(response,MAX_RESPONSE_BYTES,payload.id);
    return {data,session};
   } catch(error) {
    if(error?.name==="AbortError") throw new Error("MCP server timed out.");
