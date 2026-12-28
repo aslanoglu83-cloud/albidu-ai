@@ -63,4 +63,29 @@ const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecra
  await assert.rejects(()=>a.invoke({toolName:"execute_sql",input:{sql:"drop table users"},context:ctx}));
 }
 
+
+{
+ const oversized = "x".repeat(2048);
+ const response = {
+  ok:true,status:200,
+  headers:{get:(name)=>name.toLowerCase()==="content-length"?String(oversized.length):null},
+  body:new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode(oversized));controller.close();}}),
+  text:async()=>oversized
+ };
+ const a=createPubMedAdapter({fetchImpl:async()=>response,maxResponseBytes:1024});
+ await assert.rejects(()=>a.invoke({toolName:"search_literature",input:{term:"bounded response"},context:{userId:"u1"}}),/size limit/);
+}
+{
+ const a=createPubMedAdapter({fetchImpl:async()=>({
+  ok:true,status:200,headers:{get:()=>null},
+  body:new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode("{not-json}"));controller.close();}}),
+  text:async()=>"{not-json}"
+ })});
+ await assert.rejects(()=>a.invoke({toolName:"search_literature",input:{term:"invalid json"},context:{userId:"u1"}}),/invalid JSON/);
+}
+{
+ const a=createPubMedAdapter({fetchImpl:async()=>ok({ok:true}),maxResponseBytes:1024});
+ await assert.rejects(()=>createPubMedAdapter({fetchImpl:async()=>ok({}),maxResponseBytes:512}).invoke({toolName:"search_literature",input:{term:"x"},context:{userId:"u1"}}),/size limit/);
+}
+
 console.log("Provider adapter tests passed.");
