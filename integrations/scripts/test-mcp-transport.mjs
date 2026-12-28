@@ -49,4 +49,16 @@ const redirect=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch
 await assert.rejects(()=>redirect.discover(manifest),/redirect blocked/);
 const oversized=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response("x".repeat(270*1024),{status:200,headers:{"content-type":"application/json"}})});
 await assert.rejects(()=>oversized.discover(manifest),/response exceeds the configured size limit/);
+
+const ambiguousEnvelope=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}},error:{code:0,message:"ambiguous"}}),{status:200,headers:{"content-type":"application/json"}})});
+await assert.rejects(()=>ambiguousEnvelope.discover(manifest),/result\/error combination/);
+const changedSession=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async(url,options)=>{
+ const payload=JSON.parse(options.body);
+ if(payload.method==="initialize") return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"session-one"}});
+ if(payload.method==="notifications/initialized") return new Response(null,{status:202,headers:{"mcp-session-id":"session-two"}});
+ throw new Error("Session mismatch must stop discovery before tools/list.");
+}});
+await assert.rejects(()=>changedSession.discover(manifest),/changed its session identifier/);
+const noContent=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(null,{status:204})});
+await assert.rejects(()=>noContent.discover(manifest),/request failed/);
 console.log("MCP transport security tests passed.");
