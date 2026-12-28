@@ -33,6 +33,8 @@ jobs:
       - name: Test integration platform
         run: |
           node integrations/scripts/test-foundation.mjs
+          node integrations/scripts/test-credential-keyring.mjs
+          node integrations/scripts/test-credential-rotation.mjs
           node integrations/scripts/test-provider-adapters.mjs
           node integrations/scripts/test-migration-security.mjs
           node integrations/scripts/test-untrusted-extension-manifests.mjs
