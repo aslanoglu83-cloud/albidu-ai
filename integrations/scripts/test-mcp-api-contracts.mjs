@@ -28,7 +28,7 @@ mustMatch(/status: "pending"/,"New MCP connections must remain pending until net
 mustMatch(/connection\.provider_id !== "custom-mcp"[\s\S]{0,120}grant && \(connection\.status !== "connected" \|\| connection\.manifest_id !== manifestId\)/,"New grants require an active custom MCP connection bound to the selected manifest.");
 mustMatch(/integration_connections\?select=id,provider_id,status,manifest_id/,"Grant update must load manifest_id before checking the connection-to-manifest binding.");
 
-mustMatch(/integrations\\.mcp\\.invoke/, "Dedicated MCP invocation action must be explicitly handled.");
+mustMatch(/integrations[.]mcp[.]invoke/, "Dedicated MCP invocation action must be explicitly handled.");
 mustMatch(/MCP canlı araç çağrıları/, "Worker must explain why live MCP invocation is disabled.");
 mustMatch(/}, 503, cors\)/, "Live MCP invocation must return HTTP 503 until pinned egress passes staging validation.");
 assert.doesNotMatch(worker, /createMcpInvocationGateway|createCloudflareMcpGuardedFetch/, "Worker must not route untrusted MCP traffic through ambient global fetch before pinned egress exists.");
