@@ -13,8 +13,8 @@ function validateHost(host) {
   const reservedSuffixes = [".localhost", ".local", ".internal", ".test", ".example", ".invalid", ".onion", ".arpa"];
   if (!HOSTNAME.test(value) || value.endsWith(".") ||
       value === "localhost" || reservedSuffixes.some(suffix => value.endsWith(suffix)) ||
-      value.includes(":") || /^\\d+(?:\\.\\d+){3}$/.test(value) ||
-      /^0x[0-9a-f]+$/i.test(value) || /^\\d+$/.test(value)) {
+      value.includes(":") || /^\d+(?:\.\d+){3}$/.test(value) ||
+      /^0x[0-9a-f]+$/i.test(value) || /^\d+$/.test(value)) {
     throw new Error("MCP egress hostname is not a valid public DNS hostname.");
   }
   return value;
