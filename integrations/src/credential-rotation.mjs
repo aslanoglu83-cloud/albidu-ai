@@ -1,8 +1,6 @@
-[Reading 113 lines from start (total: 113 lines, 0 remaining)]
-
 import {decryptCredential,encryptCredential} from "./credential-vault.mjs";
 
-const TOKEN_FIELDS = Object.freeze([
+const TOKEN_FIELDS=Object.freeze([
   {kind:"access",ciphertext:"access_token_ciphertext",iv:"access_token_iv"},
   {kind:"refresh",ciphertext:"refresh_token_ciphertext",iv:"refresh_token_iv"}
 ]);
@@ -17,21 +15,16 @@ function requiredString(value,label) {
  *
  * Store contract:
  * - listBatch({afterConnectionId,limit,targetKeyVersion}) returns
- *   {rows:Array<CredentialRow>, nextCursor:string|null}
+ *   {rows:Array<CredentialRow>,nextCursor:string|null}
  * - updateIfUnchanged({connectionId,expected,updates}) performs one atomic
  *   compare-and-swap update and returns true only when the expected version and
- *   ciphertext/IV values still match.
+ *   ciphertext/IV columns still match.
  *
  * Rows must include connection_id, user_id, provider_id, encryption_key_version
  * and the four token ciphertext/IV fields. Plaintext is never passed to the store.
  */
 export async function rotateIntegrationCredentialKeys({
-  store,
-  activeKeyBase64,
-  activeKeyVersion,
-  keyring,
-  batchSize=50,
-  cryptoApi=globalThis.crypto
+  store,activeKeyBase64,activeKeyVersion,keyring,batchSize=50,cryptoApi=globalThis.crypto
 }) {
   if(!store||typeof store.listBatch!=="function"||typeof store.updateIfUnchanged!=="function") {
     throw new TypeError("Credential rotation requires listBatch() and updateIfUnchanged() storage methods.");
@@ -113,5 +106,3 @@ export async function rotateIntegrationCredentialKeys({
   }
   return Object.freeze(stats);
 }
-
-[executed on device: DESKTOP-UANQ3JH (62d89306-3d35-4567-96f8-aecc1dbafc8a)]
