@@ -26,6 +26,8 @@ for(const [url,init,pattern] of [
  ["https://mcp.example.org/api",{method:"POST",headers,body:"x".repeat(33000)},/32 KB/]
 ]) await assert.rejects(()=>guarded(url,init),pattern);
 assert.equal(calls.length,1,"Rejected requests must not reach fetch.");
-assert.throws(()=>createCloudflareMcpGuardedFetch({fetchImpl,allowedHosts:["127.0.0.1"]}),/public DNS/);
+for (const host of ["127.0.0.1","localhost","api.internal","service.local","test.example","hidden.invalid","node.onion","1.2.3.4.arpa","0x7f000001"]) {
+  assert.throws(()=>createCloudflareMcpGuardedFetch({fetchImpl,allowedHosts:[host]}),/public DNS/);
+}
 assert.throws(()=>createCloudflareMcpGuardedFetch({allowedHosts:["mcp.example.org"]}),/explicitly supplied/);
 console.log("Cloudflare MCP egress guard tests passed.");
