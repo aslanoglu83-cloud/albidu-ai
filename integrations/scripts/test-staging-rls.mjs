@@ -122,6 +122,7 @@ try {
     body: {
       user_id: userA.id,
       provider_id: "custom-mcp",
+      manifest_id: manifestId,
       display_name: "AlBiDu staging MCP RLS test",
       status: "connected",
       granted_permissions: ["mcp:" + manifestId + ":test_tool"],
