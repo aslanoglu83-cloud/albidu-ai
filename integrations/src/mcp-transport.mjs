@@ -50,13 +50,24 @@ function boundedJson(value,maxBytes,label) {
 }
 function validateRpcEnvelope(value,expectedId) {
  if(!value||typeof value!=="object"||Array.isArray(value)||value.jsonrpc!=="2.0"||value.id!==expectedId) throw new Error("MCP server returned an invalid JSON-RPC envelope.");
- if(value.error) throw new Error("MCP server returned a JSON-RPC error.");
- if(!Object.prototype.hasOwnProperty.call(value,"result")) throw new Error("MCP server response is missing result.");
+ const hasResult=Object.prototype.hasOwnProperty.call(value,"result");
+ const hasError=Object.prototype.hasOwnProperty.call(value,"error");
+ if(hasResult===hasError) throw new Error("MCP server returned an invalid JSON-RPC result/error combination.");
+ if(hasError) {
+  const error=value.error;
+  if(!error||typeof error!=="object"||Array.isArray(error)||!Number.isInteger(error.code)||typeof error.message!=="string") throw new Error("MCP server returned a malformed JSON-RPC error.");
+  throw new Error("MCP server returned a JSON-RPC error.");
+ }
  return value.result;
 }
+function mergeSessionId(previous,next) {
+ const current=safeSessionId(previous);
+ const received=safeSessionId(next);
+ if(current&&received&&current!==received) throw new Error("MCP server changed its session identifier unexpectedly.");
+ return received||current;
+}
 async function readBoundedJson(response,maxBytes) {
- if(!response||!response.ok) throw new Error("MCP server request failed.");
- if(response.status===204) return null;
+ if(!response||!response.ok||response.status===204) throw new Error("MCP server request failed.");
  const type=(response.headers?.get("content-type")||"").toLowerCase();
  if(!type.includes("application/json")) throw new Error("MCP server must return application/json; streaming and redirects are disabled.");
  const declared=Number(response.headers?.get("content-length")||0);
@@ -95,7 +106,7 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
    const headers={...SAFE_HEADERS};
    if(sessionId) headers["mcp-session-id"]=sessionId;
    const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
-   const session=safeSessionId(response.headers?.get("mcp-session-id")||sessionId);
+   const session=mergeSessionId(sessionId,response.headers?.get("mcp-session-id"));
    const data=await readBoundedJson(response,MAX_RESPONSE_BYTES);
    return {data,session};
   } catch(error) {
@@ -112,7 +123,7 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
    if(sessionId) headers["mcp-session-id"]=sessionId;
    const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
    if(response.status!==202&&response.status!==204) throw new Error("MCP server rejected the initialized notification.");
-   return safeSessionId(response.headers?.get("mcp-session-id")||sessionId);
+   return mergeSessionId(sessionId,response.headers?.get("mcp-session-id"));
   } catch(error) {
    if(error?.name==="AbortError") throw new Error("MCP server timed out.");
    throw error;
