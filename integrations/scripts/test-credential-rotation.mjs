@@ -1,5 +1,3 @@
-[Reading 56 lines from start (total: 56 lines, 0 remaining)]
-
 import assert from "node:assert/strict";
 import {webcrypto,randomBytes} from "node:crypto";
 import {encryptCredential,decryptCredential} from "../src/credential-vault.mjs";
@@ -26,7 +24,9 @@ const store={
   assert.equal(connectionId,base.connection_id);
   if(stored.encryption_key_version!==expected.encryption_key_version ||
      stored.access_token_ciphertext!==expected.access_token_ciphertext ||
-     stored.refresh_token_ciphertext!==expected.refresh_token_ciphertext) return false;
+     stored.access_token_iv!==expected.access_token_iv ||
+     stored.refresh_token_ciphertext!==expected.refresh_token_ciphertext ||
+     stored.refresh_token_iv!==expected.refresh_token_iv) return false;
   stored={...stored,...updates};
   return true;
  }
@@ -55,6 +55,4 @@ assert.deepEqual(current,{scanned:1,rotated:0,alreadyCurrent:1,conflicts:0});
 
 const missingKeyStore={async listBatch(){return {rows:[{...row}],nextCursor:null};},async updateIfUnchanged(){throw new Error("must fail before storage update");}};
 await assert.rejects(()=>rotateIntegrationCredentialKeys({store:missingKeyStore,activeKeyBase64:newKey,activeKeyVersion:newVersion,keyring:{},cryptoApi}),/key for stored version/);
-console.log("Credential key rotation tests passed: access and refresh re-encryption, old-key rejection, compare-and-swap conflict handling, idempotent current-key skip and missing-key fail-closed.");
-
-[executed on device: DESKTOP-UANQ3JH (62d89306-3d35-4567-96f8-aecc1dbafc8a)]
+console.log("Credential key rotation tests passed: access/refresh re-encryption, old-key rejection, full compare-and-swap conflict handling, idempotent skip and missing-key fail-closed.");
