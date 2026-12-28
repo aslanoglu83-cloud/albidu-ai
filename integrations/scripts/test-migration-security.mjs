@@ -26,6 +26,9 @@ assert.doesNotMatch(sql, /grant\s+(?:all|insert|update|delete)\s+on\s+public\.in
 mustMatch(/create policy integration_connections_select_own on public\.integration_connections for select to authenticated using\(user_id=auth\.uid\(\)\)/i, "Connection metadata must be row-scoped to the authenticated user.");
 mustMatch(/revoke all on public\.integration_connections from public,anon,authenticated/i, "Client connection mutations must be explicitly revoked.");
 mustMatch(/revoke all on public\.integration_audit_log from public,anon,authenticated/i, "Clients must not forge or alter audit events.");
+mustMatch(/on conflict\s*\(connection_id\) do update[\s\S]*?where public\.integration_refresh_locks\.locked_until < now\(\)/i, "A refresh lock may only be acquired when no unexpired lease exists.");
+mustMatch(/greatest\(10,least\(coalesce\(p_ttl_seconds,30\),120\)\)/i, "Refresh lock leases must be bounded to 10–120 seconds.");
+mustMatch(/delete from public\.integration_refresh_locks\s+where connection_id = p_connection_id and lock_token = p_lock_token/i, "Only the holder of the matching refresh lock token may release the lease.");
 console.log("Integration migration security checks passed.");
 
 mustMatch(/create or replace function public\.create_integration_oauth_transaction/i, "Atomic OAuth transaction creation and quota RPC is required.");
