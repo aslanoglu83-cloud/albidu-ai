@@ -91,8 +91,8 @@ const persistentSse=createMcpTransport({allowedHosts:["mcp.example.org"],guarded
   const stream=new ReadableStream({
    start(controller) {
     const encoder=new TextEncoder();
-    controller.enqueue(encoder.encode("event: message\\ndata: "+JSON.stringify({jsonrpc:"2.0",method:"notifications/progress",params:{progress:1}})+"\\n\\n"));
-    controller.enqueue(encoder.encode("event: message\\ndata: "+JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Persistent SSE",version:"1"}}})+"\\n\\n"));
+    controller.enqueue(encoder.encode("event: message\ndata: "+JSON.stringify({jsonrpc:"2.0",method:"notifications/progress",params:{progress:1}})+"\n\n"));
+    controller.enqueue(encoder.encode("event: message\ndata: "+JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Persistent SSE",version:"1"}}})+"\n\n"));
    },
    cancel(){persistentStreamCancelled=true;}
   });
@@ -105,7 +105,7 @@ const persistentSse=createMcpTransport({allowedHosts:["mcp.example.org"],guarded
 const persistentResult=await persistentSse.discover(manifest);
 assert.equal(persistentResult.serverInfo.name,"Persistent SSE");
 assert.equal(persistentStreamCancelled,true,"SSE response stream must be cancelled after the matching response arrives.");
-const unexpectedSseId=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response("data: "+JSON.stringify({jsonrpc:"2.0",id:99,result:{unexpected:true}})+"\\n\\n",{status:200,headers:{"content-type":"text/event-stream"}})});
+const unexpectedSseId=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response("data: "+JSON.stringify({jsonrpc:"2.0",id:99,result:{unexpected:true}})+"\n\n",{status:200,headers:{"content-type":"text/event-stream"}})});
 await assert.rejects(()=>unexpectedSseId.discover(manifest),/unsupported server-initiated request or unexpected response/);
 const invalidLength=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{}}),{status:200,headers:{"content-type":"application/json","content-length":"unknown"}})});
 await assert.rejects(()=>invalidLength.discover(manifest),/invalid Content-Length/);
