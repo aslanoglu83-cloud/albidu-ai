@@ -46,12 +46,12 @@ These adapters are currently read-oriented. Provider calls require a server-inje
 
 ## Worker and UI integration (feature branch)
 The feature branch now includes:
-- Worker actions: `integrations.catalog`, `integrations.connections.list`, `integrations.oauth.start`, `integrations.connections.disconnect`, and `integrations.invoke`.
+- Worker actions: `integrations.catalog`, `integrations.connections.list`, `integrations.oauth.start`, `integrations.connections.disconnect`, `integrations.invoke`, and MCP manifest/connection/grant administration. `integrations.mcp.invoke` is intentionally fail-closed with HTTP 503 until a separately reviewed DNS/IP-pinned egress service is implemented and validated in staging.
 - OAuth callback route: `/integrations/oauth/callback`, with a database-backed one-time state consume RPC.
 - Encrypted PKCE verifier storage, AES-256-GCM token storage, provider scope reconciliation and refresh-token rotation when supported. Per-connection database locks serialize concurrent refreshes.
 - A separate `integrations/ui.js` module loaded by the app, with Google Workspace, GitHub and Slack consent buttons and server-confirmed connection state.
 - GitHub OAuth is intentionally limited to read-only identity scopes and public repository data. Private repository access needs a separately installed fine-grained GitHub App.
-- Tool invocation fails closed until the dedicated `INTEGRATION_RATE_LIMITER` binding is configured.
+- Provider tool invocation fails closed until the dedicated `INTEGRATION_RATE_LIMITER` binding is configured. Custom MCP tool invocation is separately disabled with HTTP 503: the current Cloudflare global `fetch` wrapper does not satisfy the DNS/IP pinning contract below.
 
 Required Worker configuration (not provisioned by this PR):
 - `INTEGRATION_ENCRYPTION_KEY`: base64 encoding of exactly 32 random bytes.
@@ -70,8 +70,8 @@ Automated tests use mocked HTTP responses. They validate request construction an
 
 ## MCP and Skills compatibility boundary
 - `integrations/src/untrusted-extension-manifests.mjs` validates declarative MCP server manifests and instruction-only Skill packages.
-- MCP manifest validation requires HTTPS, an exact hostname allowlist, no IP literals or URL credentials, bounded tool definitions and a strict JSON Schema subset. A separate limited HTTP transport now implements initialize, initialized notification, tools/list and tools/call with redirect denial, bounded streaming responses, session-ID validation, protocol checks and local argument validation. It is not yet wired into the Worker gateway or a persisted user connection, and is not an authorization grant.
+- MCP manifest validation requires HTTPS, an exact hostname allowlist, no IP literals or URL credentials, bounded tool definitions and a strict JSON Schema subset. A separate limited HTTP transport implements initialize, initialized notification, tools/list and tools/call with redirect denial, bounded streaming responses, session-ID validation, protocol checks and local argument validation. The Worker supports manifest review, connection registration and per-tool grants, but live MCP invocation deliberately returns HTTP 503 until a separately reviewed DNS/IP-pinned egress service is implemented and proven in staging. The current Cloudflare global `fetch` wrapper is not considered sufficient for untrusted MCP destinations.
 - Skill packages may contain bounded plain-text/Markdown instructions only. Executable fields, shell commands, scripts and active HTML are rejected. Validated Skills are marked `instruction_only` and `requiresReview`; they never execute package code.
 - Skill instructions remain untrusted user content and cannot override AlBiDu policy or receive tools unless separately authorized.
 - Firecrawl scraping is disabled and makes no network request until the remote fetcher's DNS, redirect, private-network and DNS-rebinding protections have passed independent verification. Worker-side URL checks alone cannot guarantee where a remote scraping service connects.
-- CI includes mocked transport contract and adversarial argument tests. The transport has not been verified against a live MCP server and is not reachable from the production Worker.
+- CI includes mocked transport contract and adversarial argument tests. These do not prove network-boundary security or live server compatibility. Live invocation remains disabled; do not enable it or expose it to users until DNS/IP pinning, TLS hostname validation, DNS-rebinding defenses, private-address rejection, timeout/size limits and the full staging permission/revocation flow have passed independent review.
