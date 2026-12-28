@@ -30,7 +30,7 @@ for(const [url,init,pattern] of [
  ["https://mcp.example.org/api",{method:"POST",headers,body:JSON.stringify({jsonrpc:"2.0",id:4,method:"admin/delete"})},/protocol methods/],
  ["https://mcp.example.org/api",{method:"POST",headers,body:"x".repeat(33000)},/32 KB/]
 ]) await assert.rejects(()=>guarded(url,init),pattern);
-assert.equal(calls.length,1,"Rejected requests must not reach fetch.");
+assert.equal(calls.length,acceptedCallCount,"Rejected requests must not reach fetch.");
 for (const host of ["127.0.0.1","localhost","api.internal","service.local","test.example","hidden.invalid","node.onion","1.2.3.4.arpa","0x7f000001","127.1","2130706433"]) {
   assert.throws(()=>createCloudflareMcpGuardedFetch({fetchImpl,allowedHosts:[host]}),/public DNS/);
 }
