@@ -52,7 +52,25 @@ async function dbRequest(env, path, init = {}) {
   try { data = raw ? JSON.parse(raw) : null; } catch { throw new Error("Integration database returned invalid JSON."); }
   if (!response.ok) {
     // Do not log database response bodies: they may contain identifiers or provider metadata.
-    console.error("INTEGRATION_DB_ERROR", response.status);
+    // Staging-safe diagnostics: log only a bounded code and known error category.
+    // Never log response bodies, request headers, keys, tokens, identifiers, or provider metadata.
+    const dbCode = typeof data?.code === "string" && /^[A-Z0-9_]{1,32}$/.test(data.code)
+      ? data.code
+      : "UNKNOWN";
+    const dbMessage = String(data?.message || "").toLowerCase();
+    const dbCategory =
+      /invalid api key|api key.*invalid/.test(dbMessage) ? "invalid_api_key" :
+      /jwt.*(invalid|expired)|invalid.*jwt/.test(dbMessage) ? "jwt_rejected" :
+      /permission denied for schema/.test(dbMessage) ? "schema_permission_denied" :
+      /permission denied for table/.test(dbMessage) ? "table_permission_denied" :
+      /permission denied for column/.test(dbMessage) ? "column_permission_denied" :
+      /permission denied for function/.test(dbMessage) ? "function_permission_denied" :
+      /permission denied for sequence/.test(dbMessage) ? "sequence_permission_denied" :
+      /permission denied|not allowed/.test(dbMessage) ? "permission_denied" :
+      /does not exist|could not find.*table|schema cache/.test(dbMessage) ? "schema_or_table_not_found" :
+      /row-level security|rls/.test(dbMessage) ? "rls_rejected" :
+      "other_database_error";
+    console.error("INTEGRATION_DB_ERROR", response.status, dbCode, dbCategory);
     throw new Error("Integration storage operation failed.");
   }
   return data;
