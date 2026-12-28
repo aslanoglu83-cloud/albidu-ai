@@ -77,3 +77,27 @@ Automated tests use mocked HTTP responses. They validate request construction an
 - Skill instructions remain untrusted user content and cannot override AlBiDu policy or receive tools unless separately authorized.
 - Firecrawl scraping is disabled and makes no network request until the remote fetcher's DNS, redirect, private-network and DNS-rebinding protections have passed independent verification. Worker-side URL checks alone cannot guarantee where a remote scraping service connects.
 - CI includes mocked transport contract and adversarial argument tests. These do not prove network-boundary security or live server compatibility. Live invocation remains disabled; do not enable it or expose it to users until DNS/IP pinning, TLS hostname validation, DNS-rebinding defenses, private-address rejection, timeout/size limits and the full staging permission/revocation flow have passed independent review.
+
+
+## Versioned credential encryption and staging rotation
+
+The integration Worker supports a versioned AES-256-GCM keyring:
+- `INTEGRATION_ENCRYPTION_KEY` is the active 32-byte base64 key.
+- `INTEGRATION_ACTIVE_KEY_VERSION` identifies the active key version (defaults to `v1` for backward compatibility).
+- `INTEGRATION_ENCRYPTION_KEYRING` is a JSON object mapping retained old versions to their base64 keys. Keep every old key until all credential rows and unexpired OAuth transactions using it have been migrated or expired.
+- New OAuth verifiers and provider tokens are encrypted with the active key; reads select the key matching the row's recorded version.
+
+A staging-only runner is provided at `integrations/scripts/rotate-staging-credentials.mjs`. It is hard-pinned to staging project `zsjleevjjaruwtuavttq`, performs a full decrypt/re-encrypt validation in dry-run mode by default, and uses conditional PATCH filters for compare-and-swap when explicitly enabled. Real writes require both `--apply` and `STAGING_ROTATION_CONFIRM=YES`. It never retires old keys and does not rotate OAuth verifier rows; those short-lived transactions must expire before old-key retirement.
+
+Local staging runner inputs (never put values in source control or chat):
+- `STAGING_SUPABASE_URL`
+- `STAGING_SUPABASE_SERVICE_ROLE_KEY`
+- `INTEGRATION_ACTIVE_KEY_BASE64`
+- `INTEGRATION_ACTIVE_KEY_VERSION`
+- `INTEGRATION_KEYRING_JSON`
+
+Tests:
+- `node integrations/scripts/test-credential-keyring.mjs`
+- `node integrations/scripts/test-credential-rotation.mjs`
+
+The runner has not been executed against staging data. No staging or production credential rows have been changed. Do not remove old key versions until a separately approved staging rotation, a second verification pass, and OAuth transaction expiry checks are complete.
