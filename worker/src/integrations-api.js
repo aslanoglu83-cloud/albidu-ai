@@ -606,7 +606,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         return json({ error: "Geçerli bir MCP bağlantısı seçilmelidir." }, 400, cors);
       }
       const owned = await dbRequest(env,
-        "integration_connections?select=id,provider_id,status&id=eq." + encodeURIComponent(connectionId) +
+        "integration_connections?select=id,provider_id,status,manifest_id&id=eq." + encodeURIComponent(connectionId) +
         "&user_id=eq." + encodeURIComponent(user.id)
       );
       const connection = Array.isArray(owned) ? owned[0] : null;
@@ -647,7 +647,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       );
       const connection = Array.isArray(owned) ? owned[0] : null;
       if (!connection || connection.provider_id !== "custom-mcp" ||
-          (grant && connection.status !== "connected")) {
+          (grant && (connection.status !== "connected" || connection.manifest_id !== manifestId))) {
         return json({ error: "Bu MCP bağlantısı hesabına ait değil veya etkin değil." }, 404, cors);
       }
       if (grant) {

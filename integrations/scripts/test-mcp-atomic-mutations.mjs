@@ -8,6 +8,7 @@ assert.match(sql,/grant execute on function public\.review_integration_mcp_manif
 assert.match(sql,/create or replace function public\.set_integration_mcp_user_grant[\s\S]*?security definer[\s\S]*?set search_path = pg_catalog/i);
 assert.match(sql,/p_grant and p_confirmed is not true/i);
 assert.match(sql,/user-owned MCP connection required/i);
+assert.match(sql,/not p_grant or c\.manifest_id=p_manifest_id/i,"Granting must bind the selected manifest to the connection.");
 assert.match(sql,/administrator-approved MCP tool required/i);
 assert.match(sql,/on conflict\(user_id,connection_id,manifest_id,tool_name\) do update/i);
 assert.match(sql,/insert into public\.integration_audit_log[\s\S]*?return v_result/i);

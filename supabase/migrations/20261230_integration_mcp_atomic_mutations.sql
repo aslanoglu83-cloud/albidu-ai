@@ -43,7 +43,8 @@ begin
   or p_tool_name !~ '^[a-z][a-z0-9_-]{1,63}$' then raise exception 'invalid MCP grant identity'; end if;
  if p_grant and p_confirmed is not true then raise exception 'explicit user confirmation required'; end if;
  if not exists(select 1 from public.integration_connections c where c.id=p_connection_id and c.user_id=p_user_id
-  and c.provider_id='custom-mcp' and (c.status='connected' or not p_grant)) then
+  and c.provider_id='custom-mcp' and (c.status='connected' or not p_grant)
+  and (not p_grant or c.manifest_id=p_manifest_id)) then
   raise exception 'user-owned MCP connection required';
  end if;
  if p_grant and not exists(select 1 from public.integration_mcp_manifests m
