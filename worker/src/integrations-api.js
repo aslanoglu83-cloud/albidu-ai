@@ -678,6 +678,79 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       const permissionId = "mcp:" + manifestId + ":" + toolName;
       return json({ success: true, permissionId, status: grant ? "granted" : "revoked" }, 200, cors);
     }
+    if (action === "integrations.mcp.invoke") {
+      const limiter = env.INTEGRATION_RATE_LIMITER;
+      if (!limiter || typeof limiter.limit !== "function") {
+        return json({ error: "MCP araç çalıştırma hız sınırı yapılandırılmadı." }, 503, cors);
+      }
+      const connectionId = String(body.connectionId || "");
+      const manifestId = String(body.manifestId || "");
+      const toolName = String(body.toolName || "");
+      const args = body.args === undefined ? {} : body.args;
+      if (!/^[0-9a-f-]{36}$/i.test(connectionId) ||
+          !/^[a-z][a-z0-9-]{1,48}$/.test(manifestId) ||
+          !/^[a-z][a-z0-9_-]{1,63}$/.test(toolName)) {
+        return json({ error: "MCP bağlantısı, sunucu veya araç kimliği geçersiz." }, 400, cors);
+      }
+      if (!args || typeof args !== "object" || Array.isArray(args) ||
+          new TextEncoder().encode(JSON.stringify(args)).byteLength > 12 * 1024) {
+        return json({ error: "MCP araç girdisi geçersiz veya 12 KB sınırını aşıyor." }, 413, cors);
+      }
+      const allowedHosts = String(env.MCP_ALLOWED_HOSTS || "")
+        .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+      if (!allowedHosts.length) {
+        return json({ error: "MCP ağ güvenliği alan adı izin listesi yapılandırılmadı." }, 503, cors);
+      }
+      const { createMcpInvocationGateway } = await import("../../integrations/src/mcp-invocation-gateway.mjs");
+      const { createCloudflareMcpGuardedFetch } = await import("../../integrations/src/cloudflare-mcp-egress.mjs");
+      const gateway = createMcpInvocationGateway({
+        loadConnection: async ({ userId, connectionId: ownedConnectionId }) => {
+          const rows = await dbRequest(env,
+            "integration_connections?select=id,user_id,provider_id,status,manifest_id&id=eq." +
+            encodeURIComponent(ownedConnectionId) + "&user_id=eq." + encodeURIComponent(userId)
+          );
+          return Array.isArray(rows) ? rows[0] || null : null;
+        },
+        loadApprovedManifest: async ({ manifestId: approvedId }) => {
+          const rows = await dbRequest(env,
+            "integration_mcp_manifests?select=manifest_id,display_name,endpoint,status,reviewed_by,approved_tools&manifest_id=eq." +
+            encodeURIComponent(approvedId) + "&status=eq.approved"
+          );
+          return Array.isArray(rows) ? rows[0] || null : null;
+        },
+        loadUserGrant: async ({ userId, connectionId: grantConnectionId, manifestId: grantManifestId, toolName: grantToolName }) => {
+          const permissionId = "mcp:" + grantManifestId + ":" + grantToolName;
+          const rows = await dbRequest(env,
+            "integration_mcp_user_grants?select=user_id,connection_id,permission_id,status&user_id=eq." +
+            encodeURIComponent(userId) + "&connection_id=eq." + encodeURIComponent(grantConnectionId) +
+            "&manifest_id=eq." + encodeURIComponent(grantManifestId) + "&tool_name=eq." +
+            encodeURIComponent(grantToolName) + "&permission_id=eq." + encodeURIComponent(permissionId) +
+            "&status=eq.granted"
+          );
+          return Array.isArray(rows) ? rows[0] || null : null;
+        },
+        rateLimit: async ({ userId, connectionId: limitedConnectionId, manifestId: limitedManifestId, toolName: limitedToolName, scope }) => {
+          const key = "mcp-invoke:" + scope + ":" + userId + ":" + limitedConnectionId +
+            ":" + limitedManifestId + ":" + limitedToolName;
+          const result = await limiter.limit({ key });
+          return result?.success === true;
+        },
+        createGuardedFetch: async ({ endpoint }) => {
+          const endpointHost = new URL(endpoint).hostname.toLowerCase();
+          if (!allowedHosts.includes(endpointHost)) {
+            throw new Error("MCP endpoint is not in the current Cloudflare egress allowlist.");
+          }
+          return createCloudflareMcpGuardedFetch({
+            fetchImpl: fetch,
+            allowedHosts,
+            timeoutMs: 8000
+          });
+        },
+        recordAudit: row => recordAudit(env, row)
+      });
+      const result = await gateway.invoke({ userId: user.id, connectionId, manifestId, toolName, args });
+      return json({ success: true, result }, 200, cors);
+    }
     if (action === "integrations.invoke") {
       const rateLimiter = env.INTEGRATION_RATE_LIMITER;
       if (!rateLimiter || typeof rateLimiter.limit !== "function") {

@@ -27,3 +27,9 @@ mustMatch(/rpc\/create_integration_mcp_connection/,"MCP connection registration 
 mustMatch(/status: "pending"/,"New MCP connections must remain pending until network security is verified.");
 mustMatch(/connection\.provider_id !== "custom-mcp"[\s\S]{0,120}grant && \(connection\.status !== "connected" \|\| connection\.manifest_id !== manifestId\)/,"New grants require an active custom MCP connection bound to the selected manifest.");
 mustMatch(/integration_connections\?select=id,provider_id,status,manifest_id/,"Grant update must load manifest_id before checking the connection-to-manifest binding.");
+
+mustMatch(/createMcpInvocationGateway/, "Worker must wire MCP tool invocation to the dedicated authorization gateway.");
+mustMatch(/integrations\.mcp\.invoke/, "Dedicated MCP invocation endpoint is required.");
+mustMatch(/createCloudflareMcpGuardedFetch/, "MCP invocation must use the Cloudflare guarded egress implementation.");
+mustMatch(/integration_mcp_user_grants\?select=user_id,connection_id,permission_id,status/, "MCP invocation must load the authenticated user's explicit tool grant.");
+mustMatch(/mcp-invoke:/, "MCP tool invocation must be rate limited by user, connection, manifest and tool.");
