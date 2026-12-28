@@ -642,7 +642,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       const limited = await limiter.limit({ key: "mcp-grant:" + user.id });
       if (limited?.success !== true) return json({ error: "MCP izin işlemi için hız sınırına ulaşıldı." }, 429, cors);
       const owned = await dbRequest(env,
-        "integration_connections?select=id,provider_id,status&id=eq." + encodeURIComponent(connectionId) +
+        "integration_connections?select=id,provider_id,status,manifest_id&id=eq." + encodeURIComponent(connectionId) +
         "&user_id=eq." + encodeURIComponent(user.id)
       );
       const connection = Array.isArray(owned) ? owned[0] : null;
