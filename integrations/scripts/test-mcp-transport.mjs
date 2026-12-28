@@ -41,7 +41,7 @@ assert.equal(calls.length,4,"Invalid session identifiers must be rejected before
 const partialResponse=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:206,headers:{"content-type":"application/json"}})});
 await assert.rejects(()=>partialResponse.discover(manifest),/request failed/);
 const deceptiveContentType=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/jsonp"}})});
-await assert.rejects(()=>deceptiveContentType.discover(manifest),/must return application\\/json/);
+await assert.rejects(()=>deceptiveContentType.discover(manifest),/must return application\/json/);
 const badProtocol=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2099-01-01",serverInfo:{name:"bad"}}}),{status:200,headers:{"content-type":"application/json"}})});
 await assert.rejects(()=>badProtocol.discover(manifest),/unsupported protocol version/);
 const badSession=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"bad session value"}})});
