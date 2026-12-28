@@ -5,7 +5,7 @@ const MAX_RESPONSE_BYTES=256*1024;
 const MAX_REQUEST_BYTES=32*1024;
 const MAX_TOOL_RESULT_BYTES=64*1024;
 const TIMEOUT_MS=8000;
-const SAFE_HEADERS={"content-type":"application/json","accept":"application/json"};
+const SAFE_HEADERS={"content-type":"application/json","accept":"application/json, text/event-stream"};
 
 function byteLength(value) { return new TextEncoder().encode(value).byteLength; }
 function safeSessionId(value) {
@@ -69,7 +69,7 @@ function mergeSessionId(previous,next) {
 async function readBoundedJson(response,maxBytes) {
  if(!response||response.status!==200) throw new Error("MCP server request failed.");
  const type=(response.headers?.get("content-type")||"").split(";",1)[0].trim().toLowerCase();
- if(type!=="application/json") throw new Error("MCP server must return application/json; streaming and redirects are disabled.");
+ if(type!=="application/json"&&type!=="text/event-stream") throw new Error("MCP server must return application/json or text/event-stream; redirects are disabled.");
  const declared=Number(response.headers?.get("content-length")||0);
  if(declared>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
  let text="";
@@ -91,7 +91,24 @@ async function readBoundedJson(response,maxBytes) {
   text=await response.text();
   if(byteLength(text)>maxBytes) throw new Error("MCP server response exceeds the configured size limit.");
  }
- try{return JSON.parse(text);}catch{throw new Error("MCP server returned invalid JSON.");}
+ try {
+  if(type==="application/json") return JSON.parse(text);
+  const normalized=text.replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+  const payloads=[];
+  for(const event of normalized.split("\n\n")) {
+   const data=event.split("\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
+   if(!data.length) continue;
+   const payload=JSON.parse(data.join("\n"));
+   if(!payload||typeof payload!=="object"||Array.isArray(payload)||payload.jsonrpc!=="2.0"||!("id" in payload)) throw new Error("MCP SSE stream contained an unsupported server message.");
+   payloads.push(payload);
+   if(payloads.length>1) throw new Error("MCP SSE stream contained multiple responses; server-initiated messages are not supported.");
+  }
+  if(payloads.length!==1) throw new Error("MCP SSE stream did not contain exactly one JSON-RPC response.");
+  return payloads[0];
+ } catch(error) {
+  if(error?.message?.startsWith("MCP SSE")) throw error;
+  throw new Error("MCP server returned invalid JSON or SSE data.");
+ }
 }
 export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEOUT_MS,now=()=>Date.now()}={}) {
  if(typeof guardedFetch!=="function") throw new TypeError("MCP transport requires an explicitly supplied network-guarded fetch; ambient fetch is forbidden.");
@@ -124,7 +141,7 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
    const headers={...SAFE_HEADERS};
    if(requestedSession) headers["mcp-session-id"]=requestedSession;
    const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
-   if(response.status!==202&&response.status!==204) throw new Error("MCP server rejected the initialized notification.");
+   if(response.status!==202) throw new Error("MCP server rejected the initialized notification.");
    return mergeSessionId(requestedSession,response.headers?.get("mcp-session-id"));
   } catch(error) {
    if(error?.name==="AbortError") throw new Error("MCP server timed out.");

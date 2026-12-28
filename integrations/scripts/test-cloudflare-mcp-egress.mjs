@@ -4,7 +4,7 @@ const calls=[];
 const fetchImpl=async(url,init)=>{calls.push({url,init});return new Response("{}",{status:200,headers:{"content-type":"application/json"}});};
 const guarded=createCloudflareMcpGuardedFetch({fetchImpl,allowedHosts:["mcp.example.org"]});
 const body=JSON.stringify({jsonrpc:"2.0",id:1,method:"initialize",params:{}});
-const headers={"content-type":"application/json","accept":"application/json"};
+const headers={"content-type":"application/json","accept":"application/json, text/event-stream"};
 const response=await guarded("https://mcp.example.org/api",{method:"POST",headers,body,redirect:"error"});
 assert.equal(response.status,200);
 assert.equal(calls.length,1);
@@ -27,6 +27,7 @@ for(const [url,init,pattern] of [
  ["https://mcp.example.org/api",{method:"GET",headers,body},/POST/],
  ["https://mcp.example.org/api",{method:"POST",headers,body,redirect:"follow"},/redirects/],
  ["https://mcp.example.org/api",{method:"POST",headers:{...headers,authorization:"Bearer secret"},body},/forbidden header/],
+ ["https://mcp.example.org/api",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body},/JSON\/SSE response headers/],
  ["https://mcp.example.org/api",{method:"POST",headers,body:"not-json"},/valid JSON/],
  ["https://mcp.example.org/api",{method:"POST",headers,body:JSON.stringify({jsonrpc:"2.0",id:4,method:"admin/delete"})},/protocol methods/],
  ["https://mcp.example.org/api",{method:"POST",headers,body:"x".repeat(33000)},/32 KB/]

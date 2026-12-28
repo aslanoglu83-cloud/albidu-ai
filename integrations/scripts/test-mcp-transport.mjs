@@ -12,6 +12,7 @@ const fakeFetch=async(url,options)=>{
  assert.equal(options.redirect,"error");
  assert.equal(options.credentials,"omit");
  assert.equal(options.cache,"no-store");
+ assert.equal(options.headers.accept,"application/json, text/event-stream");
  const payload=JSON.parse(options.body);
  if(payload.method==="initialize") return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",capabilities:{tools:{}},serverInfo:{name:"Test MCP",version:"1"}}}),{status:200,headers:{"content-type":"application/json","mcp-session-id":"session-test"}});
  if(payload.method==="notifications/initialized") return new Response(null,{status:202,headers:{"mcp-session-id":"session-test"}});
@@ -68,4 +69,19 @@ const changedSession=createMcpTransport({allowedHosts:["mcp.example.org"],guarde
 await assert.rejects(()=>changedSession.discover(manifest),/changed its session identifier/);
 const noContent=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async()=>new Response(null,{status:204})});
 await assert.rejects(()=>noContent.discover(manifest),/request failed/);
+const badNotification204=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async(url,options)=>{
+ const payload=JSON.parse(options.body);
+ if(payload.method==="initialize") return new Response(JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"Test",version:"1"}}}),{status:200,headers:{"content-type":"application/json"}});
+ return new Response(null,{status:204});
+}});
+await assert.rejects(()=>badNotification204.discover(manifest),/rejected the initialized notification/);
+const sseTransport=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async(url,options)=>{
+ const payload=JSON.parse(options.body);
+ if(payload.method==="initialize") return new Response("event: message\\ndata: "+JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"SSE Test",version:"1"}}})+"\\n\\n",{status:200,headers:{"content-type":"text/event-stream"}});
+ if(payload.method==="notifications/initialized") return new Response(null,{status:202});
+ if(payload.method==="tools/list") return new Response(JSON.stringify({jsonrpc:"2.0",id:2,result:{tools:manifest.tools}}),{status:200,headers:{"content-type":"application/json"}});
+ throw new Error("Unexpected method.");
+}});
+const sseDiscovered=await sseTransport.discover(manifest);
+assert.equal(sseDiscovered.serverInfo.name,"SSE Test");
 console.log("MCP transport security tests passed.");

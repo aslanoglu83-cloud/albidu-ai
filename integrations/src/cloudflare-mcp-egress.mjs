@@ -47,9 +47,10 @@ function validateRequest(init = {}) {
   for (const [name] of headers) {
     if (!ALLOWED_HEADERS.has(name.toLowerCase())) throw new Error("MCP egress request contains a forbidden header.");
   }
+  const acceptedTypes = (headers.get("accept") || "").toLowerCase().split(",").map(value => value.trim());
   if ((headers.get("content-type") || "").toLowerCase() !== "application/json" ||
-      !(headers.get("accept") || "").toLowerCase().includes("application/json")) {
-    throw new Error("MCP egress requires JSON request and response headers.");
+      !acceptedTypes.includes("application/json") || !acceptedTypes.includes("text/event-stream")) {
+    throw new Error("MCP egress requires JSON request and JSON/SSE response headers.");
   }
   const sessionId = headers.get("mcp-session-id");
   if (sessionId && (sessionId.length > 256 || !/^[A-Za-z0-9._:-]+$/.test(sessionId))) {
