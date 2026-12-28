@@ -7,6 +7,8 @@ const manifest={manifest_id:manifestId,display_name:"Research Tools",endpoint:"h
 const grant={user_id:userId,connection_id:connectionId,permission_id:permissionId,status:"granted"};
 const audit=[], requests=[]; let egressCalls=0;
 const createGuardedFetch=async({endpoint})=>{
+ assert.equal(audit.at(-1)?.outcome,"allowed","Authorization audit must be durable before network setup.");
+ assert.equal(audit.at(-1)?.safe_metadata?.egress_started,false);
  egressCalls++; assert.equal(endpoint,manifest.endpoint);
  return async(url,options)=>{
   requests.push({url,options}); assert.equal(url,endpoint); assert.equal(options.redirect,"error");
@@ -24,7 +26,8 @@ const result=await gateway.invoke({userId,connectionId,manifestId,toolName,args:
 assert.equal(result.authorization.permissionId,permissionId);
 assert.equal(result.result.content[0].text,"ok");
 assert.equal(egressCalls,1); assert.equal(requests.length,4);
-assert.equal(audit[0].outcome,"success"); assert.equal(audit[0].action,"mcp.tool.invoke");
+assert.equal(audit[0].outcome,"allowed"); assert.equal(audit[0].safe_metadata.stage,"preflight");
+assert.equal(audit[1].outcome,"success"); assert.equal(audit[1].action,"mcp.tool.invoke");
 const denied=createMcpInvocationGateway({...deps,loadUserGrant:async()=>({...grant,status:"revoked"})});
 await assert.rejects(()=>denied.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/has not granted/);
 assert.equal(egressCalls,1,"Revoked consent must never reach the network guard.");
@@ -43,6 +46,15 @@ assert.equal(requests.length,networkRequestsBeforeMismatch,"An unbound connectio
 assert.equal(audit.at(-1).outcome,"denied");
 const noGuard=createMcpInvocationGateway({...deps,createGuardedFetch:async()=>null});
 await assert.rejects(()=>noGuard.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/egress guard/);
+assert.equal(audit.at(-2).outcome,"allowed");
 assert.equal(audit.at(-1).outcome,"failure");
+const beforeAuditFailure=egressCalls;
+const auditFailure=createMcpInvocationGateway({...deps,recordAudit:async row=>{
+ if(row.outcome==="allowed") throw new Error("audit unavailable");
+ audit.push(row);
+}});
+await assert.rejects(()=>auditFailure.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/audit unavailable/);
+assert.equal(egressCalls,beforeAuditFailure,"MCP calls must fail closed when the preflight audit cannot be persisted.");
+assert.equal(audit.at(-1).outcome,"denied");
 assert.throws(()=>createMcpInvocationGateway({loadConnection:async()=>{},loadApprovedManifest:async()=>{},loadUserGrant:async()=>{},rateLimit:async()=>{},recordAudit:async()=>{}}),/createGuardedFetch/);
 console.log("MCP invocation gateway tests passed.");

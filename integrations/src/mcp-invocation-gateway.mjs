@@ -35,6 +35,19 @@ export function createMcpInvocationGateway({
           userId, connection, approvedManifest, toolName, userGrant: grant, rateLimit, now
         });
 
+        // Persist the authorization decision before any external network contact.
+        // If this write fails, invocation remains blocked and the audit trail still
+        // contains the last durable decision rather than an unrecorded tool call.
+        await recordAudit({
+          user_id: userId, connection_id: connectionId, provider_id: "custom-mcp",
+          action: "mcp.tool.invoke", permission: authorized.permissionId,
+          outcome: "allowed", request_id: requestId,
+          safe_metadata: {
+            manifest_id: manifestId, tool_name: toolName,
+            stage: "preflight", egress_started: false
+          }
+        });
+
         // Mandatory network-boundary guard. There is deliberately no global-fetch fallback.
         egressStarted = true;
         const guardedFetch = await createGuardedFetch({ endpoint: manifest.endpoint, manifestId, connectionId, userId });
