@@ -12,6 +12,11 @@ assert.equal(calls[0].init.redirect,"error");
 assert.equal(calls[0].init.credentials,"omit");
 assert.equal(calls[0].init.cache,"no-store");
 assert.equal(calls[0].init.method,"POST");
+assert.ok(calls[0].init.signal instanceof AbortSignal,"Guarded fetch must always receive a timeout signal.");
+const callerSignal=new AbortController().signal;
+await guarded("https://mcp.example.org/api",{method:"POST",headers,body,signal:callerSignal});
+assert.notEqual(calls[1].init.signal,callerSignal,"Caller-provided signal must not disable the guard timeout.");
+assert.ok(calls[1].init.signal instanceof AbortSignal,"Combined caller and timeout signal must be passed to fetch.");
 for(const [url,init,pattern] of [
  ["http://mcp.example.org/api",{method:"POST",headers,body},/HTTPS/],
  ["https://evil.example.org/api",{method:"POST",headers,body},/allowlist/],
