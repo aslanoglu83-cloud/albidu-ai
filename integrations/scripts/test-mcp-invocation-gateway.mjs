@@ -30,13 +30,16 @@ await assert.rejects(()=>denied.invoke({userId,connectionId,manifestId,toolName,
 assert.equal(egressCalls,1,"Revoked consent must never reach the network guard.");
 assert.equal(audit.at(-1).outcome,"denied");
 const egressBeforeMismatch=egressCalls;
+const networkRequestsBeforeMismatch=requests.length;
 const mismatchedConnection=createMcpInvocationGateway({...deps,loadConnection:async()=>({...connection,manifest_id:"different-server"})});
 await assert.rejects(()=>mismatchedConnection.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/not bound to the approved manifest/);
 assert.equal(egressCalls,egressBeforeMismatch,"A cross-manifest connection must never reach the network guard.");
+assert.equal(requests.length,networkRequestsBeforeMismatch,"A cross-manifest connection must never send an outbound HTTP request.");
 assert.equal(audit.at(-1).outcome,"denied");
 const unboundConnection=createMcpInvocationGateway({...deps,loadConnection:async()=>({...connection,manifest_id:null})});
 await assert.rejects(()=>unboundConnection.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/not bound to the approved manifest/);
 assert.equal(egressCalls,egressBeforeMismatch,"An unbound connection must never reach the network guard.");
+assert.equal(requests.length,networkRequestsBeforeMismatch,"An unbound connection must never send an outbound HTTP request.");
 assert.equal(audit.at(-1).outcome,"denied");
 const noGuard=createMcpInvocationGateway({...deps,createGuardedFetch:async()=>null});
 await assert.rejects(()=>noGuard.invoke({userId,connectionId,manifestId,toolName,args:{query:"x"}}),/egress guard/);
