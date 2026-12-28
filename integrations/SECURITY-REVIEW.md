@@ -1,13 +1,13 @@
 # Integration pre-production security gate
 
-This checklist is mandatory before applying the migration, provisioning production OAuth secrets, connecting real accounts, merging or deploying.
+This checklist is mandatory before provisioning production OAuth secrets, connecting real accounts, merging or deploying. The four approved additive migrations have already been applied and verified in the isolated staging Supabase project only. The staging two-user RLS harness has passed. No production migration, secret provisioning, account connection, merge or deployment is authorized by that staging result.
 
 ## Current implementation boundary
 - Worker routes and Eklentiler UI exist only on the feature branch.
-- The migration is a draft; no database changes have been applied.
+- The four additive integration migrations were applied to the dedicated staging project in chronological order and verified. No production database changes have been applied.
 - No provider OAuth applications or secrets have been provisioned.
 - No user accounts have been connected.
-- Provider-side token revocation is implemented for Google, GitHub and Slack; live provider behavior still requires staging verification. Automated encryption-key rotation is not yet implemented. Per-connection database refresh locks are implemented in the draft migration; concurrent refresh behavior still requires staging verification.
+- Provider-side token revocation is implemented for Google, GitHub and Slack; live provider behavior still requires staging verification. Automated encryption-key rotation is not yet implemented. Per-connection database refresh locks are present in the applied staging schema; concurrent refresh behavior still requires staging verification.
 - The integration invocation route fails closed until `INTEGRATION_RATE_LIMITER` is configured.
 
 ## Staging configuration
