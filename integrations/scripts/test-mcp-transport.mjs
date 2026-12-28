@@ -77,7 +77,7 @@ const badNotification204=createMcpTransport({allowedHosts:["mcp.example.org"],gu
 await assert.rejects(()=>badNotification204.discover(manifest),/rejected the initialized notification/);
 const sseTransport=createMcpTransport({allowedHosts:["mcp.example.org"],guardedFetch:async(url,options)=>{
  const payload=JSON.parse(options.body);
- if(payload.method==="initialize") return new Response("event: message\\ndata: "+JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"SSE Test",version:"1"}}})+"\\n\\n",{status:200,headers:{"content-type":"text/event-stream"}});
+ if(payload.method==="initialize") return new Response("event: message\ndata: "+JSON.stringify({jsonrpc:"2.0",id:1,result:{protocolVersion:"2025-03-26",serverInfo:{name:"SSE Test",version:"1"}}})+"\n\n",{status:200,headers:{"content-type":"text/event-stream"}});
  if(payload.method==="notifications/initialized") return new Response(null,{status:202});
  if(payload.method==="tools/list") return new Response(JSON.stringify({jsonrpc:"2.0",id:2,result:{tools:manifest.tools}}),{status:200,headers:{"content-type":"application/json"}});
  throw new Error("Unexpected method.");
