@@ -3,6 +3,7 @@ import { OAUTH_PROVIDERS, buildAuthorizationUrl } from "../../integrations/src/o
 import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches, assertGrantedScopes, readOAuthCallbackParams } from "../../integrations/src/oauth-security.mjs";
 import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
+import { resolveIntegrationKeyring, getIntegrationKey } from "../../integrations/src/credential-keyring.mjs";
 import { createDefaultAdapterRegistry } from "../../integrations/src/default-registry.mjs";
 import { createIntegrationGateway } from "../../integrations/src/integration-gateway.mjs";
 import { validateMcpServerManifest } from "../../integrations/src/untrusted-extension-manifests.mjs";
@@ -14,7 +15,6 @@ const PROVIDER_NAMES = Object.freeze({
   slack: "Slack"
 });
 const OAUTH_PROVIDERS_ALLOWED = new Set(Object.keys(PROVIDER_NAMES));
-const KEY_VERSION = "v1";
 const encoder = new TextEncoder();
 
 function json(data, status = 200, cors = {}) {
@@ -56,11 +56,12 @@ async function dbRequest(env, path, init = {}) {
   }
   return data;
 }
-function requireEncryptionKey(env) {
-  if (typeof env.INTEGRATION_ENCRYPTION_KEY !== "string" || !env.INTEGRATION_ENCRYPTION_KEY) {
-    throw new Error("Integration encryption key is not configured.");
-  }
-  return env.INTEGRATION_ENCRYPTION_KEY;
+function activeEncryptionKey(env) {
+  const ring = resolveIntegrationKeyring(env);
+  return { keyBase64: ring.activeKey, keyVersion: ring.activeVersion };
+}
+function requireEncryptionKey(env, version) {
+  return getIntegrationKey(env, version);
 }
 function oauthConfig(providerId, env) {
   const prefix = providerId === "google-workspace" ? "GOOGLE" : providerId.toUpperCase();
@@ -178,7 +179,7 @@ async function verifyProviderToken(providerId, accessToken) {
 }
 
 async function saveConnectedTokens({ env, userId, providerId, tokens }) {
-  const keyBase64 = requireEncryptionKey(env);
+  const { keyBase64, keyVersion } = activeEncryptionKey(env);
   const connectionId = crypto.randomUUID();
   const identity = await verifyProviderToken(providerId, tokens.accessToken);
   const name = identity.displayName || PROVIDER_NAMES[providerId];
@@ -204,13 +205,13 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
   });
   try {
     const access = await encryptCredential({
-      plaintext: tokens.accessToken, keyBase64, keyVersion: KEY_VERSION,
+      plaintext: tokens.accessToken, keyBase64, keyVersion,
       userId, connectionId, providerId, tokenKind: "access"
     });
     let refresh = null;
     if (tokens.refreshToken) {
       refresh = await encryptCredential({
-        plaintext: tokens.refreshToken, keyBase64, keyVersion: KEY_VERSION,
+        plaintext: tokens.refreshToken, keyBase64, keyVersion,
         userId, connectionId, providerId, tokenKind: "refresh"
       });
     }
@@ -224,7 +225,7 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
         refresh_token_ciphertext: refresh?.ciphertext || null,
         refresh_token_iv: refresh?.iv || null,
         token_expires_at: tokens.expiresAt ? new Date(tokens.expiresAt).toISOString() : null,
-        encryption_key_version: KEY_VERSION
+        encryption_key_version: keyVersion
       })
     });
     await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(userId), {
@@ -272,12 +273,13 @@ export async function handleIntegrationOAuthCallback(request, env) {
     auditContext = { userId: transactionRow.user_id, providerId };
     if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) throw new Error("Unsupported OAuth provider.");
     assertCallbackOriginMatches(request.url, transactionRow.redirect_uri);
-    const keyBase64 = requireEncryptionKey(env);
+    const verifierKeyVersion = transactionRow.encryption_key_version || "v1";
+    const keyBase64 = requireEncryptionKey(env, verifierKeyVersion);
     const verifier = await decryptCredential({
       ciphertext: transactionRow.code_verifier_ciphertext,
       iv: transactionRow.code_verifier_iv,
       keyBase64,
-      keyVersion: transactionRow.encryption_key_version || KEY_VERSION,
+      keyVersion: verifierKeyVersion,
       userId: transactionRow.user_id,
       connectionId: transactionRow.id,
       providerId,
@@ -394,11 +396,11 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         redirectAllowlist: [redirectUri]
       });
       const transactionId = crypto.randomUUID();
-      const keyBase64 = requireEncryptionKey(env);
+      const { keyBase64, keyVersion } = activeEncryptionKey(env);
       const encryptedVerifier = await encryptCredential({
         plaintext: transaction.codeVerifier,
         keyBase64,
-        keyVersion: KEY_VERSION,
+        keyVersion,
         userId: user.id,
         connectionId: transactionId,
         providerId,
@@ -421,7 +423,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
           p_state_hash: stateHash,
           p_code_verifier_ciphertext: encryptedVerifier.ciphertext,
           p_code_verifier_iv: encryptedVerifier.iv,
-          p_encryption_key_version: KEY_VERSION,
+          p_encryption_key_version: keyVersion,
           p_redirect_uri: transaction.redirectUri,
           p_expires_at: new Date(transaction.expiresAt).toISOString()
         })
@@ -456,7 +458,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         );
         const credential = Array.isArray(credentialRows) ? credentialRows[0] : null;
         if (credential && OAUTH_PROVIDERS_ALLOWED.has(providerId)) {
-          const keyBase64 = requireEncryptionKey(env);
+          const keyBase64 = requireEncryptionKey(env, credential.encryption_key_version || "v1");
           const accessToken = credential.access_token_ciphertext && credential.access_token_iv
             ? await decryptCredential({
                 ciphertext: credential.access_token_ciphertext,
@@ -713,7 +715,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
           );
           return Array.isArray(rows) ? rows[0] || null : null;
         },
-        decryptCredential: args => decryptCredential({ ...args, keyBase64: requireEncryptionKey(env) }),
+        decryptCredential: args => decryptCredential({ ...args, keyBase64: requireEncryptionKey(env, args.keyVersion || "v1") }),
         refreshCredential: async ({ row, userId, connectionId, providerId }) => {
           const lockToken = crypto.randomUUID();
           const lockResult = await dbRequest(env, "rpc/acquire_integration_refresh_lock", {
@@ -750,7 +752,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
             if (!currentRow.refresh_token_ciphertext || !currentRow.refresh_token_iv) {
               throw new Error("This provider did not issue a refresh token; reconnect is required.");
             }
-            const keyBase64 = requireEncryptionKey(env);
+            const keyBase64 = requireEncryptionKey(env, currentRow.encryption_key_version || "v1");
             const refreshToken = await decryptCredential({
               ciphertext: currentRow.refresh_token_ciphertext,
               iv: currentRow.refresh_token_iv,
@@ -785,10 +787,11 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
             if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
               throw new Error("OAuth refresh response omitted a valid token expiry.");
             }
+            const { keyBase64: activeKeyBase64, keyVersion } = activeEncryptionKey(env);
             const access = await encryptCredential({
               plaintext: payload.access_token,
-              keyBase64,
-              keyVersion: KEY_VERSION,
+              keyBase64: activeKeyBase64,
+              keyVersion,
               userId,
               connectionId,
               providerId,
@@ -798,8 +801,8 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
             if (typeof payload.refresh_token === "string" && payload.refresh_token.length >= 8) {
               rotatedRefresh = await encryptCredential({
                 plaintext: payload.refresh_token,
-                keyBase64,
-                keyVersion: KEY_VERSION,
+                keyBase64: activeKeyBase64,
+                keyVersion,
                 userId,
                 connectionId,
                 providerId,
@@ -810,7 +813,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
             const patch = {
               access_token_ciphertext: access.ciphertext,
               access_token_iv: access.iv,
-              encryption_key_version: KEY_VERSION,
+              encryption_key_version: keyVersion,
               token_expires_at: tokenExpiresAt,
               updated_at: new Date().toISOString()
             };
@@ -836,7 +839,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
               access_token_iv: access.iv,
               refresh_token_ciphertext: rotatedRefresh?.ciphertext || currentRow.refresh_token_ciphertext,
               refresh_token_iv: rotatedRefresh?.iv || currentRow.refresh_token_iv,
-              encryption_key_version: KEY_VERSION,
+              encryption_key_version: keyVersion,
               token_expires_at: tokenExpiresAt
             };
           } finally {
