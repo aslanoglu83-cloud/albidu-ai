@@ -17,6 +17,7 @@ const callerSignal=new AbortController().signal;
 await guarded("https://mcp.example.org/api",{method:"POST",headers,body,signal:callerSignal});
 assert.notEqual(calls[1].init.signal,callerSignal,"Caller-provided signal must not disable the guard timeout.");
 assert.ok(calls[1].init.signal instanceof AbortSignal,"Combined caller and timeout signal must be passed to fetch.");
+const acceptedCallCount = calls.length;
 for(const [url,init,pattern] of [
  ["http://mcp.example.org/api",{method:"POST",headers,body},/HTTPS/],
  ["https://evil.example.org/api",{method:"POST",headers,body},/allowlist/],
