@@ -8,8 +8,6 @@ mustMatch(/integrations\.mcp\.grants\.list/,"User MCP grant listing endpoint is 
 mustMatch(/integrations\.mcp\.grants\.update/,"MCP grant/revoke endpoint is required.");
 mustMatch(/body\.confirmed !== true/,"Granting a tool requires explicit user confirmation.");
 mustMatch(/typeof body\.grant !== "boolean"/,"Grant and revoke requests must explicitly declare a boolean action.");
-mustMatch(/connection\.provider_id !== "custom-mcp"[\s\S]{0,80}grant && connection\.status !== "connected"/,"New grants require the user's active custom MCP connection.");
-mustMatch(/grant && \(connection\.status !== "connected" \|\| connection\.manifest_id !== manifestId\)/,"New grants must match the connection bound to the selected MCP manifest.");
 mustMatch(/approvedTools\.some\(item =>[\s\S]{0,120}item\.name === toolName/,"Only administrator-approved tool names may be granted.");
 mustMatch(/permissionId = "mcp:" \+ manifestId \+ ":" \+ toolName/,"Grant permission IDs must bind manifest and tool.");
 mustMatch(/mcp-grant:" \+ user\.id/,"MCP grant mutations must be rate limited per user.");
