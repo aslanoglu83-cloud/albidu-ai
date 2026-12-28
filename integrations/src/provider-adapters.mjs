@@ -1,6 +1,8 @@
 // Read-only provider adapters. Credentials are injected server-side and never persisted here.
 // All network calls use fixed provider origins and an injected fetch for testability.
 const DEFAULT_TIMEOUT_MS = 12000;
+const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
+const MAX_CONFIGURED_RESPONSE_BYTES = 5 * 1024 * 1024;
 function requireToken(context, provider) {
   const token = context?.credentials?.accessToken;
   if (typeof token !== "string" || token.length < 8) throw new Error(provider + " connection is not authorized.");
@@ -11,26 +13,70 @@ function safeLimit(value, fallback=20, max=100) {
   if (!Number.isInteger(n) || n < 1 || n > max) throw new Error("Invalid result limit.");
   return n;
 }
-function makeAdapter({id, fetchImpl=globalThis.fetch, timeoutMs=DEFAULT_TIMEOUT_MS, health, discoverTools, invoke}) {
-  if (typeof fetchImpl !== "function") throw new Error("Fetch implementation unavailable.");
-  const request = async (url, init={}) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+function safeResponseLimit(value) {
+  const n = Number(value ?? DEFAULT_MAX_RESPONSE_BYTES);
+  if (!Number.isSafeInteger(n) || n < 1024 || n > MAX_CONFIGURED_RESPONSE_BYTES) throw new Error("Invalid provider response size limit.");
+  return n;
+}
+async function readBoundedResponse(response, maxBytes) {
+  const declaredLength = response.headers?.get?.("content-length");
+  if (declaredLength && /^\\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
+    try { await response.body?.cancel?.(); } catch {}
+    throw new Error("Provider response exceeded the configured size limit.");
+  }
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader(), chunks = [];
+    let total = 0;
     try {
-      const response = await fetchImpl(url, {...init, signal: controller.signal});
-      const text = await response.text();
-      let data;
-      try { data = text ? JSON.parse(text) : {}; } catch { data = {raw:text.slice(0,12000)}; }
-      if (!response.ok) {
-        const error = new Error(id + " provider returned HTTP " + response.status);
-        error.status = response.status;
-        error.retryAfter = response.headers?.get?.("retry-after") || null;
+      while (true) {
+        const {done,value}=await reader.read();
+        if(done) break;
+        total += value.byteLength;
+        if(total > maxBytes) {
+          try { await reader.cancel(); } catch {}
+          throw new Error("Provider response exceeded the configured size limit.");
+        }
+        chunks.push(value);
+      }
+    } finally { try { reader.releaseLock(); } catch {} }
+    const bytes=new Uint8Array(total); let offset=0;
+    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+    try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
+    catch{throw new Error("Provider response was not valid UTF-8.");}
+  }
+  const text=await response.text();
+  if(new TextEncoder().encode(text).byteLength > maxBytes) throw new Error("Provider response exceeded the configured size limit.");
+  return text;
+}
+function parseProviderJson(text) {
+  if(!text) return {};
+  try {
+    const value=JSON.parse(text);
+    if(!value || typeof value!=="object") throw new Error("invalid shape");
+    return value;
+  } catch { throw new Error("Provider returned an invalid JSON response."); }
+}
+function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS,maxResponseBytes=DEFAULT_MAX_RESPONSE_BYTES,health,discoverTools,invoke}) {
+  if(typeof fetchImpl!=="function") throw new Error("Fetch implementation unavailable.");
+  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>60000) throw new Error("Invalid provider timeout.");
+  const responseLimit=safeResponseLimit(maxResponseBytes);
+  const request=async(url,init={})=>{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),timeoutMs);
+    try{
+      const response=await fetchImpl(url,{...init,signal:controller.signal});
+      const text=await readBoundedResponse(response,responseLimit);
+      const data=parseProviderJson(text);
+      if(!response.ok){
+        const error=new Error(id+" provider returned HTTP "+response.status);
+        error.status=response.status;
+        error.retryAfter=response.headers?.get?.("retry-after")||null;
         throw error;
       }
       return data;
-    } finally { clearTimeout(timer); }
+    }finally{clearTimeout(timer);}
   };
-  return {id, health:()=>health(request), discoverTools:()=>discoverTools(), invoke:({toolName,input={},context})=>invoke({toolName,input,context,request})};
+  return {id,health:()=>health(request),discoverTools:()=>discoverTools(),invoke:({toolName,input={},context})=>invoke({toolName,input,context,request})};
 }
 
 export function createGitHubAdapter(options={}) {
