@@ -129,14 +129,14 @@ function parseMcpSseResponse(text,expectedId) {
  return parsed.response;
 }
 function takeMcpSseResponse(input,expectedId,final=false) {
- const normalized=input.replace(/\\r\\n/g,"\\n").replace(/\\r/g,"\\n");
- const events=normalized.split("\\n\\n");
+ const normalized=input.replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+ const events=normalized.split("\n\n");
  const remainder=final?"":events.pop()||"";
  for(const event of events) {
-  const data=event.split("\\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
+  const data=event.split("\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
   if(!data.length) continue;
   let payload;
-  try{payload=JSON.parse(data.join("\\n"));}catch{throw new Error("MCP server returned invalid SSE data.");}
+  try{payload=JSON.parse(data.join("\n"));}catch{throw new Error("MCP server returned invalid SSE data.");}
   if(!payload||typeof payload!=="object"||Array.isArray(payload)||payload.jsonrpc!=="2.0") throw new Error("MCP SSE stream contained an invalid JSON-RPC message.");
   if(Object.prototype.hasOwnProperty.call(payload,"id")) {
    if(payload.id!==expectedId) throw new Error("MCP SSE stream contained an unsupported server-initiated request or unexpected response.");
@@ -145,10 +145,10 @@ function takeMcpSseResponse(input,expectedId,final=false) {
   if(typeof payload.method!=="string") throw new Error("MCP SSE stream contained an invalid server notification.");
  }
  if(final&&remainder.trim()) {
-  const data=remainder.split("\\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
+  const data=remainder.split("\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).replace(/^ /,""));
   if(data.length) {
    let payload;
-   try{payload=JSON.parse(data.join("\\n"));}catch{throw new Error("MCP server returned invalid SSE data.");}
+   try{payload=JSON.parse(data.join("\n"));}catch{throw new Error("MCP server returned invalid SSE data.");}
    if(!payload||typeof payload!=="object"||Array.isArray(payload)||payload.jsonrpc!=="2.0") throw new Error("MCP SSE stream contained an invalid JSON-RPC message.");
    if(Object.prototype.hasOwnProperty.call(payload,"id")) {
     if(payload.id!==expectedId) throw new Error("MCP SSE stream contained an unsupported server-initiated request or unexpected response.");
