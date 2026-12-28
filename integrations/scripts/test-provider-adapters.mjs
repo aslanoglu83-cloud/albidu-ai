@@ -85,7 +85,7 @@ const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecra
 }
 {
  const a=createPubMedAdapter({fetchImpl:async()=>ok({ok:true}),maxResponseBytes:1024});
- await assert.rejects(()=>createPubMedAdapter({fetchImpl:async()=>ok({}),maxResponseBytes:512}).invoke({toolName:"search_literature",input:{term:"x"},context:{userId:"u1"}}),/size limit/);
+  assert.throws(()=>createPubMedAdapter({fetchImpl:async()=>ok({}),maxResponseBytes:512}),/size limit/);
 }
 
 console.log("Provider adapter tests passed.");
