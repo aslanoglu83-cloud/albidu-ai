@@ -8,6 +8,7 @@ import { createDefaultAdapterRegistry } from "../../integrations/src/default-reg
 import { createIntegrationGateway } from "../../integrations/src/integration-gateway.mjs";
 import { validateMcpServerManifest } from "../../integrations/src/untrusted-extension-manifests.mjs";
 import { revokeOAuthToken } from "../../integrations/src/oauth-revocation.mjs";
+import { readBoundedResponseText } from "../../integrations/src/response-utils.mjs";
 
 const PROVIDER_NAMES = Object.freeze({
   "google-workspace": "Google Workspace",
@@ -157,9 +158,12 @@ async function verifyProviderToken(providerId, accessToken) {
     },
     signal: AbortSignal.timeout(12000)
   });
-  const raw = await response.text();
+  const raw = await readBoundedResponseText(response, 256 * 1024);
   let profile;
   try { profile = raw ? JSON.parse(raw) : {}; } catch { throw new Error("Provider account verification returned invalid JSON."); }
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+    throw new Error("Provider account verification returned an invalid response.");
+  }
   if (!response.ok || (providerId === "slack" && profile.ok !== true)) {
     throw new Error("Provider account verification failed; no connection was saved.");
   }
@@ -777,9 +781,12 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
               body: form.toString(),
               signal: AbortSignal.timeout(12000)
             });
-            const raw = await response.text();
+            const raw = await readBoundedResponseText(response, 256 * 1024);
             let payload;
             try { payload = raw ? JSON.parse(raw) : {}; } catch { throw new Error("OAuth refresh returned invalid JSON."); }
+            if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+              throw new Error("OAuth refresh returned an invalid response.");
+            }
             if (!response.ok || payload?.ok === false || typeof payload.access_token !== "string" || payload.access_token.length < 8) {
               throw new Error("OAuth refresh failed; reconnect may be required.");
             }
