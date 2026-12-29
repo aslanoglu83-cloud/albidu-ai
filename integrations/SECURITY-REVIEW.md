@@ -4,6 +4,7 @@ This checklist is mandatory before provisioning production OAuth secrets, connec
 
 ## Current implementation boundary
 - Worker routes and Eklentiler UI exist only on the feature branch.
+- The provider invocation gateway is not yet wired into the main chat model's tool-selection loop. GitHub public repository listing is an explicit Eklentiler UI action; Google Workspace and Slack remain read-only API capabilities without automatic assistant tool routing.
 - The four additive integration migrations were applied to the dedicated staging project in chronological order and verified. No production database changes have been applied.
 - Staging-only Google and GitHub OAuth clients and their Worker secrets are configured. The GitHub OAuth consent/callback flow successfully connected an account to staging on 2026-12-29. Google consent/token exchange has not yet been verified; Slack OAuth credentials and live connection testing remain pending. No production OAuth clients or secrets are provisioned.
 - One GitHub account is connected to the staging integration service. Public repository/Actions tool invocation, token refresh, revocation and disconnect behavior still require live staging tests. No Google or Slack account connection has been verified.
