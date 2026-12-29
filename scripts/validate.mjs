@@ -27,7 +27,7 @@ for (const [label, pattern] of conversationDeleteContract) {
 }
 
 const memoryManagementContract = [
-  ["memory API uses current Supabase access token", /Authorization:\s*["']Bearer ["'] \+ token/],
+  ["memory API uses current Supabase access token", /["']Authorization["']\s*:\s*["']Bearer ["']\s*\+\s*token/],
   ["memory list action", /callMemoryApi\(["']memory\.list["']\)/],
   ["memory update action", /callMemoryApi\(["']memory\.update["']/],
   ["memory delete action", /callMemoryApi\(["']memory\.delete["']/],
