@@ -101,3 +101,7 @@ Tests:
 - `node integrations/scripts/test-credential-rotation.mjs`
 
 The runner has not been executed against staging data. No staging or production credential rows have been changed. Do not remove old key versions until a separately approved staging rotation, a second verification pass, and OAuth transaction expiry checks are complete.
+
+## Current chat-orchestration boundary
+
+The authenticated Worker exposes the provider invocation gateway, and the Eklentiler UI currently offers an explicit read-only public GitHub repository listing action. The main AlBiDu chat orchestration does **not yet automatically select or invoke connected provider tools** on the model's behalf. Google Workspace and Slack adapters are implemented as read-only API capabilities, but their user-facing tool actions and assistant tool-routing flow remain separate release work. Do not describe account connection alone as proof that the assistant can already use every connected service.
