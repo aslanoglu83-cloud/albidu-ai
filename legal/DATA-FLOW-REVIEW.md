@@ -111,6 +111,15 @@ Her alıcı için veri kategorisi, aktarım amacı, ülke/bölge, alt işleyenle
 - Harici sağlayıcı token iptali ile AlBiDu veritabanındaki ciphertext satırlarının silinmesi farklı işlemlerdir. Provider revoke teyidi alınamazsa bağlantı kesme akışı bunu açıkça bildirmelidir.
 - Supabase Auth kullanıcı silinmesinin yedeklerdeki, PITR arşivlerindeki, loglardaki ve üçüncü taraf sağlayıcı kopyalarındaki veriyi aynı anda fiziksel olarak sildiği varsayılamaz.
 
+### Kalıcı hafıza migration uygulama sırası
+
+1. Yalnızca staging Supabase SQL Editor'de `supabase/tests/inspect_user_memories_preflight.sql` dosyasını çalıştır. Sonuçlarda tablo varsa kolon, tip, constraint, FK, RLS policy ve rol izinlerini incele.
+2. Tablo mevcutsa migration'ı doğrudan çalıştırma. Mevcut şemayı migration beklentisiyle karşılaştır; veri/şema uyumsuzluğu varsa ayrı ve geriye uyumlu bir migration tasarla.
+3. Tablo yoksa `supabase/migrations/20261229170000_user_memories.sql` dosyasını staging'de uygula.
+4. Ardından `supabase/tests/verify_user_memories_security.sql` dosyasını çalıştır; tüm kontrollerin PASS verdiğini kaydet.
+5. İki ayrı test kullanıcısıyla Worker üzerinden listele/ekle/güncelle/tekil sil/toplu sil senaryolarını doğrula. Bir kullanıcının başka kullanıcının UUID'siyle işlem yapamadığını ayrıca test et.
+6. Bu kanıtlar olmadan üretime migration uygulama veya hesap silme işlevini etkinleştirme.
+
 ### Hesap silme endpoint'ini açmadan önce zorunlu doğrulamalar
 
 1. Üretim ve staging için `information_schema`, `pg_constraint`, `pg_policies`, rol/grant ve migration geçmişi çıktılarıyla gerçek şema karşılaştırması.
