@@ -1,5 +1,5 @@
 // Declarative metadata only. No accounts are connected and no tools are executed here.
-export const INTEGRATION_CATALOG_VERSION = 2;
+export const INTEGRATION_CATALOG_VERSION = 3;
 const item = (id,name,category,auth,status,description,permissions=[]) => ({id,name,category,auth,status,description,permissions});
 export const INTEGRATION_CATALOG = Object.freeze([
 item("google-workspace","Google Workspace","productivity","oauth2","planned","Gmail search and message metadata, Drive file metadata and Calendar event reading; writes are disabled.",["profile.read","gmail.read","drive.files.read","calendar.read"]),
