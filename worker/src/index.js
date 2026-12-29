@@ -560,9 +560,11 @@ export default {
         return json({ error: "Kullanıcı doğrulanamadı." }, 401);
       }
 
+      const configuredAdminEmail = String(env.ADMIN_EMAIL || "").toLowerCase().trim();
       const isAdmin =
-        String(authenticatedUser.email).toLowerCase().trim() ===
-        String(env.ADMIN_EMAIL || "").toLowerCase().trim();
+        authenticatedUser.app_metadata?.role === "admin" ||
+        (configuredAdminEmail !== "" &&
+          String(authenticatedUser.email).toLowerCase().trim() === configuredAdminEmail);
 
       // --------------------------------------------------------
       // 2. İSTEK GÖVDESİ
