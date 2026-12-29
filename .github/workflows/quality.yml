@@ -75,3 +75,6 @@ jobs:
 
       - name: Test Gmail metadata-only chat routing
         run: node worker/scripts/test-gmail-metadata-routing.mjs
+
+      - name: Test connected-service read-only chat routing
+        run: node worker/scripts/test-connected-service-read-routing.mjs
