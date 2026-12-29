@@ -128,3 +128,13 @@ Do not merge, apply production SQL, provision production secrets, connect produc
 - No general category-based retention/deletion schedule was found in the inspected migrations. OAuth transaction cleanup after its expiry is not a retention policy for other user data. Account deletion and backup erasure have not been proven end-to-end.
 - The privacy draft now distinguishes account-side persistent records from browser-local workspace data and identifies the architecture's third-party providers without asserting that every provider is enabled in production.
 - Legal publication remains blocked pending retention/deletion design, production provider/region inventory, KVKK international-transfer assessment, cookie inventory, end-to-end deletion/revocation tests and legal review.
+
+
+## User deletion controls update — 2026-12-29
+
+- Added an owner-scoped conversation deletion action to the frontend history. It requires explicit confirmation, filters by both conversation ID and authenticated user ID, verifies the deleted row, clears the active conversation when applicable, and removes the local pinned reference.
+- Added structural regression assertions for the deletion contract in `scripts/validate.mjs`.
+- Existing task RLS allows users to delete only their own tasks; notification deletion is intentionally denied to authenticated clients.
+- Worker exposes memory record deletion and explicit-confirmation memory clearing actions, but the complete user-facing memory management UI is not yet verified.
+- No account self-deletion flow exists in settings. Do not add a production account-deletion endpoint until the complete production schema (including memory, billing, wallet, quota and audit tables), auth re-verification requirements, cascade behavior and backup retention are reconciled.
+- Provider-side OAuth revocation can return `not_confirmed` or `failed`; do not describe every disconnect as confirmed provider revocation.
