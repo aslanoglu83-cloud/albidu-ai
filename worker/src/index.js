@@ -1387,11 +1387,19 @@ HAFIZA KULLANIM KURALLARI:
       // 8. ARAŞTIRMA TESPİTİ
       // --------------------------------------------------------
 
+      // Araştırma yalnızca açık bir dış kaynak / güncel bilgi talebinde başlatılır.
+      // "listele", "incele", "karşılaştır", yıl veya "fiyat" gibi genel kelimeler
+      // tek başına araştırma tetiklemez; bunlar e-posta/sohbet/dosya gibi
+      // kullanıcının sağladığı veriler üzerinde de kullanılabilir.
       const researchPattern =
-        /internet|web'de|webde|araştır|araştırma|kaynak|akademik|bilimsel|tarihsel|güncel|bugün|dün|son dakika|haber|fiyat|karşılaştır|incele|listele|2026|2027/i;
+        /web(?:'de|de)?\s+ara|internette\s+ara|internet(?:te|ten)\s+araştır|(?:güncel|son\s+dakika)\s+(?:haber|bilgi|fiyat|veri)|haberleri?\s+araştır|kaynakça|kaynakları?\s+(?:bul|araştır|doğrula|karşılaştır)|akademik\s+(?:araştır|kaynak|literatür)|bilimsel\s+(?:araştır|kaynak|literatür)|\baraştır(?:ma)?\b/i;
+
+      const integrationIntentPattern =
+        /\b(gmail|e-?posta|google\s+workspace|google\s+drive|takvim|calendar|github|slack|dropbox)\b/i;
 
       const needsResearch = Boolean(userIntentMessage) &&
-        researchPattern.test(userIntentMessage);
+        researchPattern.test(userIntentMessage) &&
+        !integrationIntentPattern.test(userIntentMessage);
 
       let sources = [];
       let errors = [];
