@@ -3,7 +3,7 @@
 This is a staging-only setup guide. Do not use production accounts, secrets, database or Worker until the security gate has passed and separate approval is given.
 
 ## Fixed callback and app URLs
-- OAuth callback: `https://YOUR-STAGING-WORKER.workers.dev/integrations/oauth/callback`
+- OAuth callback: `https://albidu-ai-staging-api.aslanoglu83.workers.dev/integrations/oauth/callback`
 - Local staging app return URL: `http://localhost:5500/` (allowed only when `INTEGRATION_ENV=staging`)
 
 Do NOT register the production Worker callback for staging. The callback must use the exact staging Worker origin and path. The staging Worker permits the localhost app origin only when explicitly marked as staging.
@@ -27,7 +27,7 @@ Create an OAuth App with the exact callback URL above.
 ### Slack
 Create a Slack app and enable OAuth v2.
 - Redirect URL: the exact callback URL above.
-- The initial scopes are read-only: `users:read`, `channels:read`, `channels:history`, `groups:history`.
+- The initial scopes are read-only: `channels:read`, `channels:history`, `groups:history`. Workspace identity is checked with `auth.test`; `users:read` is not requested.
 - Test workspace membership and private-channel visibility explicitly.
 
 ## Cloudflare Worker staging secrets and variables
@@ -44,7 +44,8 @@ Set these only on a separate staging Worker:
 - Variable `INTEGRATION_APP_URL`: `http://localhost:5500/`.
 - Variable `INTEGRATION_APP_ORIGIN`: `http://localhost:5500`.
 - Variable `INTEGRATION_ENV`: `staging`.
-- Binding `INTEGRATION_RATE_LIMITER`: a dedicated rate-limit binding. Without it, integration tool invocation intentionally returns 503.
+- Binding `CHAT_RATE_LIMITER`: dedicated chat rate-limit binding.
+- Binding `INTEGRATION_RATE_LIMITER`: dedicated integration rate-limit binding. Without it, integration tool invocation intentionally returns 503.
 
 Keep the existing Supabase URL and publishable key scoped to the staging project. Never copy production service-role credentials into staging.
 
