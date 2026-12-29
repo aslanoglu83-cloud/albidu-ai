@@ -38,6 +38,7 @@ Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never
 - The authorization code, PKCE verifier, access token and refresh token never appear in browser storage, app JSON, audit metadata or application logs.
 - Provider scopes returned by the provider are compared with the requested scopes; omitted or reduced scopes do not create a connected record.
 - GitHub's optional OAuth `iss` callback parameter is checked against `https://github.com/login/oauth` when present; duplicate `iss` parameters are rejected.
+- Slack OAuth requests only channel-read and history-read scopes; `users:read` is not requested because workspace identity is checked with `auth.test`. Dropbox requests only `account_info.read` and `files.metadata.read`; no content-read or write scopes are requested.
 - The post-exchange identity health check must succeed before status becomes connected.
 
 ### Credential vault and lifecycle
