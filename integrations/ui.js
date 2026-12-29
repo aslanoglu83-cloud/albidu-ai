@@ -118,6 +118,45 @@
         setStatus(error.message);
       }
     });
+    if (connection.provider_id === "github" && connection.status === "connected") {
+      const listPublicRepos = make("button", "", "Herkese açık depoları görüntüle");
+      listPublicRepos.type = "button";
+      listPublicRepos.addEventListener("click", async () => {
+        listPublicRepos.disabled = true;
+        try {
+          const result = await api("integrations.invoke", {
+            connectionId: connection.id,
+            providerId: "github",
+            toolName: "list_public_repositories",
+            input: { limit: 20 }
+          });
+          const repositories = Array.isArray(result.result) ? result.result : [];
+          const previous = copy.querySelector(".integration-repo-list");
+          if (previous) previous.remove();
+          const list = make("div", "integration-repo-list");
+          if (!repositories.length) {
+            list.append(make("small", "", "Herkese açık depo bulunamadı."));
+          } else {
+            repositories.forEach(repository => {
+              const name = typeof repository.full_name === "string"
+                ? repository.full_name
+                : String(repository.name || "İsimsiz depo");
+              const stars = Number.isFinite(repository.stargazers_count)
+                ? repository.stargazers_count
+                : 0;
+              list.append(make("small", "", name + " · " + stars + " yıldız"));
+            });
+          }
+          copy.append(list);
+          setStatus(repositories.length + " herkese açık GitHub deposu listelendi.");
+        } catch (error) {
+          setStatus(error.message);
+        } finally {
+          listPublicRepos.disabled = false;
+        }
+      });
+      actions.append(listPublicRepos);
+    }
     actions.append(disconnect);
     item.append(copy, actions);
     container.append(item);
