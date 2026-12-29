@@ -13,6 +13,12 @@ import {readBoundedResponseText} from "../src/response-utils.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
+
+const catalogWritePermissions = INTEGRATION_CATALOG.flatMap(provider =>
+ provider.permissions.filter(permission => /\\.(?:write|run|dispatch|apply|manage|create|send|draft|invoke)$/.test(permission))
+  .map(permission => provider.id + ":" + permission)
+);
+assert.deepEqual(catalogWritePermissions, [], "Provider catalog must not advertise unimplemented write or execution capabilities.");
 const tx=await createOAuthTransaction();
 assert.equal(tx.codeChallengeMethod,"S256");
 assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:tx.state,transaction:tx}).ok,true);
