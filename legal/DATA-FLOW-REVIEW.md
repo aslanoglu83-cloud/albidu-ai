@@ -63,3 +63,24 @@ Her alıcı için veri kategorisi, aktarım amacı, ülke/bölge, alt işleyenle
 - Hukuk uzmanı incelemesi ve veri sorumlusu/işletme kimliği teyidi bekleniyor.
 
 **Yayın kapısı:** Bu eksikler kapanmadan hukuki sayfalar nihai metin olarak işaretlenmemeli, taslak uyarısı/noindex koruması kaldırılmamalı, Google OAuth doğrulama URL'leri bu taslaklara bağlanmamalı ve PR #12 üretime alınmamalıdır.
+
+## 6. Kullanıcı tarafından silme işlemleri – kod incelemesi
+
+**29 Aralık 2026 tarihli ek kontrol:**
+
+- Sohbet silme özelliği bu dalda eklendi: kullanıcı açık onay verir; silme sorgusu hem sohbet kimliği hem doğrulanmış oturumun kullanıcı kimliğiyle sınırlandırılır; silinen satırın gerçekten döndüğü doğrulanır. Aktif sohbet temizlenir ve yerel sabitlenmişler listesinden çıkarılır. Bu değişiklik henüz canlıya alınmış değildir; GitHub Actions regresyon kontrolü beklenmektedir.
+- Görev tablosunda kullanıcıya ait satırları silen RLS politikası ve authenticated DELETE yetkisi vardır.
+- Bildirim tablosunda istemci DELETE işlemi açıkça engellenmiştir. Bildirim temizleme için kontrollü bir kullanıcı işlemi ayrıca tasarlanmalıdır.
+- Worker tarafında `memory.delete` ve açık onay gerektiren `memory.clear` API eylemleri vardır. Ancak bu incelemede hafıza kayıtlarının yönetimine yönelik eksiksiz kullanıcı arayüzü doğrulanmamıştır.
+- Entegrasyon bağlantısını kesme eylemi yerel şifreli kimlik bilgilerini siler ve sağlayıcı token iptal sonucunu `confirmed / not_confirmed / failed` olarak raporlar. Sağlayıcıda iptal teyit edilmemesi halinde kullanıcının sağlayıcı hesabındaki uygulama erişimini ayrıca kaldırması gerekebilir.
+- Ayarlar arayüzünde hesap kapatma/silme eylemi bulunmamaktadır. Supabase Auth kullanıcısının silinmesiyle bazı ilişkili tablolar `ON DELETE CASCADE` üzerinden temizlense de bu, uygulama içinden doğrulanmış bir hesap silme süreci değildir.
+- Takip edilen dosyalarda `user_memories` tablosunu oluşturan migration bulunamadı. Bu tablonun gerçek FK, RLS, yedek ve silme davranışı hedef Supabase şemasında ayrıca incelenmelidir.
+
+## 7. Silme ve saklama yayın kapıları – güncel
+
+1. Hesap silme akışı: yeniden kimlik doğrulama, açık onay, sunucu tarafında yetkili silme, ilişkili verilerin kapsamlı kontrolü, oturumun kapatılması ve sonuç bildirimi.
+2. Silme envanteri: `auth.users`, `profiles`, `conversations`, `user_settings`, `user_memories`, `user_tasks`, `user_notifications`, entegrasyon tabloları ve ödeme/kota tablolarının gerçek şeması.
+3. Kullanıcı bildirimlerini temizlemek için kontrollü sunucu tarafı eylem.
+4. Yedekler, loglar, hata izleme ve üçüncü taraf sağlayıcılar için ayrı saklama/imha takvimi.
+5. Her silme kategorisi için staging uçtan uca test ve başka kullanıcı verisine erişim engeli.
+6. Üretim veritabanı şeması ve migration geçmişi doğrulanmadan hesap silme endpoint'i etkinleştirilmemelidir.
