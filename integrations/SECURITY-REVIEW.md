@@ -118,3 +118,13 @@ Do not merge, apply production SQL, provision production secrets, connect produc
 - All draft pages intentionally include a prominent review warning and `noindex,nofollow`. They must remain drafts until the production data map, retention/deletion schedule, international-transfer mechanisms, active provider inventory, cookie inventory, consumer/payment flows and legal review are complete.
 - CI now runs `scripts/validate-legal-pages.mjs` to check the four pages, draft warnings, noindex protection, controller contact details and sign-in-page links. This is a structural regression test only; it does not certify legal compliance.
 - Google OAuth Privacy Policy and Terms URLs remain unset. Do not submit draft URLs for OAuth verification or remove noindex until the final documents have been reviewed and approved.
+
+
+## Data-flow review update — 2026-12-29
+
+- Added `legal/DATA-FLOW-REVIEW.md` as an internal technical inventory based on the current frontend, Worker, integration API and Supabase migrations.
+- Confirmed in source: conversations are persisted in Supabase `conversations`; account preferences in `user_settings`; persistent memory in `user_memories`; tasks/notifications in `user_tasks` and `user_notifications`; workspace/project/library/code and pinned/active conversation identifiers include browser `localStorage` storage.
+- Confirmed schema design: OAuth access/refresh tokens are encrypted into `integration_credentials`; connection metadata and audit records are separate tables. Staging-only RLS harness passed earlier; production state remains unverified.
+- No general category-based retention/deletion schedule was found in the inspected migrations. OAuth transaction cleanup after its expiry is not a retention policy for other user data. Account deletion and backup erasure have not been proven end-to-end.
+- The privacy draft now distinguishes account-side persistent records from browser-local workspace data and identifies the architecture's third-party providers without asserting that every provider is enabled in production.
+- Legal publication remains blocked pending retention/deletion design, production provider/region inventory, KVKK international-transfer assessment, cookie inventory, end-to-end deletion/revocation tests and legal review.
