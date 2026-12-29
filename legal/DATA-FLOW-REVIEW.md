@@ -104,7 +104,7 @@ Her alıcı için veri kategorisi, aktarım amacı, ülke/bölge, alt işleyenle
 
 ### Şema boşlukları ve hesap silme engelleri
 
-- Takip edilen migration'larda `user_memories` tablosu için CREATE TABLE/FK/RLS tanımı yoktur; Worker kodu tabloyu kullansa da bu tablo için migration ve gerçek hedef şema kanıtı gereklidir.
+- Bu dalda `20261229170000_user_memories.sql` migration'ı eklendi: `user_memories` tablosu kullanıcıya CASCADE FK, `(user_id,memory_key)` benzersizliği, alan doğrulamaları ve istemci rollerine kapalı RLS/grant modeliyle tanımlanıyor. `supabase/tests/verify_user_memories_security.sql` staging sonrası şema ve yetki kontrolü için eklendi. Migration henüz staging veya üretim veritabanına uygulanmadı; gerçek tablo durumu ve test sonucu henüz doğrulanmış değil.
 - Takip edilen migration'larda `payments`, `subscriptions`, `wallets`, `credit_transactions`, `usage_logs`, `webhook_events` veya `plans` tablolarının oluşturulması görülmemiştir. Bu adlar daha önce proje kapsamı/D1 planında geçmiştir; mevcut Supabase şemasında bulundukları varsayılamaz.
 - `admin_audit_logs` ilişkisi admin hesabı silinmesini engelleyebilir. Denetim kayıtlarının saklanması ve kimlikten ayrıştırılması için açık bir politika gereklidir.
 - Browser `localStorage` içinde tutulan proje/kitaplık/kod/sabitlenmiş/aktif sohbet verileri Auth cascade ile silinmez. Hesap kapatma akışında aynı tarayıcıdaki yerel veriler için ayrı temizleme ve çoklu cihaz davranışı tasarlanmalıdır.
