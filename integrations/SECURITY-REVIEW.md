@@ -16,6 +16,7 @@ This checklist is mandatory before provisioning production OAuth secrets, connec
 - A lightweight scan of the current public repository snapshot found no common GitHub, Slack, Google API, Stripe or Supabase token patterns and no PEM private-key markers. This is a pattern-based check, not a replacement for GitHub secret scanning or provider-side credential rotation.
 - A second scan decoded JWT-shaped strings in the repository snapshot and found no payloads with `service_role`, `supabase_admin` or `admin` roles. This does not scan Git history or replace provider-side secret scanning.
 - User-editable `user_metadata.role` is explicitly ignored for authorization; regression tests require `app_metadata.role` or the configured email fallback.
+- The active-task SQL trigger previously exempted a hard-coded email, which did not match the server-managed admin-role check. The source migration and task-limit test now use `auth.users.raw_app_meta_data->>'role' = 'admin'`. Additive migration `20261231143000_admin_role_task_limit.sql` updates an already-applied database function; it has **not** yet been applied to staging. Until it is applied and `verify_task_limits.sql` passes, the staging database trigger still has the old email-based rule.
 
 ## Staging configuration
 Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never test with production credentials.
