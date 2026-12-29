@@ -66,6 +66,7 @@ For a newly created staging project, all four migrations listed above must first
 4. Run and retain the current-head GitHub Actions Quality Checks and all integration tests after every code change.
 5. Test OAuth state mismatch, expiry, replay and provider denial with dedicated staging OAuth applications.
 6. Connect a dedicated test account for each provider and verify the identity health check.
+7. After a verified staging Worker deployment, use the Eklentiler GitHub action `Herkese açık depoları görüntüle` and confirm only the connected account's public repositories are returned.
 7. Test token expiry/refresh, revoked connections, rate limits, provider outages and audit redaction.
 8. Verify no token, verifier, authorization code, MCP session identifier or private provider payload enters browser storage, frontend responses or logs.
 9. Record all remaining results in `integrations/SECURITY-REVIEW.md`.
