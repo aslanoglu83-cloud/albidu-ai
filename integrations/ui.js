@@ -4,15 +4,15 @@
   const providers = [
     { id: "google-workspace", name: "Google Workspace", detail: "Gmail, Drive ve Takvim için salt okunur erişim.", group: "Üretkenlik", oauth: true },
     { id: "github", name: "GitHub", detail: "İlk aşamada herkese açık depolar ve Actions verileri. Özel depolar için ayrıca salt okunur GitHub App kurulumu gerekir.", group: "Geliştirme", oauth: true },
-    { id: "slack", name: "Slack", detail: "Çalışma alanı, kanal listesi ve yetkili kanal geçmişi.", group: "İletişim", oauth: true },
+    { id: "slack", name: "Slack", detail: "Çalışma alanı kimliği, herkese açık kanal listesi ve yetkili kanal geçmişi; mesaj gönderme kapalı.", group: "İletişim", oauth: true },
     { id: "supabase", name: "Supabase", detail: "Proje bilgileri. SQL ve veritabanı yazma işlemleri kapalı.", group: "Geliştirme" },
     { id: "cloudflare", name: "Cloudflare", detail: "Hesap ve Worker envanteri. Dağıtım ve DNS yazma kapalı.", group: "Geliştirme" },
-    { id: "firecrawl", name: "Firecrawl", detail: "Web sayfası çıkarımı; sunucu tarafında API anahtarı gerekir.", group: "Araştırma" },
-    { id: "dropbox", name: "Dropbox", detail: "Dosya ve klasör meta verileri.", group: "Dosyalar" },
+    { id: "firecrawl", name: "Firecrawl", detail: "Devre dışı: SSRF, DNS ve yönlendirme güvenlik kontrolleri tamamlanana kadar sayfa çıkarımı yapılmaz.", group: "Araştırma" },
+    { id: "dropbox", name: "Dropbox", detail: "Hesap ve dosya/klasör metaverisi; dosya içeriği okuma, yükleme ve paylaşım kapalı.", group: "Dosyalar" },
     { id: "pubmed", name: "PubMed", detail: "NCBI üzerinden herkese açık biyomedikal literatür araması.", group: "Araştırma", public: true },
-    { id: "automation", name: "n8n · Make · Zapier", detail: "İş akışı otomasyon sağlayıcıları.", group: "Otomasyon" },
-    { id: "mcp-servers", name: "Özel MCP sunucuları", detail: "İzin, ağ hedefi ve araç şeması denetimli MCP bağlantıları.", group: "Geliştirici araçları" },
-    { id: "skill-packages", name: "Skill paketleri", detail: "Dış Skill talimatlarını denetlenmiş AlBiDu iş akışlarına dönüştürme.", group: "Geliştirici araçları" }
+    { id: "automation", name: "n8n · Make · Zapier", detail: "Hazırlanıyor: n8n, Make ve Zapier iş akışı çalıştırma henüz sunulmuyor.", group: "Otomasyon" },
+    { id: "mcp-servers", name: "Özel MCP sunucuları", detail: "Yalnızca yönetici onaylı bağlantı kaydı; dış ağ çağrıları ve araç çalıştırma kapalı.", group: "Geliştirici araçları" },
+    { id: "skill-packages", name: "Skill paketleri", detail: "Skill keşfi ve inceleme metaverisi; dış talimatlar yürütülmez.", group: "Geliştirici araçları" }
   ];
 
   const $ = selector => document.querySelector(selector);
