@@ -103,3 +103,6 @@ The feature branch supports an isolated local frontend configuration without cha
 6. The local staging config is listed in `.gitignore`; do not force-add it or commit it.
 
 This local frontend must authenticate against the staging Supabase project and call the staging Worker. Do not use the production Pages frontend for staging OAuth tests.
+## Observed staging Cron configuration
+
+The staging Worker currently has both an every-minute trigger and a daily 03:00 trigger. Both call the same `scheduled` handler, which invokes `public.albidu_process_due_tasks()`. That function uses `FOR UPDATE SKIP LOCKED` and a unique `(task_id, scheduled_for)` conflict guard, so concurrent duplicate execution should not create duplicate notifications. The daily trigger appears redundant beside the every-minute schedule; confirm its intended purpose before removing it from Cloudflare settings.
