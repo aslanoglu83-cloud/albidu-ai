@@ -2281,6 +2281,7 @@ async function renderTaskWorkspace() {
     '<section class="admin-section"><h4>Bildirimler</h4><div class="workspace-item-actions"><button type="button" id="notificationsClear" class="secondary">Tüm bildirimleri sil</button></div><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
     '<section class="admin-section"><h4>Aktif görevler ve hatırlatmalar</h4><div id="taskQuota" class="workspace-empty">Görev kotası yükleniyor…</div><div id="taskItems" class="workspace-items">Yükleniyor…</div></section>';
 
+  $("notificationsClear")?.addEventListener("click", clearUserNotifications);
   if (!currentUser || !supabaseClient) {
     $("taskNotifications").textContent = "Bildirimleri görmek için giriş yapmalısın.";
     $("taskItems").textContent = "Görevleri görmek için giriş yapmalısın.";
@@ -2777,7 +2778,7 @@ $("settingsOverlay").addEventListener("click", event => {
 $("settingsSave").addEventListener("click", saveUserSettings);
 $("memoryRefresh").addEventListener("click", renderMemoryManager);
 $("memoryClear").addEventListener("click", clearAllMemories);
-$("notificationsClear")?.addEventListener("click", clearUserNotifications);
+
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
