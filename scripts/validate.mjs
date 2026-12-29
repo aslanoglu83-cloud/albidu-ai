@@ -37,6 +37,18 @@ for (const [label, pattern] of memoryManagementContract) {
   if (!pattern.test(html)) throw new Error("Hafıza yönetimi sözleşmesi başarısız: " + label);
 }
 
+const notificationDeleteContract = [
+  ["Worker notification deletion actions", /notifications\.delete[\s\S]{0,1800}notifications\.clear/],
+  ["notification delete is scoped to authenticated owner", /user_id:\s*\`eq\.\$\{authenticatedUser\.id\}\`/],
+  ["bulk notification deletion requires explicit confirmation", /body\.confirm !== true/],
+  ["single notification deletion verifies deleted row", /deletedRows\.length !== 1/],
+  ["frontend exposes per-notification delete", /notifications\.delete/],
+  ["frontend exposes confirmed bulk delete", /notifications\.clear[\s\S]{0,100}confirm:true/]
+];
+for (const [label, pattern] of notificationDeleteContract) {
+  if (!pattern.test(worker + "\n" + html)) throw new Error("Bildirim silme sözleşmesi başarısız: " + label);
+}
+
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(m => m[1]);
 const seen = new Set();
 const duplicates = new Set();
