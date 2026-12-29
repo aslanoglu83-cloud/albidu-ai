@@ -12,7 +12,7 @@ assert.match(config, /^INTEGRATION_APP_URL = "http:\/\/localhost:5500\/"$/m);
 assert.match(config, /^INTEGRATION_APP_ORIGIN = "http:\/\/localhost:5500"$/m);
 assert.match(config, /^SUPABASE_URL = "https:\/\/zsjleevjjaruwtuavttq\.supabase\.co"$/m);
 assert.match(config, /^INTEGRATION_OAUTH_REDIRECT_URI = "https:\/\/albidu-ai-staging-api\.aslanoglu83\.workers\.dev\/integrations\/oauth\/callback"$/m);
-assert.match(config, /^\[ai\]\s*\n binding = "AI"$/m);
+assert.match(config, /^\[ai\]\s*\nbinding = "AI"$/m);
 assert.match(config, /name = "CHAT_RATE_LIMITER"[\s\S]*?namespace_id = "2026122902"/);
 assert.match(config, /name = "INTEGRATION_RATE_LIMITER"[\s\S]*?namespace_id = "2026122904"/);
 assert.match(config, /crons = \["\* \* \* \* \*", "0 3 \* \* \*"\]/);
