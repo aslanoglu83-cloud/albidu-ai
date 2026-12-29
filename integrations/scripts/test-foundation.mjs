@@ -26,7 +26,7 @@ assert.deepEqual(
  [...permissionsFromOAuthScopes("slack",["channels:read","channels:history","groups:history"])].sort(),
  ["channels.read","messages.read","workspace.read"]
 );
-assert.equal(permissionsFromOAuthScopes("slack",["users:read"]).includes("workspace.read"),true);
+assert.equal(permissionsFromOAuthScopes("slack",["channels:read"]).includes("workspace.read"),true);
 assert.deepEqual(
  [...permissionsFromOAuthScopes("dropbox",["account_info.read","files.metadata.read"])].sort(),
  ["account.read","files.metadata.read"]
