@@ -45,6 +45,18 @@ const approvedCapabilityMappings = [
 for (const [provider,tool,permission] of approvedCapabilityMappings) {
  assert.equal(requiredPermission(provider,tool),permission,provider + "." + tool + " permission mapping");
 }
+const catalogCapabilityAllowlist = {
+ "google-workspace":["profile.read","gmail.read","drive.files.read","calendar.read"],
+ slack:["workspace.read","channels.read","messages.read"],
+ github:["profile.read","repo.read.public","actions.read.public"],
+ supabase:["projects.read"],
+ cloudflare:["accounts.read","workers.read"],
+ dropbox:["account.read","files.metadata.read"],
+ pubmed:["literature.search","literature.fetch"]
+};
+for (const [provider,permissions] of Object.entries(catalogCapabilityAllowlist)) {
+ assert.deepEqual([...getIntegration(provider).permissions].sort(),[...permissions].sort(),provider + " catalog permission allowlist");
+}
 
 const catalogWritePermissions = INTEGRATION_CATALOG.flatMap(provider =>
  provider.permissions.filter(permission => /\.(?:write|run|dispatch|apply|manage|create|send|draft|invoke)$/.test(permission))
