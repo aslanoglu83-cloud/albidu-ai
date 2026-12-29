@@ -144,3 +144,13 @@ Do not merge, apply production SQL, provision production secrets, connect produc
 - Worker exposes memory record deletion and explicit-confirmation memory clearing actions, but the complete user-facing memory management UI is not yet verified.
 - No account self-deletion flow exists in settings. Do not add a production account-deletion endpoint until the complete production schema (including memory, billing, wallet, quota and audit tables), auth re-verification requirements, cascade behavior and backup retention are reconciled.
 - Provider-side OAuth revocation can return `not_confirmed` or `failed`; do not describe every disconnect as confirmed provider revocation.
+
+## Staging verification update — 2026-12-29 (late session)
+
+- The currently deployed staging Worker version was rechecked with Wrangler: `3eb5bba6-b915-472f-af8b-d7797c72eb4f` (100% traffic). This is a staging-only deployment; no production Worker was changed.
+- Persistent-memory save/read was exercised through the authenticated staging chat. The first request loaded one existing memory; after the explicit save request, a fresh conversation loaded two memories and returned the exact verification token `STAGING-PERSIST-TEST-2026-1229`. No memory load errors were reported. This confirms the application-level save/read path; it is not a substitute for a separate row-level database inspection or a two-user memory-isolation test.
+- Staging HTTP smoke checks returned the expected results: GET 405, CORS OPTIONS 204, unauthenticated POST 401. The local staging frontend returned HTTP 200.
+- A Wrangler staging dry-run completed successfully and confirmed the dedicated AI, chat-rate-limit and integration-rate-limit bindings. No production config was used.
+- Current PR head `f21a97bb8512bda8fc74081e19e54326db54bcc9` has successful GitHub Actions Quality Checks and reminder/task validation runs. Local validation also passed after synchronizing the local `index.html` to the exact PR branch version: frontend structural/syntax validation, 16 integration/MCP test scripts, four Worker routing/config test scripts, Worker syntax check, and all 30 reminder/task static contracts.
+- Staging credential inventory contains Google and GitHub OAuth client entries but no Slack OAuth client entries. Google OAuth consent/token exchange has not been verified; Slack OAuth cannot be tested until a Slack app/client is provisioned. Dropbox and other optional providers also lack live account credentials. Do not invent or insert placeholder secrets.
+- PR #12 remains open and draft. Production merge/deployment remains blocked by the documented live-provider, security, legal-publication, retention/deletion and end-to-end verification gates.
