@@ -5,10 +5,10 @@ This checklist is mandatory before provisioning production OAuth secrets, connec
 ## Current implementation boundary
 - Worker routes and Eklentiler UI exist only on the feature branch.
 - The four additive integration migrations were applied to the dedicated staging project in chronological order and verified. No production database changes have been applied.
-- No provider OAuth applications or secrets have been provisioned.
-- No user accounts have been connected.
+- Staging-only Google and GitHub OAuth clients and their Worker secrets are configured. The GitHub OAuth consent/callback flow successfully connected an account to staging on 2026-12-29. Google consent/token exchange has not yet been verified; Slack OAuth credentials and live connection testing remain pending. No production OAuth clients or secrets are provisioned.
+- One GitHub account is connected to the staging integration service. Public repository/Actions tool invocation, token refresh, revocation and disconnect behavior still require live staging tests. No Google or Slack account connection has been verified.
 - Provider-side token revocation is implemented for Google, GitHub and Slack; live provider behavior still requires staging verification. Versioned AES-256-GCM keyring support is now wired into the Worker for credentials and OAuth PKCE verifiers. A staging-project-pinned rotation runner performs dry-run decrypt/re-encrypt validation by default and supports conditional compare-and-swap writes only behind two explicit local confirmations. The runner has not been executed against staging rows; no key or credential has been rotated. Per-connection database refresh locks are present in the applied staging schema; concurrent refresh behavior still requires staging verification.
-- The integration invocation route fails closed until `INTEGRATION_RATE_LIMITER` is configured.
+- The staging Worker has a dedicated `INTEGRATION_RATE_LIMITER` binding configured. This removes the missing-binding fail-closed condition, but does not by itself prove live provider tool invocation, rate-limit behavior or audit persistence.
 
 ## Staging configuration
 Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never test with production credentials.
