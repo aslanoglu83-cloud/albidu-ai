@@ -1098,14 +1098,14 @@ Kurallar:
           metadata.sort((a, b) => b.internalDate - a.internalDate);
           const lines = metadata.map((item, index) =>
             (index + 1) + ". **Konu:** " + String(item.subject).slice(0, 300) +
-            "\\n   **Gönderen:** " + String(item.from).slice(0, 300) +
-            "\\n   **Tarih:** " + String(item.date).slice(0, 120)
+            "\n   **Gönderen:** " + String(item.from).slice(0, 300) +
+            "\n   **Tarih:** " + String(item.date).slice(0, 120)
           );
           return json({
             response: "Gmail hesabındaki son " + metadata.length +
-              " e-postanın yalnızca üstbilgi bilgileri:\\n\\n" +
-              lines.join("\\n\\n") +
-              "\\n\\n**Gizlilik:** E-posta içerikleri açılmadı; yalnızca konu, gönderen ve tarih üstbilgileri okundu. Herhangi bir e-posta üzerinde değişiklik yapılmadı."
+              " e-postanın yalnızca üstbilgi bilgileri:\n\n" +
+              lines.join("\n\n") +
+              "\n\n**Gizlilik:** E-posta içerikleri açılmadı; yalnızca konu, gönderen ve tarih üstbilgileri okundu. Herhangi bir e-posta üzerinde değişiklik yapılmadı."
           }, 200);
         } catch (error) {
           console.error("GMAIL_METADATA_INTENT_FAILED", String(error?.message || error));
