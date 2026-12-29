@@ -145,3 +145,6 @@ The repository's `.github/workflows/deploy-worker.yml` is `workflow_dispatch` on
 4. Select the configured Google OAuth test user and review the read-only Gmail, Drive metadata and Calendar scopes. If Google shows its unverified-app warning while the app is in Testing, proceed only with the configured test user.
 5. Confirm the callback returns to localhost and the connection state becomes `connected`.
 6. Verify the identity/profile check and granted scopes; do not test message sending, file content access or calendar writes because those capabilities are not exposed.
+## Pending admin task-limit database update
+
+The original active-task trigger used a hard-coded email for the unlimited-admin exception. The Worker and frontend now use the server-managed Supabase `app_metadata.role`, and the SQL source/test have been aligned to `auth.users.raw_app_meta_data->>'role' = 'admin'`. Apply the new additive migration `supabase/migrations/20261231143000_admin_role_task_limit.sql` to the staging Supabase project, then run `supabase/tests/verify_task_limits.sql`. This migration has not been applied in this staging exercise; do not assume the database trigger is fixed until both steps pass. It must not be applied to production as part of this work.
