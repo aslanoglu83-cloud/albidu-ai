@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const worker = fs.readFileSync("worker/src/index.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261227_active_task_limit.sql", "utf8");
+const adminRoleMigration = fs.readFileSync("supabase/migrations/20261231143000_admin_role_task_limit.sql", "utf8");
 const remindersMigration = fs.readFileSync("supabase/migrations/20261227_reminders_tasks.sql", "utf8");
 const integrationTest = fs.readFileSync("supabase/tests/verify_task_limits.sql", "utf8");
 
@@ -21,6 +22,8 @@ const checks = [
   ["Cloudflare arka plan hafıza yürütmesi", worker.includes("async fetch(request, env, ctx)") && worker.includes("ctx.waitUntil(memoryExtractionTask)")],
   ["SQL sunucu kontrollü yönetici rolü istisnası", migration.includes("raw_app_meta_data") && migration.includes("account_role = 'admin'")],
   ["SQL sabit yönetici e-postası içermiyor", !migration.includes("@")],
+  ["Yeni SQL migration sunucu kontrollü yönetici rolünü kullanıyor", adminRoleMigration.includes("raw_app_meta_data") && adminRoleMigration.includes("account_role = 'admin'")],
+  ["Yeni SQL migration sabit yönetici e-postası içermiyor", !adminRoleMigration.includes("@")],
   ["SQL kullanıcı bazlı advisory lock", migration.includes("pg_advisory_xact_lock")],
   ["SQL üç aktif görev kuralı", migration.includes("active_count >= 3")],
   ["SQL doğrulanmış trigger", migration.includes("user_tasks_active_limit_guard")],
