@@ -70,8 +70,8 @@ Her alıcı için veri kategorisi, aktarım amacı, ülke/bölge, alt işleyenle
 
 - Sohbet silme özelliği bu dalda eklendi: kullanıcı açık onay verir; silme sorgusu hem sohbet kimliği hem doğrulanmış oturumun kullanıcı kimliğiyle sınırlandırılır; silinen satırın gerçekten döndüğü doğrulanır. Aktif sohbet temizlenir ve yerel sabitlenmişler listesinden çıkarılır. Bu değişiklik henüz canlıya alınmış değildir; GitHub Actions regresyon kontrolü beklenmektedir.
 - Görev tablosunda kullanıcıya ait satırları silen RLS politikası ve authenticated DELETE yetkisi vardır.
-- Bildirim tablosunda istemci DELETE işlemi açıkça engellenmiştir. Bildirim temizleme için kontrollü bir kullanıcı işlemi ayrıca tasarlanmalıdır.
-- Worker tarafında `memory.delete` ve açık onay gerektiren `memory.clear` API eylemleri vardır. Ancak bu incelemede hafıza kayıtlarının yönetimine yönelik eksiksiz kullanıcı arayüzü doğrulanmamıştır.
+- Bildirim tablosunda istemci DELETE işlemi açıkça engellenmiştir. Bu dalda `notifications.delete` ve açık onay gerektiren `notifications.clear` Worker eylemleri eklenmiştir. Sorgular doğrulanmış `authenticatedUser.id` ile sınırlandırılır; tekil silmede silinen satırın döndüğü kontrol edilir. Ayarlar/çalışma alanı arayüzünde tekil ve toplu silme kontrolleri vardır. Bu kod değişikliği CI yapısal kontrollerinden geçmiştir; staging Supabase üzerinde gerçek satırlarla uçtan uca doğrulama henüz yapılmamıştır.
+- Worker tarafında `memory.list`, `memory.update`, `memory.delete` ve açık onay gerektiren `memory.clear` arayüzleri bu dalda eklenmiştir. Kullanıcı oturumunun Bearer token'ı kullanılır. Ancak `user_memories` tablosunun oluşturulması ve FK/RLS yapısı takip edilen migration'larda bulunmadığından gerçek veritabanı uyumluluğu ayrıca doğrulanmalıdır.
 - Entegrasyon bağlantısını kesme eylemi yerel şifreli kimlik bilgilerini siler ve sağlayıcı token iptal sonucunu `confirmed / not_confirmed / failed` olarak raporlar. Sağlayıcıda iptal teyit edilmemesi halinde kullanıcının sağlayıcı hesabındaki uygulama erişimini ayrıca kaldırması gerekebilir.
 - Ayarlar arayüzünde hesap kapatma/silme eylemi bulunmamaktadır. Supabase Auth kullanıcısının silinmesiyle bazı ilişkili tablolar `ON DELETE CASCADE` üzerinden temizlense de bu, uygulama içinden doğrulanmış bir hesap silme süreci değildir.
 - Takip edilen dosyalarda `user_memories` tablosunu oluşturan migration bulunamadı. Bu tablonun gerçek FK, RLS, yedek ve silme davranışı hedef Supabase şemasında ayrıca incelenmelidir.
@@ -84,3 +84,39 @@ Her alıcı için veri kategorisi, aktarım amacı, ülke/bölge, alt işleyenle
 4. Yedekler, loglar, hata izleme ve üçüncü taraf sağlayıcılar için ayrı saklama/imha takvimi.
 5. Her silme kategorisi için staging uçtan uca test ve başka kullanıcı verisine erişim engeli.
 6. Üretim veritabanı şeması ve migration geçmişi doğrulanmadan hesap silme endpoint'i etkinleştirilmemelidir.
+## 8. Migration dosyalarından çıkarılan hesap silme bağımlılıkları
+
+**Kaynak sınırı:** Aşağıdaki maddeler yalnızca dalda takip edilen SQL migration dosyalarının tanımladığı ilişkileri gösterir. Bunlar üretim Supabase şemasının güncel ve eksiksiz olduğunun kanıtı değildir.
+
+| Tablo | Migration'da görülen kullanıcı bağı | Silme açısından sonuç |
+|---|---|---|
+| `profiles` | `id -> auth.users(id) ON DELETE CASCADE` | Auth kullanıcısı silinirse profil satırı cascade ile silinir. |
+| `conversations` | `user_id -> auth.users(id) ON DELETE CASCADE` | Sohbetler cascade ile silinir. |
+| `user_settings` | `user_id -> auth.users(id) ON DELETE CASCADE` | Ayarlar cascade ile silinir. |
+| `user_tasks` | `user_id -> auth.users(id) ON DELETE CASCADE` | Görev ve hatırlatma satırları cascade ile silinir. |
+| `user_notifications` | `user_id -> auth.users(id) ON DELETE CASCADE` | Bildirimler cascade ile silinir; `task_id` ayrıca görev silinince SET NULL'dır. |
+| `integration_connections` | `user_id -> auth.users(id) ON DELETE CASCADE` | Bağlantı satırı silinir; bağlı kimlik bilgileri ve refresh lock satırı kendi bağlantı FK'leri üzerinden cascade olabilir. |
+| `integration_credentials` | `connection_id -> integration_connections(id) ON DELETE CASCADE` | Bağlantı silinirse şifreli token satırı cascade ile silinir. |
+| `integration_oauth_transactions` | `user_id -> auth.users(id) ON DELETE CASCADE` | OAuth işlem kayıtları cascade ile silinir. |
+| `integration_audit_log` | `user_id -> auth.users(id) ON DELETE CASCADE` | Entegrasyon denetim kayıtları kullanıcı silinince cascade ile silinir; yasal/operasyonel audit saklama ihtiyacı ayrıca karara bağlanmalıdır. |
+| `integration_mcp_user_grants` | `user_id -> auth.users(id) ON DELETE CASCADE` | Kullanıcı izinleri cascade ile silinir. |
+| `admin_audit_logs` | `admin_user_id -> auth.users(id)` üzerinde ON DELETE eylemi tanımlanmamış | Varsayılan FK davranışı silmeyi kısıtlar. Admin hesabı silme işlemi bu satırlar ele alınmadan başarısız olabilir. Audit kayıtlarını silmek yerine anonimleştirme/ayrı saklama gereksinimi hukuk ve güvenlik tarafından belirlenmelidir. |
+
+### Şema boşlukları ve hesap silme engelleri
+
+- Takip edilen migration'larda `user_memories` tablosu için CREATE TABLE/FK/RLS tanımı yoktur; Worker kodu tabloyu kullansa da bu tablo için migration ve gerçek hedef şema kanıtı gereklidir.
+- Takip edilen migration'larda `payments`, `subscriptions`, `wallets`, `credit_transactions`, `usage_logs`, `webhook_events` veya `plans` tablolarının oluşturulması görülmemiştir. Bu adlar daha önce proje kapsamı/D1 planında geçmiştir; mevcut Supabase şemasında bulundukları varsayılamaz.
+- `admin_audit_logs` ilişkisi admin hesabı silinmesini engelleyebilir. Denetim kayıtlarının saklanması ve kimlikten ayrıştırılması için açık bir politika gereklidir.
+- Browser `localStorage` içinde tutulan proje/kitaplık/kod/sabitlenmiş/aktif sohbet verileri Auth cascade ile silinmez. Hesap kapatma akışında aynı tarayıcıdaki yerel veriler için ayrı temizleme ve çoklu cihaz davranışı tasarlanmalıdır.
+- Harici sağlayıcı token iptali ile AlBiDu veritabanındaki ciphertext satırlarının silinmesi farklı işlemlerdir. Provider revoke teyidi alınamazsa bağlantı kesme akışı bunu açıkça bildirmelidir.
+- Supabase Auth kullanıcı silinmesinin yedeklerdeki, PITR arşivlerindeki, loglardaki ve üçüncü taraf sağlayıcı kopyalarındaki veriyi aynı anda fiziksel olarak sildiği varsayılamaz.
+
+### Hesap silme endpoint'ini açmadan önce zorunlu doğrulamalar
+
+1. Üretim ve staging için `information_schema`, `pg_constraint`, `pg_policies`, rol/grant ve migration geçmişi çıktılarıyla gerçek şema karşılaştırması.
+2. `user_memories` ve ödeme/kota tablolarının gerçek sahibi, FK davranışı, RLS ve saklama yükümlülüklerinin tespiti.
+3. Admin denetim kayıtları için silme/anonimleştirme/saklama kararı ve FK çözümü.
+4. Auth hesabı silme için yakın zamanda yeniden kimlik doğrulama, açık onay, idempotent server-side orchestration, audit trail ve başarısız adımda güvenli tekrar.
+5. Tarayıcı yerel verileri, OAuth token revoke, provider-side bağlantı kaldırma, yedek/PITR/log silme politikaları için ayrı işlem ve kullanıcıya açık sonuç.
+6. İki test kullanıcısıyla hesap silme E2E testi: yalnızca hedef kullanıcının satırları silinmeli; başka kullanıcı verisi ve gerekli audit/finans kayıtları korunmalı.
+7. Bu kontroller tamamlanmadan hesap silme API'si veya UI düğmesi yayınlanmamalıdır.
