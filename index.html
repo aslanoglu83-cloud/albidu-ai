@@ -2133,7 +2133,7 @@ async function renderTaskWorkspace() {
 
   const quotaBox = $("taskQuota");
   const activeTaskCount = Array.isArray(taskResult.data) ? taskResult.data.length : null;
-  const isAdminAccount = String(currentUser.email || "").trim().toLowerCase() === "aslanoglu83@gmail.com";
+  const isAdminAccount = currentUser?.app_metadata?.role === "admin";
   if (quotaBox) {
     if (isAdminAccount) {
       quotaBox.textContent = "Yönetici hesabı: limitsiz aktif görev.";
