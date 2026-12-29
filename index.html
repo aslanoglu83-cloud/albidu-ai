@@ -2243,6 +2243,21 @@ function stopTaskNotificationPolling() {
   if (badge) { badge.textContent="0"; badge.classList.add("hidden"); }
 }
 
+async function clearUserNotifications() {
+  if (!currentUser || !window.confirm("Hesabındaki tüm bildirimler kalıcı olarak silinsin mi? Görevlerin ve hatırlatmaların silinmez.")) return;
+  const button=$("notificationsClear");
+  if (button) button.disabled=true;
+  try {
+    const result=await callMemoryApi("notifications.clear",{confirm:true});
+    setStatus((result.deletedCount||0)+" bildirim silindi.");
+    await renderTaskWorkspace();
+    await refreshTaskNotificationBadge();
+  } catch(error) {
+    setStatus("Bildirimler silinemedi: "+error.message);
+    if(button) button.disabled=false;
+  }
+}
+
 async function renderTaskWorkspace() {
   const panel = $("workspacePanel");
   panel.classList.remove("admin-mode");
@@ -2263,7 +2278,7 @@ async function renderTaskWorkspace() {
       '<input id="taskLeadDays" type="number" min="0" max="365" value="0" placeholder="Kaç gün önce?">' +
       '<button type="submit">Kaydet</button>' +
     '</form></section>' +
-    '<section class="admin-section"><h4>Bildirimler</h4><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
+    '<section class="admin-section"><h4>Bildirimler</h4><div class="workspace-item-actions"><button type="button" id="notificationsClear" class="secondary">Tüm bildirimleri sil</button></div><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
     '<section class="admin-section"><h4>Aktif görevler ve hatırlatmalar</h4><div id="taskQuota" class="workspace-empty">Görev kotası yükleniyor…</div><div id="taskItems" class="workspace-items">Yükleniyor…</div></section>';
 
   if (!currentUser || !supabaseClient) {
@@ -2332,6 +2347,26 @@ async function renderTaskWorkspace() {
         actions.appendChild(read);
         card.appendChild(actions);
       }
+      const deleteNotification=document.createElement("button");
+      deleteNotification.type="button";
+      deleteNotification.textContent="Bildirimi sil";
+      deleteNotification.addEventListener("click",async()=>{
+        if(!window.confirm("Bu bildirim kalıcı olarak silinsin mi?"))return;
+        deleteNotification.disabled=true;
+        try {
+          await callMemoryApi("notifications.delete",{id:notification.id});
+          await renderTaskWorkspace();
+          await refreshTaskNotificationBadge();
+          setStatus("Bildirim silindi.");
+        } catch(error) {
+          setStatus("Bildirim silinemedi: "+error.message);
+          deleteNotification.disabled=false;
+        }
+      });
+      const notificationActions=card.querySelector(".workspace-item-actions") || document.createElement("div");
+      notificationActions.className="workspace-item-actions";
+      notificationActions.appendChild(deleteNotification);
+      if(!notificationActions.parentElement) card.appendChild(notificationActions);
       notificationsBox.appendChild(card);
     });
   }
@@ -2742,6 +2777,7 @@ $("settingsOverlay").addEventListener("click", event => {
 $("settingsSave").addEventListener("click", saveUserSettings);
 $("memoryRefresh").addEventListener("click", renderMemoryManager);
 $("memoryClear").addEventListener("click", clearAllMemories);
+$("notificationsClear")?.addEventListener("click", clearUserNotifications);
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
