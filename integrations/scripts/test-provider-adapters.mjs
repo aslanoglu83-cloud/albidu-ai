@@ -12,7 +12,7 @@ assert.match(integrationUi,/toolName:\s*"list_public_repositories"/);
  const a=createGitHubAdapter({fetchImpl:m.fetch});
  assert.ok((await a.discoverTools()).includes("list_public_repositories"));
  const repos=await a.invoke({toolName:"list_public_repositories",input:{limit:10},context:ctx});
- assert.equal(repos.url,"https://api.github.com/users/openai/repos?type=owner&sort=updated&per_page=10");
+ assert.equal(repos.url,"https://api.github.com/users/openai/repos?visibility=public&type=owner&sort=updated&per_page=10");
  assert.equal(m.calls[0].url,"https://api.github.com/user");
  assert.equal(m.calls[1].init.headers.Authorization,"Bearer token-12345678");
  const r=await a.invoke({toolName:"get_repository",input:{owner:"openai",repo:"openai"},context:ctx});
