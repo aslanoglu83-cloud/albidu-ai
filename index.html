@@ -148,6 +148,11 @@ button{cursor:pointer;color:inherit}
   line-height:1.45
 }
 .history button:hover,.history button.active{background:#1a3155}
+.history-item{display:flex;align-items:center;gap:3px;min-width:0;border-radius:9px}
+.history-item.active{background:#1a3155}
+.history-item .history-open{flex:1;min-width:0}
+.history-item .history-delete{flex:0 0 32px;width:32px;min-height:32px;padding:5px;color:#9fb0c8;text-align:center}
+.history-item .history-delete:hover{background:rgba(220,80,80,.16);color:#ff9b9b}
 .sidebar-bottom{
   margin-top:auto;
   display:grid;
@@ -798,12 +803,92 @@ function renderHistory() {
   box.innerHTML = "";
 
   conversations.forEach(conversation => {
+    const row = document.createElement("div");
+    row.className = "history-item" + (conversation.id === activeConversationId ? " active" : "");
+
     const button = document.createElement("button");
+    button.type = "button";
+    button.className = "history-open";
     button.textContent = conversation.title || "Yeni sohbet";
-    button.classList.toggle("active", conversation.id === activeConversationId);
+    button.setAttribute("aria-label", "Sohbeti aç: " + (conversation.title || "Yeni sohbet"));
     button.addEventListener("click", () => openConversation(conversation.id));
-    box.appendChild(button);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "history-delete";
+    remove.textContent = "×";
+    remove.title = "Sohbeti sil";
+    remove.setAttribute("aria-label", "Sohbeti sil: " + (conversation.title || "Yeni sohbet"));
+    remove.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      deleteConversation(conversation.id);
+    });
+
+    row.append(button, remove);
+    box.appendChild(row);
   });
+}
+
+async function deleteConversation(conversationId) {
+  if (!currentUser || !supabaseClient) {
+    setStatus("Sohbet silmek için giriş yapın.");
+    return;
+  }
+  if (isSending) {
+    setStatus("Yanıt oluşturulurken sohbet silinemez.");
+    return;
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(String(conversationId || ""))) {
+    setStatus("Sohbet kimliği geçersiz.");
+    return;
+  }
+  const target = conversations.find(item => item.id === conversationId);
+  if (!target) return;
+  if (!window.confirm("“" + (target.title || "Yeni sohbet") + "” sohbeti kalıcı olarak silinsin mi?")) return;
+
+  const ownerId = currentUser.id;
+  if (conversationSaveTimer) {
+    clearTimeout(conversationSaveTimer);
+    conversationSaveTimer = null;
+  }
+  try {
+    await saveQueue;
+    if (!currentUser || currentUser.id !== ownerId) throw new Error("Hesap değişti. Yeniden deneyin.");
+
+    const { data, error } = await supabaseClient
+      .from("conversations")
+      .delete()
+      .eq("id", conversationId)
+      .eq("user_id", ownerId)
+      .select("id");
+    if (error) throw error;
+    if (!Array.isArray(data) || !data.some(item => item.id === conversationId)) {
+      throw new Error("Sohbet bulunamadı veya silme işlemi doğrulanamadı.");
+    }
+
+    conversations = conversations.filter(item => item.id !== conversationId);
+    try {
+      const pinnedKey = "albidu_pinned_v1_" + ownerId;
+      const pinned = JSON.parse(localStorage.getItem(pinnedKey) || "[]");
+      if (Array.isArray(pinned)) localStorage.setItem(pinnedKey, JSON.stringify(pinned.filter(id => id !== conversationId)));
+    } catch (storageError) {
+      console.warn("PINNED_CONVERSATION_CLEANUP_ERROR", storageError);
+    }
+
+    if (activeConversationId === conversationId) {
+      activeConversationId = null;
+      currentMessages = [];
+      $("messages").innerHTML = "";
+      $("welcome").classList.remove("hidden");
+      rememberActiveConversation("__new__");
+    }
+    renderHistory();
+    setStatus("Sohbet silindi.");
+  } catch (error) {
+    console.error("CONVERSATION_DELETE_ERROR", error);
+    setStatus("Sohbet silinemedi: " + (error.message || "Bilinmeyen hata"));
+  }
 }
 
 
