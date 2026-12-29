@@ -93,7 +93,7 @@ export function createGitHubAdapter(options={}) {
      login=String(profile?.login||"");
     }
     if(!/^(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)$/.test(login)) throw new Error("Invalid GitHub username.");
-    return request("https://api.github.com/users/"+encodeURIComponent(login)+"/repos?type=owner&sort=updated&per_page="+safeLimit(input.limit,20,100),{headers});
+    return request("https://api.github.com/users/"+encodeURIComponent(login)+"/repos?visibility=public&type=owner&sort=updated&per_page="+safeLimit(input.limit,20,100),{headers});
    }
    const owner=String(input.owner||""), repo=String(input.repo||"");
    if(!/^[A-Za-z0-9_.-]{1,100}$/.test(owner)||! /^[A-Za-z0-9_.-]{1,100}$/.test(repo)) throw new Error("Invalid GitHub repository identifier.");
