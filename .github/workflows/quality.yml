@@ -30,6 +30,9 @@ jobs:
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
 
+      - name: Validate legal draft pages and publication safeguards
+        run: node scripts/validate-legal-pages.mjs
+
       - name: Test integration platform
         run: |
           node integrations/scripts/test-foundation.mjs
