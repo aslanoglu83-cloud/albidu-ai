@@ -3,6 +3,8 @@ import vm from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
 const workerSource = readFileSync("worker/src/index.js", "utf8");
+const memoryMigration = readFileSync("supabase/migrations/20261229170000_user_memories.sql", "utf8");
+const memorySecurityTest = readFileSync("supabase/tests/verify_user_memories_security.sql", "utf8");
 
 const stagingConfigTag = '<script src="integrations/staging-config.js"></script>';
 const stagingConfigPosition = html.indexOf(stagingConfigTag);
@@ -48,6 +50,23 @@ const notificationDeleteContract = [
 ];
 for (const [label, pattern] of notificationDeleteContract) {
   if (!pattern.test(workerSource + "\n" + html)) throw new Error("Bildirim silme sözleşmesi başarısız: " + label);
+}
+
+const persistentMemorySchemaContract = [
+  ["user memories table", /create table if not exists public\.user_memories/i],
+  ["auth user cascade", /user_id uuid not null references auth\.users\(id\) on delete cascade/i],
+  ["stable unique memory key", /unique \(user_id, memory_key\)/i],
+  ["bounded memory value", /memory_value varchar\(500\)/i],
+  ["RLS enabled", /enable row level security/i],
+  ["explicit deny policy", /using \(false\)[\s\S]{0,80}with check \(false\)/i],
+  ["service role only grant", /grant all on public\.user_memories to service_role/i],
+  ["verification SQL checks cascade", /user_memories user_id FK cascade is missing/i],
+  ["verification SQL checks client privileges", /anon\/authenticated unexpectedly have direct SELECT privilege/i]
+];
+for (const [label, pattern] of persistentMemorySchemaContract) {
+  if (!pattern.test(memoryMigration + "\n" + memorySecurityTest)) {
+    throw new Error("Kalıcı hafıza şema sözleşmesi başarısız: " + label);
+  }
 }
 
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(m => m[1]);
