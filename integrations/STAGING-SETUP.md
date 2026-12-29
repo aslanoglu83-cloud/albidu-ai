@@ -120,3 +120,6 @@ The Google OAuth consent screen currently has no public Privacy Policy URL or Te
 - Use separate production `INTEGRATION_ENCRYPTION_KEY`, provider secrets, Supabase project credentials and rate-limit bindings.
 - Complete Google Privacy Policy/Terms publication and restricted-scope verification before public OAuth release.
 - Verify server-managed admin role, RLS, token refresh/revocation, provider invocation, audit persistence and two-user isolation in production-like staging before any production migration or deployment.
+## Deployment safety finding
+
+The repository root `wrangler.toml` names the Worker `albidu-ai-api`, which is the production Worker. Do **not** run `wrangler deploy` from the repository root for this staging work. No verified dedicated `wrangler.staging.toml` is present yet. Before staging deployment, create and review a separate config targeting `albidu-ai-staging-api` and explicitly preserve its AI and both rate-limiter bindings; compare the complete binding list with the Cloudflare dashboard before deploying.
