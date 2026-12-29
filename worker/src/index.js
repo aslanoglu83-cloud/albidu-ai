@@ -1,4 +1,5 @@
 import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
+import { isAdminUser } from "./admin-auth.mjs";
 
 // ============================================================
 // ALBIDU AI WORKER v3.9
@@ -560,11 +561,7 @@ export default {
         return json({ error: "Kullanıcı doğrulanamadı." }, 401);
       }
 
-      const configuredAdminEmail = String(env.ADMIN_EMAIL || "").toLowerCase().trim();
-      const isAdmin =
-        authenticatedUser.app_metadata?.role === "admin" ||
-        (configuredAdminEmail !== "" &&
-          String(authenticatedUser.email).toLowerCase().trim() === configuredAdminEmail);
+      const isAdmin = isAdminUser(authenticatedUser, env.ADMIN_EMAIL);
 
       // --------------------------------------------------------
       // 2. İSTEK GÖVDESİ
