@@ -11,6 +11,27 @@ assert.ok(integrationUi.includes("SSRF, DNS ve yönlendirme güvenlik kontroller
 assert.ok(integrationUi.includes("dış ağ çağrıları ve araç çalıştırma kapalı"));
 assert.ok(integrationUi.includes("dosya içeriği okuma, yükleme ve paylaşım kapalı"));
 {
+ const m=mockFetch(async url=>url==="https://api.github.com/user"
+  ? ok({login:"openai"})
+  : ({ok:true,status:200,headers:{get:()=> "application/json"},text:async()=>JSON.stringify([{id:1,name:"public-repo",private:false}])}));
+ const a=createGitHubAdapter({fetchImpl:m.fetch});
+ const repos=await a.invoke({toolName:"list_public_repositories",input:{limit:5},context:ctx});
+ assert.ok(Array.isArray(repos),"GitHub repository arrays must be accepted as valid JSON.");
+ assert.equal(repos[0].private,false);
+}
+{
+ const a=createGitHubAdapter({fetchImpl:async()=>({
+  ok:false,status:403,
+  headers:{get:(name)=>name.toLowerCase()==="content-type"?"text/html":null},
+  text:async()=>"<html>rate limited</html>"
+ })});
+ await assert.rejects(
+  ()=>a.invoke({toolName:"list_public_repositories",input:{username:"openai",limit:5},context:ctx}),
+  /HTTP 403/,
+  "Non-JSON HTTP errors should preserve the provider status instead of being mislabeled as invalid JSON."
+);
+}
+{
  const m=mockFetch(async url=>url==="https://api.github.com/user"?ok({login:"openai"}):ok({url}));
  const a=createGitHubAdapter({fetchImpl:m.fetch});
  assert.ok((await a.discoverTools()).includes("list_public_repositories"));
