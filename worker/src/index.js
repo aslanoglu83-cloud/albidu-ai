@@ -1022,6 +1022,100 @@ Kurallar:
           ? body.userMessage.trim().slice(0, MAX_USER_INTENT_LENGTH)
           : "";
 
+      // --------------------------------------------------------
+      // 4.1 SOHBETTEN GÜVENLİ GOOGLE WORKSPACE ARAÇ ÇAĞRISI
+      // İlk doğal dil kapsamı: Gmail son e-postaların yalnızca
+      // Subject/From/Date üstbilgileri. Mesaj gövdesi istenmez.
+      // Aynı entegrasyon API'si kullanılarak sahiplik, izin,
+      // şifre çözme, rate-limit ve audit kontrolleri korunur.
+      // --------------------------------------------------------
+      const gmailMetadataIntent =
+        /\\b(gmail|e-?posta|eposta)\\b/i.test(userIntentMessage || message) &&
+        /\\b(son|en\\s+son|son\\s+gelen)\\b/i.test(userIntentMessage || message) &&
+        /\\b(e-?posta|eposta|mesaj|mail)\\b/i.test(userIntentMessage || message) &&
+        /\\b(listele|göster|getir|sırala|özetle)\\b/i.test(userIntentMessage || message) &&
+        !/\\b(gönder|sil|taşı|arşivle|yanıtla|ilet|okundu)\\b/i.test(userIntentMessage || message);
+
+      if (gmailMetadataIntent) {
+        try {
+          const listResponse = await handleIntegrationsApi({
+            request, env, user: authenticatedUser,
+            body: { action: "integrations.connections.list" },
+            cors, isAdmin
+          });
+          const listData = await listResponse.json();
+          const connection = (Array.isArray(listData?.connections) ? listData.connections : [])
+            .find(item => item.provider_id === "google-workspace" && item.status === "connected");
+          if (!connection) {
+            return json({
+              response: "Google Workspace hesabı bağlı değil. Önce Eklentiler bölümünden Google Workspace bağlantısını tamamla."
+            }, 200);
+          }
+
+          const invoke = async (toolName, input) => {
+            const response = await handleIntegrationsApi({
+              request, env, user: authenticatedUser,
+              body: {
+                action: "integrations.invoke",
+                connectionId: connection.id,
+                providerId: "google-workspace",
+                toolName,
+                input
+              },
+              cors, isAdmin
+            });
+            const data = await response.json();
+            if (!response.ok || data?.success !== true) {
+              throw new Error(data?.error || "Google Workspace aracı çalıştırılamadı.");
+            }
+            return data.result;
+          };
+
+          const searchResult = await invoke("search_gmail", {
+            query: "in:anywhere",
+            limit: 3
+          });
+          const messages = Array.isArray(searchResult?.messages)
+            ? searchResult.messages.slice(0, 3)
+            : [];
+          if (!messages.length) {
+            return json({ response: "Gmail hesabında listelenecek e-posta bulunamadı." }, 200);
+          }
+
+          const metadata = await Promise.all(messages.map(async item => {
+            const detail = await invoke("get_gmail_message", { messageId: item.id });
+            const headers = Array.isArray(detail?.payload?.headers) ? detail.payload.headers : [];
+            const header = name => headers.find(h =>
+              String(h?.name || "").toLowerCase() === name.toLowerCase()
+            )?.value || "Belirtilmemiş";
+            return {
+              subject: header("Subject"),
+              from: header("From"),
+              date: header("Date"),
+              internalDate: Number(detail?.internalDate || 0)
+            };
+          }));
+          metadata.sort((a, b) => b.internalDate - a.internalDate);
+          const lines = metadata.map((item, index) =>
+            (index + 1) + ". **Konu:** " + String(item.subject).slice(0, 300) +
+            "\\n   **Gönderen:** " + String(item.from).slice(0, 300) +
+            "\\n   **Tarih:** " + String(item.date).slice(0, 120)
+          );
+          return json({
+            response: "Gmail hesabındaki son " + metadata.length +
+              " e-postanın yalnızca üstbilgi bilgileri:\\n\\n" +
+              lines.join("\\n\\n") +
+              "\\n\\n**Gizlilik:** E-posta içerikleri açılmadı; yalnızca konu, gönderen ve tarih üstbilgileri okundu. Herhangi bir e-posta üzerinde değişiklik yapılmadı."
+          }, 200);
+        } catch (error) {
+          console.error("GMAIL_METADATA_INTENT_FAILED", String(error?.message || error));
+          return json({
+            response: "Gmail üstbilgi bilgileri alınamadı. Bağlantı izinlerini ve hesabın durumunu kontrol et. Ayrıntı: " +
+              String(error?.message || "Bilinmeyen hata").slice(0, 180)
+          }, 200);
+        }
+      }
+
       const history = normalizeHistory(body.history);
 
       const suppliedMemory =
