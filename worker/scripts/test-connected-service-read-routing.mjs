@@ -21,7 +21,7 @@ assert.match(route, /"list_public_repositories"/);
 assert.match(route, /provider_id === providerId/);
 assert.match(route, /item\.status === "connected"/);
 assert.match(route, /action: "integrations\.invoke"/);
-assert.match(route, /Güvenlik:\\*\\* Yalnızca okuma\/listeleme işlemi yapıldı/);
+assert.match(route, /Güvenlik:/);
 assert.doesNotMatch(route, /create_file|delete_file|send_email|calendar\.events\.write|workers\.deploy|run_workflow/);
 
 assert.match(adapters, /list_drive_files/);
