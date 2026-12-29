@@ -69,6 +69,19 @@ for (const [label, pattern] of persistentMemorySchemaContract) {
   }
 }
 
+const memoryServiceAccessContract = [
+  ["service role key is required for memory access", /const memoryServiceKey = env\.SUPABASE_SERVICE_ROLE_KEY/],
+  ["memory management rejects missing service role configuration", /if \(!memoryServiceHeaders\)[\s\S]{0,160}Sunucu hafıza erişimi yapılandırılmamış/],
+  ["memory list uses service role headers", /const loadPersistentMemories[\s\S]{0,1100}headers: memoryServiceHeaders/],
+  ["memory writes use service role headers", /headers: \{[\s\S]{0,160}\s\.\.\.memoryServiceHeaders/],
+  ["memory API retains authenticated owner filters", /user_id: `eq\.\$\{authenticatedUser\.id\}`/]
+];
+for (const [label, pattern] of memoryServiceAccessContract) {
+  if (!pattern.test(workerSource)) {
+    throw new Error("Hafıza servis erişimi güvenlik sözleşmesi başarısız: " + label);
+  }
+}
+
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(m => m[1]);
 const seen = new Set();
 const duplicates = new Set();
