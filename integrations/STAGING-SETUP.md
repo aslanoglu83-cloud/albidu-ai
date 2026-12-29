@@ -137,3 +137,11 @@ The repository's `.github/workflows/deploy-worker.yml` is `workflow_dispatch` on
 - **Supabase and Cloudflare:** read-only metadata adapters are implemented; their provider API credentials are not configured.
 - **Firecrawl:** deliberately disabled pending SSRF/egress security validation.
 - **PubMed:** public NCBI search/fetch adapter is available without an account connection.
+### Google Workspace live consent test (pending)
+
+1. Keep the local staging app running at `http://localhost:5500/`; the current Worker return URL is intentionally local.
+2. Sign in to the AlBiDu staging app with the authorized test account.
+3. Open Eklentiler → Google Workspace → Hesabı bağla.
+4. Select the configured Google OAuth test user and review the read-only Gmail, Drive metadata and Calendar scopes. If Google shows its unverified-app warning while the app is in Testing, proceed only with the configured test user.
+5. Confirm the callback returns to localhost and the connection state becomes `connected`.
+6. Verify the identity/profile check and granted scopes; do not test message sending, file content access or calendar writes because those capabilities are not exposed.
