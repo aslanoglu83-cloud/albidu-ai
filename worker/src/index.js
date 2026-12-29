@@ -585,6 +585,18 @@ export default {
         "Content-Type": "application/json"
       };
 
+      // Persistent memory is accessed only by the server after the user's
+      // access token has been validated above. Never use the client token for
+      // this table: anon/authenticated have no table grants by design.
+      const memoryServiceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+      const memoryServiceHeaders = memoryServiceKey
+        ? {
+            apikey: memoryServiceKey,
+            Authorization: `Bearer ${memoryServiceKey}`,
+            "Content-Type": "application/json"
+          }
+        : null;
+
       // Entegrasyon API'si ayrı ad alanında çalışır; mevcut sohbet,
       // hafıza, araştırma ve görev akışlarına müdahale etmez.
       if (String(body.action || "").startsWith("integrations.")) {
@@ -822,8 +834,12 @@ Kurallar:
           `${env.SUPABASE_URL}/rest/v1/user_memories`
         );
 
+        if (!memoryServiceHeaders) {
+          return json({ error: "Sunucu hafıza erişimi yapılandırılmamış." }, 503);
+        }
+
         const memoryHeaders = {
-          ...supabaseHeaders,
+          ...memoryServiceHeaders,
           Prefer: "return=representation"
         };
 
@@ -1366,8 +1382,12 @@ Kurallar:
           limit: String(MAX_PERSISTENT_MEMORIES)
         }).toString();
 
+        if (!memoryServiceHeaders) {
+          throw new Error("Sunucu hafıza erişimi yapılandırılmamış.");
+        }
+
         const response = await fetch(url, {
-          headers: supabaseHeaders,
+          headers: memoryServiceHeaders,
           signal: AbortSignal.timeout(12000)
         });
 
@@ -1430,13 +1450,16 @@ Kurallar:
           }));
 
         if (!records.length) return;
+        if (!memoryServiceHeaders) {
+          throw new Error("Sunucu hafıza erişimi yapılandırılmamış.");
+        }
 
         const response = await fetch(
           `${env.SUPABASE_URL}/rest/v1/user_memories?on_conflict=user_id,memory_key`,
           {
             method: "POST",
             headers: {
-              ...supabaseHeaders,
+              ...memoryServiceHeaders,
               Prefer: "resolution=merge-duplicates,return=minimal"
             },
             body: JSON.stringify(records),
