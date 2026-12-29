@@ -1175,9 +1175,8 @@ Kurallar:
 
           const result = invokeData.result || {};
           const displayValue = (value, max = 180) => safeText(value, max)
-            .replace(/[\\r\\n\\t]+/g, " ")
-            .replace(/[\\`*_{}\\[\\]()#+.!|>~-]/g, "\\\\          const result = invokeData.result || {};
-          let responseText = "";");
+            .replace(/[\r\n\t]+/g, " ")
+            .replace(/[*_]/g, "");
           let responseText = "";
           if (integrationRoute === "drive") {
             const files = Array.isArray(result.files) ? result.files.slice(0, 10) : [];
