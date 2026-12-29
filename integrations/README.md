@@ -3,7 +3,7 @@
 This is an isolated additive integration module. The feature branch adds a dedicated Worker `/integrations/*` action namespace and a separate Eklentiler UI loader; neither is active in production until PR review, migration approval and deployment.
 
 ## Initial catalog
-Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbox and automation providers (n8n, Make, Zapier) are represented. Custom MCP servers and Skill packages have separate execution classes. PubMed is marked available because AlBiDu already has a public NCBI E-utilities adapter. Account-based services remain planned until provider credentials, scopes and live contract tests are completed.
+Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbox and automation providers (n8n, Make, Zapier) are represented. Custom MCP servers and Skill packages have separate execution classes. PubMed is marked available because AlBiDu already has a public NCBI E-utilities adapter. GitHub OAuth is connected in staging for one test account; Google OAuth client configuration is present but consent/token exchange is untested; Slack credentials and other account-provider live tests remain pending.
 
 ## Architecture
 - Catalog: provider metadata, auth class, capabilities and rollout status.
@@ -19,11 +19,11 @@ Google Workspace, Slack, Supabase, GitHub, Cloudflare, Firecrawl, PubMed, Dropbo
 1. Provider secrets and tokens never enter browser storage, frontend bundles, logs or model context.
 2. OAuth uses PKCE S256, one-time state, short expiry and exact redirect allowlists.
 3. Every invocation is scoped to authenticated user, connection and granted permissions.
-4. Read/write scopes are separate. Deployments, DNS changes, migrations, file sharing and workflow runs require explicit confirmation.
+4. Read/write scopes are separate. Only read tools are exposed in this phase. Deployments, DNS changes, SQL/migrations, file-content access, sharing and workflow execution are not available; any future write capability requires separate scopes, confirmation and audit.
 5. MCP and Skills are untrusted input; external instructions cannot override platform policy.
 6. Fail closed on provider outage, rate limits and timeouts. Non-idempotent writes require idempotency protection.
 7. Disconnect first marks the connection revoked, attempts provider-side revocation for Google/GitHub/Slack, then deletes locally stored credential material. The UI reports when remote revocation could not be confirmed.
-8. No provider account is connected and no production migration is executed by this foundation.
+8. One GitHub account is connected to the dedicated staging environment solely for OAuth validation. No other provider account or production account is connected, and no production migration is executed.
 
 ## Test
 Run: node integrations/scripts/test-foundation.mjs
@@ -37,11 +37,11 @@ The four additive SQL migrations listed in `STAGING-SETUP.md` have been applied 
 The initial provider adapter layer now includes:
 - Google Workspace: profile, Gmail message search/metadata, Drive file metadata and Calendar event listing (read-only OAuth scopes).
 - GitHub: repository metadata, issues, pull requests and Actions run listing.
-- Slack: workspace auth check, channel listing and channel history reads.
+- Slack: workspace auth check, public channel listing and authorized channel history reads; no `users:read` or message-write scope.
 - Supabase: Management API project listing and project metadata (no SQL execution or database writes).
 - Cloudflare: account and Worker script listing.
-- Dropbox: account details and folder listing.
-- Firecrawl: page scraping through the provider API with URL validation.
+- Dropbox: account and folder/file metadata only; no file-content reads, uploads or sharing.
+- Firecrawl: disabled; no outbound scraping requests until DNS/IP pinning, redirect validation and private-network SSRF protections are independently reviewed.
 - PubMed: literature search and record summaries through NCBI E-utilities.
 
 These adapters are currently read-oriented. Provider calls require a server-injected credential context; no credentials are bundled in source. OAuth metadata is defined for Google, GitHub, Slack and Dropbox. Cloudflare, Supabase and Firecrawl use scoped/manual credential setup in this phase.
