@@ -1,6 +1,6 @@
 import { INTEGRATION_CATALOG } from "../../integrations/src/catalog.mjs";
 import { OAUTH_PROVIDERS, buildAuthorizationUrl } from "../../integrations/src/oauth-providers.mjs";
-import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches, assertGrantedScopes, readOAuthCallbackParams } from "../../integrations/src/oauth-security.mjs";
+import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches, assertOAuthIssuer, assertGrantedScopes, readOAuthCallbackParams } from "../../integrations/src/oauth-security.mjs";
 import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
 import { resolveIntegrationKeyring, getIntegrationKey } from "../../integrations/src/credential-keyring.mjs";
@@ -275,7 +275,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
       reason: callback.reason === "provider_denied" ? "provider_denied" : "invalid_callback"
     });
   }
-  const { code, state } = callback;
+  const { code, state, issuer } = callback;
 
   let consumed = false;
   let connectionIdToRollback = null;
@@ -294,6 +294,7 @@ export async function handleIntegrationOAuthCallback(request, env) {
     const providerId = transactionRow.provider_id;
     auditContext = { userId: transactionRow.user_id, providerId };
     if (!OAUTH_PROVIDERS_ALLOWED.has(providerId)) throw new Error("Unsupported OAuth provider.");
+    assertOAuthIssuer(providerId, issuer);
     assertCallbackOriginMatches(request.url, transactionRow.redirect_uri);
     const verifierKeyVersion = transactionRow.encryption_key_version || "v1";
     const keyBase64 = requireEncryptionKey(env, verifierKeyVersion);
