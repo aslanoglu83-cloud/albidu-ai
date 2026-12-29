@@ -636,6 +636,16 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <div class="setting-copy"><strong>Hesap e-postası</strong></div>
         <div class="setting-control" id="accountEmail">—</div>
       </div>
+      <section class="admin-section" aria-labelledby="memoryManagementTitle">
+        <h4 id="memoryManagementTitle">Kayıtlı hafızalar</h4>
+        <p>Hesabına kaydedilmiş hafıza kayıtlarını görüntüleyebilir, düzenleyebilir veya silebilirsin.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          <button class="secondary" id="memoryRefresh" type="button">Hafızaları yenile</button>
+          <button class="secondary" id="memoryClear" type="button">Tüm hafızayı sil</button>
+        </div>
+        <div id="memoryManagerStatus" class="workspace-empty" role="status">Hafızalar yüklenmedi.</div>
+        <div id="memoryManagerList" class="workspace-items"></div>
+      </section>
     </div>
     <footer class="settings-savebar">
       <span id="settingsSaveStatus">Ayarlar</span>
@@ -1879,6 +1889,61 @@ async function sendMessage() {
 }
 
 /* HESAP AYARLARI */
+async function callMemoryApi(action, payload = {}) {
+  if (!supabaseClient || !currentUser) throw new Error("Hafıza yönetimi için giriş yapmalısın.");
+  const ownerId = currentUser.id;
+  const {data,error} = await supabaseClient.auth.getSession();
+  if (error) throw error;
+  const token = data?.session?.access_token;
+  if (!token) throw new Error("Oturum anahtarı alınamadı. Yeniden giriş yap.");
+  const response = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},body:JSON.stringify({action,...payload})});
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.error) throw new Error(result.error || "Hafıza işlemi başarısız.");
+  if (!currentUser || currentUser.id !== ownerId) throw new Error("Hesap değişti; işlem sonucu uygulanmadı.");
+  return result;
+}
+async function renderMemoryManager() {
+  const status=$("memoryManagerStatus"), list=$("memoryManagerList");
+  if (!status || !list) return;
+  if (!currentUser) { status.textContent="Hafızaları görmek için giriş yap."; return; }
+  status.textContent="Hafızalar yükleniyor…"; list.replaceChildren();
+  try {
+    const result=await callMemoryApi("memory.list");
+    const memories=Array.isArray(result.memories)?result.memories:[];
+    if (!memories.length) { status.textContent="Kayıtlı hafıza bulunmuyor."; return; }
+    status.textContent=memories.length+" hafıza kaydı";
+    memories.forEach(memory=>{
+      const card=document.createElement("article"); card.className="workspace-item";
+      const heading=document.createElement("strong"); heading.textContent=(memory.memory_key||"Hafıza")+" · "+(memory.category||"genel");
+      const value=document.createElement("textarea"); value.value=memory.memory_value||""; value.maxLength=2000; value.setAttribute("aria-label","Hafıza içeriği");
+      const actions=document.createElement("div"); actions.className="workspace-item-actions";
+      const save=document.createElement("button"); save.type="button"; save.textContent="Değişiklikleri kaydet";
+      save.addEventListener("click",async()=>{
+        if(!value.value.trim()){setStatus("Hafıza metni boş bırakılamaz.");return;}
+        save.disabled=true;
+        try{await callMemoryApi("memory.update",{id:memory.id,value:value.value.trim(),category:memory.category||"general"});setStatus("Hafıza kaydı güncellendi.");await renderMemoryManager();}
+        catch(error){setStatus("Hafıza güncellenemedi: "+error.message);}
+        finally{save.disabled=false;}
+      });
+      const remove=document.createElement("button"); remove.type="button"; remove.textContent="Sil";
+      remove.addEventListener("click",async()=>{
+        if(!window.confirm("Bu hafıza kaydı kalıcı olarak silinsin mi?"))return;
+        remove.disabled=true;
+        try{await callMemoryApi("memory.delete",{id:memory.id});setStatus("Hafıza kaydı silindi.");await renderMemoryManager();}
+        catch(error){setStatus("Hafıza silinemedi: "+error.message);remove.disabled=false;}
+      });
+      actions.append(save,remove); card.append(heading,value,actions); list.appendChild(card);
+    });
+  }catch(error){status.textContent="Hafızalar yüklenemedi: "+error.message;}
+}
+async function clearAllMemories() {
+  if(!window.confirm("Tüm kayıtlı hafızalar kalıcı olarak silinsin mi? Bu işlem geri alınamaz."))return;
+  const button=$("memoryClear"); button.disabled=true;
+  try{const result=await callMemoryApi("memory.clear",{confirm:true});setStatus((result.deletedCount||0)+" hafıza kaydı silindi.");await renderMemoryManager();}
+  catch(error){setStatus("Hafızalar silinemedi: "+error.message);}
+  finally{button.disabled=false;}
+}
+
 async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
 
@@ -2675,6 +2740,8 @@ $("settingsOverlay").addEventListener("click", event => {
 });
 
 $("settingsSave").addEventListener("click", saveUserSettings);
+$("memoryRefresh").addEventListener("click", renderMemoryManager);
+$("memoryClear").addEventListener("click", clearAllMemories);
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
