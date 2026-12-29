@@ -2275,6 +2275,22 @@ async function renderTaskWorkspace() {
 
 function renderWorkspaceSection(section) {
   const panel = $("workspacePanel");
+  if (section === "Eklentiler") {
+    if (typeof window.renderAlBiDuIntegrationWorkspace === "function") {
+      window.renderAlBiDuIntegrationWorkspace();
+    } else {
+      panel.classList.remove("hidden");
+      panel.classList.add("active");
+      panel.replaceChildren();
+      const heading = document.createElement("h3");
+      heading.textContent = "Eklentiler ve bağlantılar";
+      const message = document.createElement("div");
+      message.className = "workspace-empty";
+      message.textContent = "Eklenti arayüzü yüklenemedi. Sayfayı yenileyip tekrar dene; bağlantı durumu henüz doğrulanmadı.";
+      panel.append(heading, message);
+    }
+    return;
+  }
   panel.classList.remove("admin-mode");
   const config = {
     "Projeler":{key:"projects",title:"Projeler",description:"Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla.",placeholder:"Proje açıklaması ve hedefleri…",button:"Proje oluştur"},
