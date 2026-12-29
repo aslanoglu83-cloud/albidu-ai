@@ -14,6 +14,26 @@ assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
 assert.equal(requiredPermission("github","list_public_repositories"),"repo.read.public");
+const approvedCapabilityMappings = [
+ ["google-workspace","get_profile","profile.read"],
+ ["google-workspace","search_gmail","gmail.read"],
+ ["google-workspace","list_drive_files","drive.files.read"],
+ ["google-workspace","list_calendar_events","calendar.read"],
+ ["slack","auth_test","workspace.read"],
+ ["slack","list_channels","channels.read"],
+ ["slack","read_channel_history","messages.read"],
+ ["github","list_workflow_runs","actions.read.public"],
+ ["supabase","list_projects","projects.read"],
+ ["cloudflare","list_accounts","accounts.read"],
+ ["cloudflare","list_workers","workers.read"],
+ ["dropbox","get_current_account","account.read"],
+ ["dropbox","list_folder","files.metadata.read"],
+ ["pubmed","search_literature","literature.search"],
+ ["pubmed","fetch_record","literature.fetch"]
+];
+for (const [provider,tool,permission] of approvedCapabilityMappings) {
+ assert.equal(requiredPermission(provider,tool),permission,provider + "." + tool + " permission mapping");
+}
 
 const catalogWritePermissions = INTEGRATION_CATALOG.flatMap(provider =>
  provider.permissions.filter(permission => /\.(?:write|run|dispatch|apply|manage|create|send|draft|invoke)$/.test(permission))
