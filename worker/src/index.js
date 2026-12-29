@@ -1123,15 +1123,15 @@ Kurallar:
       // --------------------------------------------------------
       const integrationRequest = userIntentMessage || message;
       const isReadOnlyListIntent =
-        /\\b(listele|göster|getir|görüntüle|goster|bul)\\b/i.test(integrationRequest) &&
-        !/\\b(oluştur|olustur|sil|güncelle|guncelle|düzenle|duzenle|taşı|tasi|paylaş|paylas|gönder|gonder|deploy|çalıştır|calistir|başlat|baslat)\\b/i.test(integrationRequest);
+        /\b(listele|göster|getir|görüntüle|goster|bul)\b/i.test(integrationRequest) &&
+        !/\b(oluştur|olustur|sil|güncelle|guncelle|düzenle|duzenle|taşı|tasi|paylaş|paylas|gönder|gonder|deploy|çalıştır|calistir|başlat|baslat)\b/i.test(integrationRequest);
 
       const integrationRoute =
-        /\\b(google\\s+drive|drive|dosyalarım|dosyalarimi|drive\\s+dosyaları)\\b/i.test(integrationRequest)
+        /\b(google\s+drive|drive|dosyalarım|dosyalarimi|drive\s+dosyaları)\b/i.test(integrationRequest)
           ? "drive"
-          : /\\b(takvim|calendar|etkinliklerim|yaklaşan\\s+etkinlikler)\\b/i.test(integrationRequest)
+          : /\b(takvim|calendar|etkinliklerim|yaklaşan\s+etkinlikler)\b/i.test(integrationRequest)
             ? "calendar"
-            : /\\b(github|git\\s*hub|dep[oö]larım|dep[oö]ları|repository|repositories|repos)\\b/i.test(integrationRequest)
+            : /\b(github|git\s*hub|dep[oö]larım|dep[oö]ları|repository|repositories|repos)\b/i.test(integrationRequest)
               ? "github"
               : null;
 
@@ -1178,36 +1178,36 @@ Kurallar:
           if (integrationRoute === "drive") {
             const files = Array.isArray(result.files) ? result.files.slice(0, 10) : [];
             responseText = files.length
-              ? "Google Drive'daki son değiştirilen dosyalar:\\n\\n" + files.map((file, index) =>
+              ? "Google Drive'daki son değiştirilen dosyalar:\n\n" + files.map((file, index) =>
                   (index + 1) + ". **" + safeText(file.name || "Adsız dosya", 180) + "**" +
-                  "\\n   Tür: " + safeText(file.mimeType || "Belirtilmemiş", 100) +
-                  "\\n   Son değişiklik: " + safeText(file.modifiedTime || "Belirtilmemiş", 80)
-                ).join("\\n\\n")
+                  "\n   Tür: " + safeText(file.mimeType || "Belirtilmemiş", 100) +
+                  "\n   Son değişiklik: " + safeText(file.modifiedTime || "Belirtilmemiş", 80)
+                ).join("\n\n")
               : "Google Drive'da listelenecek dosya bulunamadı.";
           } else if (integrationRoute === "calendar") {
             const events = Array.isArray(result.items) ? result.items.slice(0, 10) : [];
             responseText = events.length
-              ? "Google Takvim etkinlikleri:\\n\\n" + events.map((event, index) =>
+              ? "Google Takvim etkinlikleri:\n\n" + events.map((event, index) =>
                   (index + 1) + ". **" + safeText(event.summary || "Başlıksız etkinlik", 180) + "**" +
-                  "\\n   Başlangıç: " + safeText(event.start?.dateTime || event.start?.date || "Belirtilmemiş", 100) +
-                  "\\n   Bitiş: " + safeText(event.end?.dateTime || event.end?.date || "Belirtilmemiş", 100)
-                ).join("\\n\\n")
+                  "\n   Başlangıç: " + safeText(event.start?.dateTime || event.start?.date || "Belirtilmemiş", 100) +
+                  "\n   Bitiş: " + safeText(event.end?.dateTime || event.end?.date || "Belirtilmemiş", 100)
+                ).join("\n\n")
               : "Google Takvim'de listelenecek etkinlik bulunamadı.";
           } else {
             const repos = Array.isArray(result) ? result.slice(0, 10) : [];
             responseText = repos.length
-              ? "GitHub hesabının herkese açık depoları:\\n\\n" + repos.map((repo, index) =>
+              ? "GitHub hesabının herkese açık depoları:\n\n" + repos.map((repo, index) =>
                   (index + 1) + ". **" + safeText(repo.full_name || repo.name || "Adsız depo", 180) + "**" +
-                  "\\n   Açıklama: " + safeText(repo.description || "Açıklama yok", 240) +
-                  "\\n   Dil: " + safeText(repo.language || "Belirtilmemiş", 80) +
-                  "\\n   URL: " + safeText(repo.html_url || "", 300)
-                ).join("\\n\\n")
+                  "\n   Açıklama: " + safeText(repo.description || "Açıklama yok", 240) +
+                  "\n   Dil: " + safeText(repo.language || "Belirtilmemiş", 80) +
+                  "\n   URL: " + safeText(repo.html_url || "", 300)
+                ).join("\n\n")
               : "GitHub hesabında herkese açık depo bulunamadı.";
           }
 
           return json({
             response: responseText +
-              "\\n\\n**Güvenlik:** Yalnızca okuma/listeleme işlemi yapıldı. Herhangi bir dosya, etkinlik veya depo değiştirilmedi."
+              "\n\n**Güvenlik:** Yalnızca okuma/listeleme işlemi yapıldı. Herhangi bir dosya, etkinlik veya depo değiştirilmedi."
           }, 200);
         } catch (error) {
           console.error("CONNECTED_SERVICE_READ_INTENT_FAILED", integrationRoute, String(error?.message || error));
