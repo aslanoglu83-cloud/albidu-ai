@@ -5,7 +5,7 @@ function mockFetch(handler){const calls=[];return {calls,fetch:async(url,init={}
 const ok=(body={ok:true})=>({ok:true,status:200,headers:{get:()=>null},text:async()=>JSON.stringify(body)});
 const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecrawl-key-123"}};
 const integrationUi=readFileSync(new URL("../ui.js",import.meta.url),"utf8");
-assert.match(integrationUi,/api\("integrations\\.invoke"/);
+assert.ok(integrationUi.includes('api("integrations.invoke"'));
 assert.match(integrationUi,/toolName:\s*"list_public_repositories"/);
 {
  const m=mockFetch(async url=>url==="https://api.github.com/user"?ok({login:"openai"}):ok({url}));
