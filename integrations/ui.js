@@ -535,6 +535,9 @@
     }
   }
 
+  // Expose the renderer to the main workspace router as a reliable fallback.
+  window.renderAlBiDuIntegrationWorkspace = renderIntegrationWorkspace;
+
   function install() {
     const nav = document.querySelector('[data-section="Eklentiler"]');
     if (nav) nav.addEventListener("click", event => {
