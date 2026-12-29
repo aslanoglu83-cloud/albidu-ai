@@ -11,7 +11,7 @@ const route = worker.slice(routeStart, routeEnd);
 
 assert.match(route, /provider_id === "google-workspace"/);
 assert.match(route, /item\.status === "connected"/);
-assert.match(route, /action: "integrations\\.invoke"/);
+assert.match(route, /action: "integrations\.invoke"/);
 assert.match(route, /invoke\("search_gmail",\s*\{\s*query: "in:anywhere",\s*limit: 3\s*\}\)/);
 assert.match(route, /invoke\("get_gmail_message",\s*\{\s*messageId: item\.id\s*\}\)/);
 assert.match(route, /header\("Subject"\)/);
