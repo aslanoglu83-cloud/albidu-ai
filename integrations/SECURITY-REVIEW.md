@@ -18,6 +18,12 @@ This checklist is mandatory before provisioning production OAuth secrets, connec
 - User-editable `user_metadata.role` is explicitly ignored for authorization; regression tests require `app_metadata.role` or the configured email fallback.
 - The active-task SQL trigger previously exempted a hard-coded email, which did not match the server-managed admin-role check. The source migration and task-limit test now use `auth.users.raw_app_meta_data->>'role' = 'admin'`. Additive migration `20261231143000_admin_role_task_limit.sql` was applied to the dedicated staging project on 2026-12-29. `supabase/tests/verify_task_limits.sql` passed: admin role is exempt, standard users are limited to three active tasks, and completion/cancellation reopens capacity. No production SQL was applied.
 
+## Persistent memory schema follow-up (2026-12-29)
+- Worker code reads and writes `public.user_memories` using the service-role REST client after validating the caller's Supabase Bearer token. The feature branch now includes additive migration `supabase/migrations/20261229170000_user_memories.sql`.
+- The migration defines the columns used by the Worker, a cascading FK to `auth.users`, unique `(user_id,memory_key)`, bounded/validated text fields, RLS, an explicit deny policy for `anon` and `authenticated`, and service-role-only table grants.
+- `supabase/tests/verify_user_memories_security.sql` checks the expected columns, cascade FK, unique constraint, RLS, deny policy and grants.
+- Neither migration nor verification SQL has been executed against staging or production at this point. Before applying, inspect the current staging table/catalog state to avoid masking an incompatible pre-existing table. Run the verification SQL after migration and record the exact PASS result. Do not apply to production as part of this PR work.
+
 ## Staging configuration
 Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never test with production credentials.
 - `INTEGRATION_ENCRYPTION_KEY`: 32 random bytes encoded as base64; store as a Worker secret.
