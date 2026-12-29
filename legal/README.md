@@ -26,3 +26,6 @@ Google OAuth Privacy Policy ve Terms of Service URL alanlarına yalnızca hukuki
 - https://aslanoglu83-cloud.github.io/albidu-ai/kullanim-kosullari.html
 
 Taslak sayfalar Google doğrulama gerekliliklerini karşıladığı veya kamuya açık üretim OAuth onayının hazır olduğu şeklinde sunulamaz.
+
+## Teknik veri akışı incelemesi
+- [DATA-FLOW-REVIEW.md](./DATA-FLOW-REVIEW.md): kaynak kodunda doğrulanan veri kategorileri, saklama katmanları, harici sağlayıcı akışları ve yayın engelleri. Bu iç teknik inceleme hukuki uygunluk görüşü değildir.
