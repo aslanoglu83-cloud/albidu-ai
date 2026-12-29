@@ -13,11 +13,11 @@ declare
 begin
   select id into v_admin_id
   from auth.users
-  where lower(email) = 'aslanoglu83@gmail.com'
+  where lower(coalesce(raw_app_meta_data->>'role', '')) = 'admin'
   limit 1;
 
   if v_admin_id is null then
-    raise exception 'TEST_SETUP_ERROR: Yönetici hesabı auth.users içinde bulunamadı.';
+    raise exception 'TEST_SETUP_ERROR: app_metadata.role=admin olan yönetici auth.users içinde bulunamadı.';
   end if;
 
   -- Yönetici hesabı için üçten fazla aktif görev oluşturulabilmeli.
@@ -30,7 +30,7 @@ begin
   -- bir standart hesap seçilir. Böyle bir hesap yoksa test PASS vermez.
   select u.id into v_regular_id
   from auth.users u
-  where lower(coalesce(u.email, '')) <> 'aslanoglu83@gmail.com'
+  where lower(coalesce(u.raw_app_meta_data->>'role', '')) <> 'admin'
     and not exists (
       select 1
       from public.user_tasks t
