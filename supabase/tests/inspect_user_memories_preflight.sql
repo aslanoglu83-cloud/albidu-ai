@@ -53,14 +53,8 @@ order by policyname;
 -- 5) Effective table privileges for relevant Supabase roles.
 select
   role_name,
-  has_table_privilege(role_name, 'public.user_memories', 'SELECT') as can_select,
-  has_table_privilege(role_name, 'public.user_memories', 'INSERT') as can_insert,
-  has_table_privilege(role_name, 'public.user_memories', 'UPDATE') as can_update,
-  has_table_privilege(role_name, 'public.user_memories', 'DELETE') as can_delete
+  has_table_privilege(role_name, to_regclass('public.user_memories'), 'SELECT') as can_select,
+  has_table_privilege(role_name, to_regclass('public.user_memories'), 'INSERT') as can_insert,
+  has_table_privilege(role_name, to_regclass('public.user_memories'), 'UPDATE') as can_update,
+  has_table_privilege(role_name, to_regclass('public.user_memories'), 'DELETE') as can_delete
 from (values ('anon'), ('authenticated'), ('service_role')) as roles(role_name);
-
--- 6) Migration history, if Supabase migration tracking is accessible.
-select version
-from supabase_migrations.schema_migrations
-where version = '20261229170000'
-order by version;
