@@ -72,3 +72,6 @@ jobs:
 
       - name: Test research intent routing
         run: node worker/scripts/test-research-routing.mjs
+
+      - name: Test Gmail metadata-only chat routing
+        run: node worker/scripts/test-gmail-metadata-routing.mjs
