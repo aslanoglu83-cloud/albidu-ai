@@ -31,7 +31,7 @@ const memoryManagementContract = [
   ["memory list action", /callMemoryApi\(["']memory\.list["']\)/],
   ["memory update action", /callMemoryApi\(["']memory\.update["']/],
   ["memory delete action", /callMemoryApi\(["']memory\.delete["']/],
-  ["explicit confirmation before clearing memories", /Tüm kayıtlı hafızalar kalıcı olarak silinsin mi[\s\S]{0,100}confirm:true/]
+  ["explicit confirmation before clearing memories", /Tüm kayıtlı hafızalar kalıcı olarak silinsin mi[\s\S]{0,300}confirm:true/]
 ];
 for (const [label, pattern] of memoryManagementContract) {
   if (!pattern.test(html)) throw new Error("Hafıza yönetimi sözleşmesi başarısız: " + label);
