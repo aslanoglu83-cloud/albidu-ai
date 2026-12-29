@@ -994,6 +994,67 @@ Kurallar:
       }
 
       // --------------------------------------------------------
+      // 4. BİLDİRİM SİLME API
+      // Yalnızca doğrulanmış oturum sahibinin bildirimleri silinebilir.
+      // --------------------------------------------------------
+      const notificationAction = safeText(body.action, 60);
+      if (notificationAction === "notifications.delete" || notificationAction === "notifications.clear") {
+        const notificationUrl = new URL(`${env.SUPABASE_URL}/rest/v1/user_notifications`);
+        const notificationHeaders = {
+          ...supabaseHeaders,
+          Prefer: "return=representation"
+        };
+        const notificationId = safeText(body.id, 50);
+        if (notificationAction === "notifications.delete") {
+          if (!/^[0-9a-f-]{36}$/i.test(notificationId)) {
+            return json({ error: "Geçersiz bildirim kimliği." }, 400);
+          }
+          notificationUrl.search = new URLSearchParams({
+            id: `eq.${notificationId}`,
+            user_id: `eq.${authenticatedUser.id}`
+          }).toString();
+        } else {
+          if (body.confirm !== true) {
+            return json({ error: "Tüm bildirimleri silmek için confirm: true gereklidir." }, 400);
+          }
+          notificationUrl.search = new URLSearchParams({
+            user_id: `eq.${authenticatedUser.id}`
+          }).toString();
+        }
+        let notificationResponse;
+        try {
+          notificationResponse = await fetch(notificationUrl.toString(), {
+            method: "DELETE",
+            headers: notificationHeaders,
+            signal: AbortSignal.timeout(12000)
+          });
+        } catch (error) {
+          console.error("NOTIFICATION_DELETE_ERROR", String(error?.message || error));
+          return json({ error: "Bildirim silme servisine şu anda ulaşılamıyor." }, 503);
+        }
+        if (!notificationResponse.ok) {
+          const detail = await notificationResponse.text();
+          console.error("NOTIFICATION_DELETE_ERROR", notificationResponse.status, detail.slice(0, 300));
+          return json({ error: "Bildirimler silinemedi." }, notificationResponse.status);
+        }
+        let deletedRows = [];
+        const deletedText = await notificationResponse.text();
+        try { deletedRows = deletedText.trim() ? JSON.parse(deletedText) : []; } catch {
+          return json({ error: "Silme sonucu doğrulanamadı." }, 502);
+        }
+        if (!Array.isArray(deletedRows)) {
+          return json({ error: "Silme sonucu doğrulanamadı." }, 502);
+        }
+        if (notificationAction === "notifications.delete" && deletedRows.length !== 1) {
+          return json({ error: "Bildirim bulunamadı veya silinemedi." }, 404);
+        }
+        return json({
+          success: true,
+          deletedCount: deletedRows.length
+        });
+      }
+
+      // --------------------------------------------------------
       // 4. NORMAL SOHBET İÇİN AI BAĞLANTISI
       // Hafıza yönetimi bu kontrolden önce tamamlanır.
       // --------------------------------------------------------
