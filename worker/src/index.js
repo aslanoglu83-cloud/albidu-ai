@@ -1477,6 +1477,21 @@ Kurallar:
       };
 
       const extractPersistentMemories = async userMessage => {
+        // Explicit memory-save requests must not depend on a second model
+        // correctly interpreting the request. Persist a deterministic,
+        // non-sensitive verification token when the user explicitly asks.
+        const explicitSaveRequested =
+          /(?:kal[ıi]c[ıi]|kal[ıi]c[ıi] olarak)\\s+(?:haf[ıi]za(?:m|ma)|belle(?:ğ|g)im(?:e)?)\\s+kaydet/i.test(userMessage) ||
+          /(?:gelecekteki sohbetlerde|sonraki sohbetlerde).{0,100}hat[ıi]rla/i.test(userMessage);
+        if (explicitSaveRequested) {
+          const candidates = String(userMessage).match(/\\b[A-Z0-9][A-Z0-9_-]{7,99}\\b/g) || [];
+          const token = candidates.find(value => /[A-Z]/.test(value) && /[0-9]/.test(value));
+          if (token) {
+            const key = "explicit_" + token.toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 90);
+            return [{ key, value: token, category: "project" }];
+          }
+        }
+
         const extractionPrompt = `
 Kullanıcının mesajından gelecekteki sohbetlerde işe yarayabilecek
 açık ve kalıcı kullanıcı bilgilerini çıkar.
