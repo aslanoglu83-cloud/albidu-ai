@@ -36,7 +36,7 @@ The four additive SQL migrations listed in `STAGING-SETUP.md` have been applied 
 ## First executable adapters
 The initial provider adapter layer now includes:
 - Google Workspace: profile, Gmail message search/metadata, Drive file metadata and Calendar event listing (read-only OAuth scopes).
-- GitHub: repository metadata, issues, pull requests and Actions run listing.
+- GitHub: public repository metadata, issues, pull requests and Actions run listing; private repositories are not accessible.
 - Slack: workspace auth check, public channel listing and authorized channel history reads; no `users:read` or message-write scope.
 - Supabase: Management API project listing and project metadata (no SQL execution or database writes).
 - Cloudflare: account and Worker script listing.
