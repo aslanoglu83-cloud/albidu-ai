@@ -14,6 +14,18 @@ if (!/^\s*<!doctype html>/i.test(html)) {
   throw new Error("index.html: HTML5 doctype bulunamadı.");
 }
 
+const conversationDeleteContract = [
+  ["delete action", /async function deleteConversation\\(conversationId\\)/],
+  ["explicit confirmation", /window\\.confirm\\(["'][^"']*kalıcı olarak silinsin mi/],
+  ["owner-scoped deletion", /\\.from\\(["']conversations["']\\)[\\s\\S]{0,180}\\.delete\\(\\)[\\s\\S]{0,180}\\.eq\\(["']user_id["'], ownerId\\)/],
+  ["deleted row verification", /data\\.some\\(item => item\\.id === conversationId\\)/],
+  ["pinned item cleanup", /pinned\\.filter\\(id => id !== conversationId\\)/],
+  ["active conversation reset", /activeConversationId === conversationId[\\s\\S]{0,260}rememberActiveConversation\\(["']__new__["']\\)/]
+];
+for (const [label, pattern] of conversationDeleteContract) {
+  if (!pattern.test(html)) throw new Error("Sohbet silme güvenlik sözleşmesi başarısız: " + label);
+}
+
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(m => m[1]);
 const seen = new Set();
 const duplicates = new Set();
