@@ -69,11 +69,11 @@ For a newly created staging project, all four migrations listed above must first
 8. Verify no token, verifier, authorization code, MCP session identifier or private provider payload enters browser storage, frontend responses or logs.
 9. Record all remaining results in `integrations/SECURITY-REVIEW.md`.
 
-The successful staging migration and RLS checks do not constitute approval to alter production, provision production secrets, connect personal accounts, merge the PR or deploy.
+The successful staging migration and RLS checks do not constitute approval to alter production, provision production secrets, merge the PR or deploy.
 
-Do not connect personal accounts until all applicable staging tests pass. The RLS harness passing alone is not sufficient. Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
+One GitHub account is connected to staging solely to verify OAuth authorization, token exchange and provider identity. This does not authorize connecting additional personal accounts; do not connect further accounts until all applicable staging tests pass. The RLS harness passing alone is not sufficient.
 
-Do not connect personal accounts until staging tests pass. Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
+Do not merge, apply production SQL or deploy production Worker/frontend as part of this staging exercise.
 ## Two-user RLS test harness
 
 The repository includes `integrations/scripts/test-staging-rls.mjs`. It creates two temporary confirmed test users and one temporary connection in the configured project, verifies user isolation and denied client mutations/secret reads, then deletes the fixtures in a `finally` cleanup block. It also checks that User B cannot read User A's MCP connection or tool grant.
