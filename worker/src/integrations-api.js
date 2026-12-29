@@ -1,5 +1,6 @@
 import { INTEGRATION_CATALOG } from "../../integrations/src/catalog.mjs";
 import { OAUTH_PROVIDERS, buildAuthorizationUrl } from "../../integrations/src/oauth-providers.mjs";
+import { permissionsFromOAuthScopes } from "../../integrations/src/oauth-permissions.mjs";
 import { createOAuthTransaction, assertAllowedRedirect, assertCallbackOriginMatches, assertOAuthIssuer, assertGrantedScopes, readOAuthCallbackParams } from "../../integrations/src/oauth-security.mjs";
 import { exchangeOAuthCode } from "../../integrations/src/oauth-broker.mjs";
 import { encryptCredential, decryptCredential } from "../../integrations/src/credential-vault.mjs";
@@ -139,29 +140,6 @@ async function recordAudit(env, row) {
     throw new Error("Integration audit could not be persisted; action was blocked.");
   }
 }
-function permissionsFromScopes(providerId, scopes) {
-  const granted = new Set();
-  if (providerId === "google-workspace") {
-    if (scopes.includes("openid") || scopes.includes("profile") || scopes.includes("email")) granted.add("profile.read");
-    if (scopes.includes("https://www.googleapis.com/auth/gmail.readonly")) granted.add("gmail.read");
-    if (scopes.includes("https://www.googleapis.com/auth/drive.metadata.readonly")) granted.add("drive.files.read");
-    if (scopes.includes("https://www.googleapis.com/auth/calendar.events.readonly")) granted.add("calendar.read");
-  } else if (providerId === "github") {
-    if (scopes.includes("read:user")) {
-      granted.add("profile.read");
-      // Public repository endpoints are public data; private repository access
-      // requires a separately installed, fine-grained GitHub App.
-      granted.add("repo.read.public");
-      granted.add("actions.read.public");
-    }
-  } else if (providerId === "slack") {
-    if (scopes.includes("users:read")) granted.add("workspace.read");
-    if (scopes.includes("channels:read")) granted.add("channels.read");
-    if (scopes.includes("channels:history") || scopes.includes("groups:history")) granted.add("messages.read");
-  }
-  return [...granted];
-}
-
 async function verifyProviderToken(providerId, accessToken) {
   const endpoints = {
     "google-workspace": "https://www.googleapis.com/oauth2/v3/userinfo",
@@ -207,7 +185,7 @@ async function saveConnectedTokens({ env, userId, providerId, tokens }) {
   const name = identity.displayName || PROVIDER_NAMES[providerId];
   const scopes = tokens.scope || [];
   assertGrantedScopes(OAUTH_PROVIDERS[providerId].scopes, scopes);
-  const permissions = permissionsFromScopes(providerId, scopes);
+  const permissions = permissionsFromOAuthScopes(providerId, scopes);
   if (!permissions.length) throw new Error("Provider granted no supported AlBiDu capabilities.");
   const connection = {
     id: connectionId,
