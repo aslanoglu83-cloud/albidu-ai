@@ -17,7 +17,7 @@ export const OAUTH_PROVIDERS = Object.freeze({
  slack: {
   authorizationEndpoint:"https://slack.com/oauth/v2/authorize",
   tokenEndpoint:"https://slack.com/api/oauth.v2.access",
-  scopes:["users:read","channels:read","channels:history","groups:history"],
+  scopes:["channels:read","channels:history","groups:history"],
   pkce:"S256"
  },
  dropbox: {
