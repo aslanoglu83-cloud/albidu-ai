@@ -1030,11 +1030,11 @@ Kurallar:
       // şifre çözme, rate-limit ve audit kontrolleri korunur.
       // --------------------------------------------------------
       const gmailMetadataIntent =
-        /\\b(gmail|e-?posta|eposta)\\b/i.test(userIntentMessage || message) &&
-        /\\b(son|en\\s+son|son\\s+gelen)\\b/i.test(userIntentMessage || message) &&
-        /\\b(e-?posta|eposta|mesaj|mail)\\b/i.test(userIntentMessage || message) &&
-        /\\b(listele|göster|getir|sırala|özetle)\\b/i.test(userIntentMessage || message) &&
-        !/\\b(gönder|sil|taşı|arşivle|yanıtla|ilet|okundu)\\b/i.test(userIntentMessage || message);
+        /\b(gmail|e-?posta|eposta)\b/i.test(userIntentMessage || message) &&
+        /\b(son|en\s+son|son\s+gelen)\b/i.test(userIntentMessage || message) &&
+        /\b(e-?posta|eposta|mesaj|mail)\b/i.test(userIntentMessage || message) &&
+        /\b(listele|göster|getir|sırala|özetle)\b/i.test(userIntentMessage || message) &&
+        !/\b(gönder|sil|taşı|arşivle|yanıtla|ilet|okundu)\b/i.test(userIntentMessage || message);
 
       if (gmailMetadataIntent) {
         try {
