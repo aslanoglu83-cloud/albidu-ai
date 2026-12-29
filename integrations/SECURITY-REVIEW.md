@@ -14,6 +14,7 @@ This checklist is mandatory before provisioning production OAuth secrets, connec
 - The staging Worker has a dedicated `INTEGRATION_RATE_LIMITER` binding configured. This removes the missing-binding fail-closed condition, but does not by itself prove live provider tool invocation, rate-limit behavior or audit persistence.
 - The current staging Worker settings view does not show an `ADMIN_EMAIL` variable. The Worker now authorizes admin-only actions from server-managed Supabase `app_metadata.role === "admin"`; an exact `ADMIN_EMAIL` match remains a fallback. The frontend quota display uses the same server-managed role. A live admin-endpoint check is still required.
 - A lightweight scan of the current public repository snapshot found no common GitHub, Slack, Google API, Stripe or Supabase token patterns and no PEM private-key markers. This is a pattern-based check, not a replacement for GitHub secret scanning or provider-side credential rotation.
+- A second scan decoded JWT-shaped strings in the repository snapshot and found no payloads with `service_role`, `supabase_admin` or `admin` roles. This does not scan Git history or replace provider-side secret scanning.
 - User-editable `user_metadata.role` is explicitly ignored for authorization; regression tests require `app_metadata.role` or the configured email fallback.
 
 ## Staging configuration
