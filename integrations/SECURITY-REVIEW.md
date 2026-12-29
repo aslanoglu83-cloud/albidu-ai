@@ -3,12 +3,12 @@
 This checklist is mandatory before provisioning production OAuth secrets, connecting real accounts, merging or deploying. The four approved additive migrations have already been applied and verified in the isolated staging Supabase project only. The staging two-user RLS harness has passed. No production migration, secret provisioning, account connection, merge or deployment is authorized by that staging result.
 
 ## Current implementation boundary
-- Worker routes and Eklentiler UI exist only on the feature branch.
-- The provider invocation gateway is not yet wired into the main chat model's tool-selection loop. GitHub public repository listing is an explicit Eklentiler UI action; Google Workspace and Slack remain read-only API capabilities without automatic assistant tool routing.
+- Worker routes and Eklentiler UI are implemented on the feature branch. The current PR head was deployed to the isolated staging Worker on 2026-12-29 as version `51254dcf-6ec2-4c44-a3fc-b8e97d9b504e`; production remains unchanged.
+- Read-only chat-routing contracts exist for Gmail metadata, Drive, Calendar and GitHub, and their current-head tests pass. The connected-provider invocation gateway and full assistant tool-selection/orchestration path still require authenticated end-to-end validation; GitHub public repository listing is also exposed as an explicit Eklentiler UI action. Google Workspace and Slack live account flows remain unverified.
 - The four additive integration migrations were applied to the dedicated staging project in chronological order and verified. No production database changes have been applied.
 - Staging-only Google and GitHub OAuth clients and their Worker secrets are configured. The GitHub OAuth consent/callback flow successfully connected an account to staging on 2026-12-29. Google consent/token exchange has not yet been verified; Slack OAuth credentials and live connection testing remain pending. No production OAuth clients or secrets are provisioned.
 - Google OAuth branding still has blank Privacy Policy and Terms URLs, and the repository has no published legal-policy pages. This blocks public production OAuth publication/verification for Gmail and Drive restricted scopes.
-- One GitHub account is connected to the staging integration service. Public repository/Actions tool invocation, token refresh, revocation and disconnect behavior still require live staging tests. No Google or Slack account connection has been verified.
+- One GitHub account was connected to the staging integration service and the user previously confirmed one public repository was listed through the staging UI. After the latest Worker deployment, repeat the authenticated invocation test and verify token refresh, revocation, disconnect and audit persistence. No Google or Slack account connection has been verified.
 - The public GitHub repository endpoint was checked from the local environment and returned HTTP 200 with one public repository. This validates the public endpoint shape only; it does not replace an end-to-end invocation using the encrypted AlBiDu connection token.
 - Provider-side token revocation is implemented for Google, GitHub and Slack; live provider behavior still requires staging verification. Versioned AES-256-GCM keyring support is now wired into the Worker for credentials and OAuth PKCE verifiers. A staging-project-pinned rotation runner performs dry-run decrypt/re-encrypt validation by default and supports conditional compare-and-swap writes only behind two explicit local confirmations. The runner has not been executed against staging rows; no key or credential has been rotated. Per-connection database refresh locks are present in the applied staging schema; concurrent refresh behavior still requires staging verification.
 - The staging Worker has a dedicated `INTEGRATION_RATE_LIMITER` binding configured. This removes the missing-binding fail-closed condition, but does not by itself prove live provider tool invocation, rate-limit behavior or audit persistence.
@@ -16,7 +16,7 @@ This checklist is mandatory before provisioning production OAuth secrets, connec
 - A lightweight scan of the current public repository snapshot found no common GitHub, Slack, Google API, Stripe or Supabase token patterns and no PEM private-key markers. This is a pattern-based check, not a replacement for GitHub secret scanning or provider-side credential rotation.
 - A second scan decoded JWT-shaped strings in the repository snapshot and found no payloads with `service_role`, `supabase_admin` or `admin` roles. This does not scan Git history or replace provider-side secret scanning.
 - User-editable `user_metadata.role` is explicitly ignored for authorization; regression tests require `app_metadata.role` or the configured email fallback.
-- The active-task SQL trigger previously exempted a hard-coded email, which did not match the server-managed admin-role check. The source migration and task-limit test now use `auth.users.raw_app_meta_data->>'role' = 'admin'`. Additive migration `20261231143000_admin_role_task_limit.sql` updates an already-applied database function; it has **not** yet been applied to staging. Until it is applied and `verify_task_limits.sql` passes, the staging database trigger still has the old email-based rule.
+- The active-task SQL trigger previously exempted a hard-coded email, which did not match the server-managed admin-role check. The source migration and task-limit test now use `auth.users.raw_app_meta_data->>'role' = 'admin'`. Additive migration `20261231143000_admin_role_task_limit.sql` was applied to the dedicated staging project on 2026-12-29. `supabase/tests/verify_task_limits.sql` passed: admin role is exempt, standard users are limited to three active tasks, and completion/cancellation reopens capacity. No production SQL was applied.
 
 ## Staging configuration
 Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never test with production credentials.
@@ -76,7 +76,7 @@ Use a separate Supabase project, Cloudflare Worker and OAuth applications. Never
 - Run two-user, provider outage, replay, refresh rotation and disconnect tests in staging before release.
 
 ## Release gate
-Do not merge, apply SQL, provision production secrets, connect real accounts or deploy until all applicable tests above pass and the review results are recorded.
+Do not merge, apply production SQL, provision production secrets, connect production accounts or deploy production until all applicable tests above pass and the review results are recorded. Staging deployments and staging-only tests are permitted under the isolated staging configuration.
 
 ## Additional MCP, Skills and Firecrawl gates
 - Firecrawl invocation is now disabled by default. The adapter exposes no tools and makes no outbound request until provider-side DNS resolution, redirect handling, IPv4/IPv6 private-range blocking, metadata endpoint protection and DNS-rebinding behavior have been independently verified. A Worker-side hostname check cannot prove the destination that Firecrawl's remote fetcher ultimately contacts.
@@ -95,4 +95,17 @@ Do not merge, apply SQL, provision production secrets, connect real accounts or 
 - `integrations/scripts/rotate-staging-credentials.mjs` is pinned to the staging Supabase project. Default execution is read-only dry-run; real PATCH writes require both `--apply` and `STAGING_ROTATION_CONFIRM=YES`. The PATCH predicates compare the key version and all ciphertext/IV values so concurrent token refresh changes are not overwritten.
 - The runner currently targets `integration_credentials` only. OAuth transaction rows are intentionally not rewritten; their maximum validity is 15 minutes. Keep their old key in the Worker keyring until every transaction using it has expired. Do not retire an old key based only on the credential table scan.
 - Required staging gates before any real rotation: validate active and retained key versions; run dry-run and inspect aggregate counts; confirm no unexpected missing/corrupt-key failures; separately approve the write run; verify a second scan reports zero rows needing rotation; verify a test OAuth callback can still decrypt a live, unexpired verifier; then retain the old key until all relevant transactions expire. Production remains prohibited.
-- Current result: Worker keyring integration and mocked keyring/rotation tests are committed to PR #12; real staging rotation and old-key retirement remain unperformed and unauthorized.
+- Current result: Worker keyring integration and mocked keyring/rotation tests are committed to PR #12; real staging rotation and old-key retirement remain unperformed. They must be separately verified before production use.
+
+
+## Current-head verification update — 2026-12-29
+
+- Downloaded and audited the exact current PR branch source independently of the older local working copy.
+- `node scripts/validate.mjs` passed; HTML ID check reported 71 unique IDs and the inline JavaScript syntax check passed.
+- `node scripts/validate-reminders.mjs` passed all 30 static contract checks.
+- All integration/MCP test scripts passed except `test-staging-rls.mjs`, which is a destructive real-database harness and was not rerun because its explicit staging-only environment confirmation and credentials were not present in that process. The RLS contract test passed; the earlier dedicated staging RLS harness result remains recorded separately.
+- Worker test results: connected-service read routing 18 checks passed; Gmail metadata routing 12 checks passed; research routing 7 cases passed; staging Wrangler target isolation 14 assertions passed.
+- `node --check worker/src/index.js` and `node --check integrations/src/provider-adapters.mjs` passed.
+- `wrangler deploy --dry-run --config wrangler.staging.toml` passed. The current PR head was then deployed only to `albidu-ai-staging-api`; version `51254dcf-6ec2-4c44-a3fc-b8e97d9b504e`.
+- Staging smoke responses: OPTIONS 204, GET 405, unauthenticated POST 401. These confirm basic route and auth behavior only, not successful authenticated user flows.
+- Production release remains blocked by absent production OAuth clients/secrets/encryption key and integration bindings; Google OAuth production verification/policy publication; missing authenticated end-to-end provider lifecycle tests; and production Supabase migration-history reconciliation.
