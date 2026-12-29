@@ -117,7 +117,7 @@ export function createGoogleWorkspaceAdapter(options={}) {
    if(toolName==="search_gmail") { const q=String(input.query||"").trim(); if(!q||q.length>300) throw new Error("A Gmail search query (1–300 characters) is required."); return request("https://gmail.googleapis.com/gmail/v1/users/me/messages?q="+encodeURIComponent(q)+"&maxResults="+safeLimit(input.limit,20,100),{headers}); }
    if(toolName==="get_gmail_message") { const id=String(input.messageId||""); if(!/^[A-Za-z0-9_-]{5,200}$/.test(id)) throw new Error("Invalid Gmail message identifier."); return request("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+encodeURIComponent(id)+"?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date",{headers}); }
    if(toolName==="list_drive_files") return request("https://www.googleapis.com/drive/v3/files?pageSize="+safeLimit(input.limit,20,100)+"&orderBy=modifiedTime desc&fields=files(id,name,mimeType,modifiedTime,webViewLink)",{headers});
-   if(toolName==="list_calendar_events") return request("https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults="+safeLimit(input.limit,20,100)+"&singleEvents=true&orderBy=startTime",{headers});
+   if(toolName==="list_calendar_events") { const timeMin=typeof input.timeMin==="string"&&input.timeMin.length<=40?input.timeMin:new Date().toISOString(); const parsed=Date.parse(timeMin); if(!Number.isFinite(parsed)) throw new Error("Invalid calendar timeMin."); return request("https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin="+encodeURIComponent(new Date(parsed).toISOString())+"&maxResults="+safeLimit(input.limit,20,100)+"&singleEvents=true&orderBy=startTime",{headers}); }
    throw new Error("Unsupported Google Workspace tool.");
   }
  });
