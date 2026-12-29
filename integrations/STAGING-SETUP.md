@@ -128,3 +128,12 @@ The repository root `wrangler.toml` names the Worker `albidu-ai-api`, which is t
 ## Automatic deployment status
 
 The repository's `.github/workflows/deploy-worker.yml` is `workflow_dispatch` only and targets the root `wrangler.toml`, which names the production Worker. Deployment is additionally gated by the `CLOUDFLARE_DEPLOY_ENABLED` Actions variable. There is no verified staging deployment workflow/configuration yet. The documented production Worker source has historically not been confirmed as an exact copy of the live Worker; do not enable or dispatch the production workflow as part of this staging task.
+## Current provider readiness snapshot
+
+- **GitHub:** one staging account is connected successfully after rotating the staging Client Secret. The public-repository listing adapter and Eklentiler action are committed to the feature branch but are not yet deployed to the staging Worker.
+- **Google Workspace:** OAuth web client, test user, callback and Worker secret entries are configured. Consent, token exchange and profile verification have not yet been tested.
+- **Slack:** no Slack OAuth client credentials are present on the staging Worker; the account cannot be connected until the Slack app is created/configured.
+- **Dropbox:** metadata-only adapter and minimal scopes are defined in code, but no Dropbox OAuth client is configured and no account is connected.
+- **Supabase and Cloudflare:** read-only metadata adapters are implemented; their provider API credentials are not configured.
+- **Firecrawl:** deliberately disabled pending SSRF/egress security validation.
+- **PubMed:** public NCBI search/fetch adapter is available without an account connection.
