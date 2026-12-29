@@ -3,6 +3,13 @@ import vm from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
 
+const stagingConfigTag = '<script src="integrations/staging-config.js"></script>';
+const stagingConfigPosition = html.indexOf(stagingConfigTag);
+const appConfigPosition = html.indexOf("const ALBIDU_CONFIG = window.ALBIDU_CONFIG || {};");
+if (stagingConfigPosition < 0 || appConfigPosition < 0 || stagingConfigPosition > appConfigPosition) {
+  throw new Error("index.html: isteğe bağlı staging-config.js, uygulama yapılandırmasından önce yüklenmelidir.");
+}
+
 if (!/^\s*<!doctype html>/i.test(html)) {
   throw new Error("index.html: HTML5 doctype bulunamadı.");
 }
