@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {INTEGRATION_CATALOG,getIntegration,listIntegrations} from "../src/catalog.mjs";
-import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect,assertCallbackOriginMatches,assertGrantedScopes,readOAuthCallbackParams} from "../src/oauth-security.mjs";
+import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect,assertCallbackOriginMatches,assertOAuthIssuer,assertGrantedScopes,readOAuthCallbackParams} from "../src/oauth-security.mjs";
 import {evaluatePermissions,assertSafeToolInvocation} from "../src/permission-policy.mjs";
 import {AdapterRegistry} from "../src/adapter-registry.mjs";
 import {OAUTH_PROVIDERS,MANUAL_CREDENTIAL_PROVIDERS,buildAuthorizationUrl} from "../src/oauth-providers.mjs";
@@ -69,6 +69,13 @@ assert.equal(callbackParams.ok,true);
 assert.equal(readOAuthCallbackParams("https://worker.example/integrations/oauth/callback?code=x&code=y&state=sssssssssssssssssssssssssssssssssssssssssss").reason,"invalid_callback");
 assert.equal(readOAuthCallbackParams("https://worker.example/integrations/oauth/callback?error=access_denied&state=sssssssssssssssssssssssssssssssssssssssssss").reason,"provider_denied");
 assert.equal(readOAuthCallbackParams("https://worker.example/integrations/oauth/callback?code=auth-code-123").reason,"invalid_callback");
+assert.equal(assertOAuthIssuer("github","https://github.com/login/oauth"),true);
+assert.equal(assertOAuthIssuer("github",null),true);
+assert.throws(()=>assertOAuthIssuer("github","https://attacker.example"),/issuer/);
+const githubIssuerCallback=readOAuthCallbackParams("https://worker.example/integrations/oauth/callback?code=auth-code-123&state=sssssssssssssssssssssssssssssssssssssssssss&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth");
+assert.equal(githubIssuerCallback.ok,true);
+assert.equal(githubIssuerCallback.issuer,"https://github.com/login/oauth");
+assert.equal(readOAuthCallbackParams("https://worker.example/integrations/oauth/callback?code=auth-code-123&state=sssssssssssssssssssssssssssssssssssssssssss&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth&iss=https%3A%2F%2Fattacker.example").reason,"invalid_callback");
 const p=evaluatePermissions({requested:["repo.read.public","repo.contents.write"],granted:["repo.read.public","repo.contents.write"]});
 assert.deepEqual(p.allowed,["repo.read.public"]); assert.equal(p.requiresConfirmation,true);
 
