@@ -2,10 +2,10 @@
 export const INTEGRATION_CATALOG_VERSION = 1;
 const item = (id,name,category,auth,status,description,permissions=[]) => ({id,name,category,auth,status,description,permissions});
 export const INTEGRATION_CATALOG = Object.freeze([
-item("google-workspace","Google Workspace","productivity","oauth2","planned","Gmail, Drive, Docs, Sheets and Calendar.",["identity.read","gmail.messages.read","drive.metadata.read","calendar.events.read"]),
-item("slack","Slack","communication","oauth2","planned","Search messages and work with authorized channels.",["users.read","channels.read","channels.history.read"]),
-item("supabase","Supabase","development","oauth2_or_pat","planned","Project metadata, schema inspection and explicitly approved database operations.",["projects.read","project.metadata.read"]),
-item("github","GitHub","development","oauth2_or_app","planned","Public repository metadata, issues, pull requests and Actions; private repositories require a separately installed fine-grained GitHub App.",["user.read","repositories.public.read","actions.public.read","issues.public.read","pull_requests.public.read"]),
+item("google-workspace","Google Workspace","productivity","oauth2","planned","Gmail, Drive, Docs, Sheets and Calendar.",["profile.read","gmail.read","drive.files.read","calendar.read"]),
+item("slack","Slack","communication","oauth2","planned","Search messages and work with authorized channels.",["workspace.read","channels.read","messages.read"]),
+item("supabase","Supabase","development","oauth2_or_pat","planned","Project metadata, schema inspection and explicitly approved database operations.",["projects.read"]),
+item("github","GitHub","development","oauth2_or_app","planned","Public repository metadata, issues, pull requests and Actions; private repositories require a separately installed fine-grained GitHub App.",["profile.read","repo.read.public","actions.read.public"]),
 item("cloudflare","Cloudflare","development","oauth2_or_api_token","planned","Workers, deployments, DNS and observability.",["accounts.read","workers.read"]),
 item("firecrawl","Firecrawl","research","api_key","planned","Web crawling and page extraction; credentials stay server-side.",[]),
 item("pubmed","PubMed","research","public","available","Public biomedical literature search through NCBI E-utilities.",["literature.search","literature.record.read"]),
