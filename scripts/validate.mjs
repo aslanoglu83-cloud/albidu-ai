@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
+const workerSource = readFileSync("worker/src/index.js", "utf8");
 
 const stagingConfigTag = '<script src="integrations/staging-config.js"></script>';
 const stagingConfigPosition = html.indexOf(stagingConfigTag);
@@ -46,7 +47,7 @@ const notificationDeleteContract = [
   ["frontend exposes confirmed bulk delete", /notifications\.clear[\s\S]{0,100}confirm:true/]
 ];
 for (const [label, pattern] of notificationDeleteContract) {
-  if (!pattern.test(worker + "\n" + html)) throw new Error("Bildirim silme sözleşmesi başarısız: " + label);
+  if (!pattern.test(workerSource + "\n" + html)) throw new Error("Bildirim silme sözleşmesi başarısız: " + label);
 }
 
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(m => m[1]);
