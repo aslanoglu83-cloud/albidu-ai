@@ -7,6 +7,9 @@ const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecra
 const integrationUi=readFileSync(new URL("../ui.js",import.meta.url),"utf8");
 assert.ok(integrationUi.includes('api("integrations.invoke"'));
 assert.match(integrationUi,/toolName:\s*"list_public_repositories"/);
+assert.ok(integrationUi.includes("SSRF, DNS ve yönlendirme güvenlik kontrolleri"));
+assert.ok(integrationUi.includes("dış ağ çağrıları ve araç çalıştırma kapalı"));
+assert.ok(integrationUi.includes("dosya içeriği okuma, yükleme ve paylaşım kapalı"));
 {
  const m=mockFetch(async url=>url==="https://api.github.com/user"?ok({login:"openai"}):ok({url}));
  const a=createGitHubAdapter({fetchImpl:m.fetch});
