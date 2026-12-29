@@ -23,7 +23,7 @@ export const OAUTH_PROVIDERS = Object.freeze({
  dropbox: {
   authorizationEndpoint:"https://www.dropbox.com/oauth2/authorize",
   tokenEndpoint:"https://api.dropboxapi.com/oauth2/token",
-  scopes:["account_info.read","files.metadata.read","files.content.read"],
+  scopes:["account_info.read","files.metadata.read"],
   tokenAccessType:"offline", pkce:"S256"
  }
 });
