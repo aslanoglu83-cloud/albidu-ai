@@ -17,6 +17,7 @@ assert.equal(isAdminUser({email:"user@example.com",app_metadata:{role:"admin"}})
 assert.equal(isAdminUser({email:"Admin@Example.com",app_metadata:{}}, "admin@example.com"),true);
 assert.equal(isAdminUser({email:"user@example.com",app_metadata:{}}, "admin@example.com"),false);
 assert.equal(isAdminUser({email:"user@example.com",app_metadata:{}}, ""),false);
+assert.equal(isAdminUser({email:"user@example.com",user_metadata:{role:"admin"}}, ""),false);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
 assert.deepEqual(OAUTH_PROVIDERS.dropbox.scopes,["account_info.read","files.metadata.read"]);
