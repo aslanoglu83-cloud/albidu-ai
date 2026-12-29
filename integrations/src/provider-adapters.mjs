@@ -82,10 +82,19 @@ function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS
 export function createGitHubAdapter(options={}) {
  return makeAdapter({id:"github",...options,
   health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json"}});return {ok:false,connected:false,reason:"authorization_required"};},
-  discoverTools:async()=>["get_repository","list_issues","list_pull_requests","list_workflow_runs"],
+  discoverTools:async()=>["list_public_repositories","get_repository","list_issues","list_pull_requests","list_workflow_runs"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"GitHub");
    const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
+   if(toolName==="list_public_repositories") {
+    let login=String(input.username||"").trim();
+    if(!login) {
+     const profile=await request("https://api.github.com/user",{headers});
+     login=String(profile?.login||"");
+    }
+    if(!/^(?!-)(?!.*--)[A-Za-z0-9-]{1,39}(?<!-)$/.test(login)) throw new Error("Invalid GitHub username.");
+    return request("https://api.github.com/users/"+encodeURIComponent(login)+"/repos?type=owner&sort=updated&per_page="+safeLimit(input.limit,20,100),{headers});
+   }
    const owner=String(input.owner||""), repo=String(input.repo||"");
    if(!/^[A-Za-z0-9_.-]{1,100}$/.test(owner)||! /^[A-Za-z0-9_.-]{1,100}$/.test(repo)) throw new Error("Invalid GitHub repository identifier.");
    const root="https://api.github.com/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo);
