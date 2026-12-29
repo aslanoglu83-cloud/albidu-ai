@@ -123,3 +123,6 @@ The Google OAuth consent screen currently has no public Privacy Policy URL or Te
 ## Deployment safety finding
 
 The repository root `wrangler.toml` names the Worker `albidu-ai-api`, which is the production Worker. Do **not** run `wrangler deploy` from the repository root for this staging work. No verified dedicated `wrangler.staging.toml` is present yet. Before staging deployment, create and review a separate config targeting `albidu-ai-staging-api` and explicitly preserve its AI and both rate-limiter bindings; compare the complete binding list with the Cloudflare dashboard before deploying.
+## Automatic deployment status
+
+The repository's `.github/workflows/deploy-worker.yml` is `workflow_dispatch` only and targets the root `wrangler.toml`, which names the production Worker. Deployment is additionally gated by the `CLOUDFLARE_DEPLOY_ENABLED` Actions variable. There is no verified staging deployment workflow/configuration yet. The documented production Worker source has historically not been confirmed as an exact copy of the live Worker; do not enable or dispatch the production workflow as part of this staging task.
