@@ -69,3 +69,6 @@ jobs:
           else
             echo "Worker source not present; skipping Worker syntax check."
           fi
+
+      - name: Test research intent routing
+        run: node worker/scripts/test-research-routing.mjs
