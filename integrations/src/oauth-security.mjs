@@ -58,6 +58,14 @@ export function assertGrantedScopes(requestedScopes,grantedScopes) {
  return true;
 }
 
+export function assertOAuthIssuer(providerId,issuer) {
+ if(issuer==null||issuer==="") return true;
+ if(providerId==="github"&&issuer!=="https://github.com/login/oauth") {
+  throw new Error("OAuth issuer does not match the selected provider.");
+ }
+ return true;
+}
+
 export function readOAuthCallbackParams(requestUrl) {
  let url;
  try { url = new URL(requestUrl); }
@@ -70,10 +78,11 @@ export function readOAuthCallbackParams(requestUrl) {
  }
  const codes = url.searchParams.getAll("code");
  const states = url.searchParams.getAll("state");
- if (codes.length !== 1 || states.length !== 1) return { ok:false, reason:"invalid_callback" };
+ const issuers = url.searchParams.getAll("iss");
+ if (codes.length !== 1 || states.length !== 1 || issuers.length > 1) return { ok:false, reason:"invalid_callback" };
  const code = codes[0], state = states[0];
  if (code.length < 4 || code.length > 2048 || state.length < 32 || state.length > 128) {
   return { ok:false, reason:"invalid_callback" };
  }
- return { ok:true, code, state };
+ return { ok:true, code, state, issuer:issuers[0]||null };
 }
