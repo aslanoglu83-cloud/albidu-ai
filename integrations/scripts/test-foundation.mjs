@@ -8,11 +8,12 @@ import {createDefaultAdapterRegistry} from "../src/default-registry.mjs";
 import {encryptCredential,decryptCredential} from "../src/credential-vault.mjs";
 import {exchangeOAuthCode} from "../src/oauth-broker.mjs";
 import {revokeOAuthToken} from "../src/oauth-revocation.mjs";
-import {createIntegrationGateway,validateIntegrationInput} from "../src/integration-gateway.mjs";
+import {createIntegrationGateway,validateIntegrationInput,requiredPermission} from "../src/integration-gateway.mjs";
 import {readBoundedResponseText} from "../src/response-utils.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
+assert.equal(requiredPermission("github","list_public_repositories"),"repo.read.public");
 
 const catalogWritePermissions = INTEGRATION_CATALOG.flatMap(provider =>
  provider.permissions.filter(permission => /\.(?:write|run|dispatch|apply|manage|create|send|draft|invoke)$/.test(permission))
