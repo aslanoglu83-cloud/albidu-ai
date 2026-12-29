@@ -48,13 +48,24 @@ async function readBoundedResponse(response, maxBytes) {
   if(new TextEncoder().encode(text).byteLength > maxBytes) throw new Error("Provider response exceeded the configured size limit.");
   return text;
 }
-function parseProviderJson(text) {
+function parseProviderJson(text, {providerId="unknown",status=0,contentType=""}={}) {
   if(!text) return {};
   try {
     const value=JSON.parse(text);
-    if(!value || typeof value!=="object") throw new Error("invalid shape");
+    if(!value || (typeof value!=="object")) throw new Error("invalid shape");
     return value;
-  } catch { throw new Error("Provider returned an invalid JSON response."); }
+  } catch {
+    const trimmed=String(text).trimStart();
+    const bodyKind=/^</.test(trimmed) ? "html_or_xml" :
+      /^[{[]/.test(trimmed) ? "malformed_json" :
+      trimmed.length ? "plain_text_or_other" : "empty";
+    console.error("INTEGRATION_PROVIDER_INVALID_JSON", providerId,
+      Number.isInteger(status)?status:0,
+      String(contentType).slice(0,100),
+      new TextEncoder().encode(text).byteLength,
+      bodyKind);
+    throw new Error("Provider returned an invalid JSON response.");
+  }
 }
 function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS,maxResponseBytes=DEFAULT_MAX_RESPONSE_BYTES,health,discoverTools,invoke}) {
   if(typeof fetchImpl!=="function") throw new Error("Fetch implementation unavailable.");
@@ -66,14 +77,24 @@ function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS
     try{
       const response=await fetchImpl(url,{...init,signal:controller.signal});
       const text=await readBoundedResponse(response,responseLimit);
-      const data=parseProviderJson(text);
+      const contentType=response.headers?.get?.("content-type")||"";
       if(!response.ok){
+        let providerCode="unknown";
+        try {
+          const errorPayload=JSON.parse(text);
+          if(errorPayload&&typeof errorPayload==="object"&&!Array.isArray(errorPayload)){
+            const rawCode=errorPayload.code||errorPayload.error;
+            if(typeof rawCode==="string"&&/^[A-Za-z0-9_.-]{1,48}$/.test(rawCode)) providerCode=rawCode;
+          }
+        } catch {}
+        console.warn("INTEGRATION_PROVIDER_HTTP_ERROR",id,response.status,
+          contentType.slice(0,100),providerCode);
         const error=new Error(id+" provider returned HTTP "+response.status);
         error.status=response.status;
         error.retryAfter=response.headers?.get?.("retry-after")||null;
         throw error;
       }
-      return data;
+      return parseProviderJson(text,{providerId:id,status:response.status,contentType});
     }finally{clearTimeout(timer);}
   };
   return {id,health:()=>health(request),discoverTools:()=>discoverTools(),invoke:({toolName,input={},context})=>invoke({toolName,input,context,request})};
