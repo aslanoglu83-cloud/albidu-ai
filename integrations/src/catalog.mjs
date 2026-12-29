@@ -3,7 +3,7 @@ export const INTEGRATION_CATALOG_VERSION = 2;
 const item = (id,name,category,auth,status,description,permissions=[]) => ({id,name,category,auth,status,description,permissions});
 export const INTEGRATION_CATALOG = Object.freeze([
 item("google-workspace","Google Workspace","productivity","oauth2","planned","Gmail search and message metadata, Drive file metadata and Calendar event reading; writes are disabled.",["profile.read","gmail.read","drive.files.read","calendar.read"]),
-item("slack","Slack","communication","oauth2","planned","Workspace identity, channel listing and authorized channel history; message posting is disabled.",["workspace.read","channels.read","messages.read"]),
+item("slack","Slack","communication","oauth2","planned","Workspace identity, public channel listing and authorized channel history; message posting is disabled.",["workspace.read","channels.read","messages.read"]),
 item("supabase","Supabase","development","oauth2_or_pat","planned","Project metadata only; SQL and database writes are disabled.",["projects.read"]),
 item("github","GitHub","development","oauth2_or_app","planned","Public repository metadata, issues, pull requests and Actions; private repositories require a separately installed fine-grained GitHub App.",["profile.read","repo.read.public","actions.read.public"]),
 item("cloudflare","Cloudflare","development","oauth2_or_api_token","planned","Account and Worker inventory only; deployment and DNS changes are disabled.",["accounts.read","workers.read"]),
