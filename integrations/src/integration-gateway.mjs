@@ -3,7 +3,7 @@ import {assertSafeToolInvocation} from "./permission-policy.mjs";
 const TOOL_PERMISSIONS=Object.freeze({
  "google-workspace":{get_profile:"profile.read",search_gmail:"gmail.read",get_gmail_message:"gmail.read","list_drive_files":"drive.files.read","list_calendar_events":"calendar.read"},
  slack:{auth_test:"workspace.read",list_channels:"channels.read",read_channel_history:"messages.read"},
- github:{get_repository:"repo.read.public",list_issues:"repo.read.public",list_pull_requests:"repo.read.public",list_workflow_runs:"actions.read.public"},
+ github:{list_public_repositories:"repo.read.public",get_repository:"repo.read.public",list_issues:"repo.read.public",list_pull_requests:"repo.read.public",list_workflow_runs:"actions.read.public"},
  supabase:{list_projects:"projects.read",get_project:"projects.read"},
  cloudflare:{list_accounts:"accounts.read",list_workers:"workers.read"},
  dropbox:{get_current_account:"account.read",list_folder:"files.metadata.read"},
