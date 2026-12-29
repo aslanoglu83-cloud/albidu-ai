@@ -15,7 +15,7 @@ for(const id of ["google-workspace","slack","supabase","github","cloudflare","fi
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
 
 const catalogWritePermissions = INTEGRATION_CATALOG.flatMap(provider =>
- provider.permissions.filter(permission => /\\.(?:write|run|dispatch|apply|manage|create|send|draft|invoke)$/.test(permission))
+ provider.permissions.filter(permission => /\.(?:write|run|dispatch|apply|manage|create|send|draft|invoke)$/.test(permission))
   .map(permission => provider.id + ":" + permission)
 );
 assert.deepEqual(catalogWritePermissions, [], "Provider catalog must not advertise unimplemented write or execution capabilities.");
