@@ -69,6 +69,17 @@ for (const [label, pattern] of persistentMemorySchemaContract) {
   }
 }
 
+const explicitMemorySaveContract = [
+  ["explicit save intent is detected without relying on the extraction model", /explicitSaveRequested[\\s\\S]{0,400}kal[\\[i\\]ı]c/i],
+  ["verification token is persisted with a deterministic key", /const key = "explicit_"[\\s\\S]{0,180}return \\[\\{ key, value: token, category: "project" \\}\\]/],
+  ["explicit memory writes still pass through the service-role persistence path", /savePersistentMemories\\(extracted\\)/]
+];
+for (const [label, pattern] of explicitMemorySaveContract) {
+  if (!pattern.test(workerSource)) {
+    throw new Error("Açık hafıza kaydetme sözleşmesi başarısız: " + label);
+  }
+}
+
 const memoryServiceAccessContract = [
   ["service role key is required for memory access", /const memoryServiceKey = env\.SUPABASE_SERVICE_ROLE_KEY/],
   ["memory management rejects missing service role configuration", /if \(!memoryServiceHeaders\)[\s\S]{0,160}Sunucu hafıza erişimi yapılandırılmamış/],
