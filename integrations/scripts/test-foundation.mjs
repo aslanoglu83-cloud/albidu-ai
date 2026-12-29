@@ -14,7 +14,8 @@ assert.ok(INTEGRATION_CATALOG.length>=11);
 for(const id of ["google-workspace","slack","supabase","github","cloudflare","firecrawl","pubmed","dropbox","automation"]) assert.ok(getIntegration(id));
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
 assert.deepEqual(OAUTH_PROVIDERS.dropbox.scopes,["account_info.read","files.metadata.read"]);
-assert.equal(getIntegration("dropbox").description.includes("upload"),false);
+assert.match(getIntegration("dropbox").description,/metadata listing only/);
+assert.match(getIntegration("dropbox").description,/not exposed/);
 assert.equal(requiredPermission("github","list_public_repositories"),"repo.read.public");
 const approvedCapabilityMappings = [
  ["google-workspace","get_profile","profile.read"],
