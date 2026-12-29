@@ -3,6 +3,7 @@
 const DEFAULT_TIMEOUT_MS = 12000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_CONFIGURED_RESPONSE_BYTES = 5 * 1024 * 1024;
+const GITHUB_USER_AGENT = "AlBiDuAI/1.0";
 function requireToken(context, provider) {
   const token = context?.credentials?.accessToken;
   if (typeof token !== "string" || token.length < 8) throw new Error(provider + " connection is not authorized.");
@@ -102,11 +103,11 @@ function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS
 
 export function createGitHubAdapter(options={}) {
  return makeAdapter({id:"github",...options,
-  health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json"}});return {ok:false,connected:false,reason:"authorization_required"};},
+  health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json","User-Agent":GITHUB_USER_AGENT}});return {ok:false,connected:false,reason:"authorization_required"};},
   discoverTools:async()=>["list_public_repositories","get_repository","list_issues","list_pull_requests","list_workflow_runs"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"GitHub");
-   const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
+   const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28","User-Agent":GITHUB_USER_AGENT};
    if(toolName==="list_public_repositories") {
     let login=String(input.username||"").trim();
     if(!login) {
