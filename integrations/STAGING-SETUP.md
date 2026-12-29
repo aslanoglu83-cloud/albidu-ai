@@ -112,3 +112,11 @@ The Google OAuth web client is configured for the local staging app origin `http
 ## Google OAuth production publication gate
 
 The Google OAuth consent screen currently has no public Privacy Policy URL or Terms of Service URL configured, and the repository does not contain published privacy/terms pages. This is acceptable only for the current restricted staging test; before publishing the OAuth app or requesting production verification for Gmail/Drive restricted scopes, publish accurate policy pages, add their URLs to Google OAuth branding, and ensure they describe Google data access, purpose, retention, deletion, sharing and user controls. Do not invent legal URLs or claim policy pages exist.
+## Production promotion checklist (not authorized by this staging exercise)
+
+- Create separate production OAuth clients for each provider; never reuse staging client secrets.
+- Set `INTEGRATION_APP_URL` and `INTEGRATION_APP_ORIGIN` to the published AlBiDu Pages origin, not `localhost:5500`.
+- Set `INTEGRATION_OAUTH_REDIRECT_URI` to the production Worker callback and register that exact URI in each provider console.
+- Use separate production `INTEGRATION_ENCRYPTION_KEY`, provider secrets, Supabase project credentials and rate-limit bindings.
+- Complete Google Privacy Policy/Terms publication and restricted-scope verification before public OAuth release.
+- Verify server-managed admin role, RLS, token refresh/revocation, provider invocation, audit persistence and two-user isolation in production-like staging before any production migration or deployment.
