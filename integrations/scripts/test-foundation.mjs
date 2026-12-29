@@ -11,6 +11,7 @@ import {revokeOAuthToken} from "../src/oauth-revocation.mjs";
 import {createIntegrationGateway,validateIntegrationInput,requiredPermission} from "../src/integration-gateway.mjs";
 import {readBoundedResponseText} from "../src/response-utils.mjs";
 import {isAdminUser} from "../../worker/src/admin-auth.mjs";
+import {permissionsFromOAuthScopes} from "../src/oauth-permissions.mjs";
 assert.ok(INTEGRATION_CATALOG.length>=11);
 assert.equal(isAdminUser({email:"user@example.com",app_metadata:{role:"admin"}}),true);
 assert.equal(isAdminUser({email:"Admin@Example.com",app_metadata:{}}, "admin@example.com"),true);
@@ -20,7 +21,16 @@ for(const id of ["google-workspace","slack","supabase","github","cloudflare","fi
 assert.equal(listIntegrations({status:"available"}).some(x=>x.id==="pubmed"),true);
 assert.deepEqual(OAUTH_PROVIDERS.dropbox.scopes,["account_info.read","files.metadata.read"]);
 assert.deepEqual(OAUTH_PROVIDERS.github.scopes,["read:user","user:email"]);
-assert.deepEqual(OAUTH_PROVIDERS.slack.scopes,["users:read","channels:read","channels:history","groups:history"]);
+assert.deepEqual(OAUTH_PROVIDERS.slack.scopes,["channels:read","channels:history","groups:history"]);
+assert.deepEqual(
+ [...permissionsFromOAuthScopes("slack",["channels:read","channels:history","groups:history"])].sort(),
+ ["channels.read","messages.read","workspace.read"]
+);
+assert.equal(permissionsFromOAuthScopes("slack",["users:read"]).includes("workspace.read"),true);
+assert.deepEqual(
+ [...permissionsFromOAuthScopes("dropbox",["account_info.read","files.metadata.read"])].sort(),
+ ["account.read","files.metadata.read"]
+);
 assert.deepEqual(OAUTH_PROVIDERS["google-workspace"].scopes,["openid","email","profile","https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/drive.metadata.readonly","https://www.googleapis.com/auth/calendar.events.readonly"]);
 assert.match(getIntegration("dropbox").description,/metadata listing only/);
 assert.match(getIntegration("dropbox").description,/not exposed/);
