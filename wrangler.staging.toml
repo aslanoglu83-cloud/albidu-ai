@@ -7,6 +7,9 @@ compatibility_date = "2026-12-26"
 workers_dev = true
 preview_urls = false
 
+[observability.logs]
+enabled = true
+
 [vars]
 INTEGRATION_ENV = "staging"
 INTEGRATION_APP_URL = "http://localhost:5500/"
