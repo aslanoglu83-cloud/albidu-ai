@@ -70,6 +70,9 @@ jobs:
             echo "Worker source not present; skipping Worker syntax check."
           fi
 
+      - name: Validate staging Worker target isolation
+        run: node worker/scripts/test-staging-wrangler-config.mjs
+
       - name: Test research intent routing
         run: node worker/scripts/test-research-routing.mjs
 
