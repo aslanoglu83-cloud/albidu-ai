@@ -67,9 +67,9 @@ For a newly created staging project, all four migrations listed above must first
 5. Test OAuth state mismatch, expiry, replay and provider denial with dedicated staging OAuth applications.
 6. Connect a dedicated test account for each provider and verify the identity health check.
 7. After a verified staging Worker deployment, use the Eklentiler GitHub action `Herkese açık depoları görüntüle` and confirm only the connected account's public repositories are returned.
-7. Test token expiry/refresh, revoked connections, rate limits, provider outages and audit redaction.
-8. Verify no token, verifier, authorization code, MCP session identifier or private provider payload enters browser storage, frontend responses or logs.
-9. Record all remaining results in `integrations/SECURITY-REVIEW.md`.
+8. Test token expiry/refresh, revoked connections, rate limits, provider outages and audit redaction.
+9. Verify no token, verifier, authorization code, MCP session identifier or private provider payload enters browser storage, frontend responses or logs.
+10. Record all remaining results in `integrations/SECURITY-REVIEW.md`.
 
 The successful staging migration and RLS checks do not constitute approval to alter production, provision production secrets, merge the PR or deploy.
 
