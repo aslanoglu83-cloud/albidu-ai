@@ -848,7 +848,7 @@ async function deleteConversation(conversationId) {
   if (!window.confirm("“" + (target.title || "Yeni sohbet") + "” sohbeti kalıcı olarak silinsin mi?")) return;
 
   const ownerId = currentUser.id;
-  if (conversationSaveTimer) {
+  if (activeConversationId === conversationId && conversationSaveTimer) {
     clearTimeout(conversationSaveTimer);
     conversationSaveTimer = null;
   }
