@@ -4,11 +4,19 @@ function mockFetch(handler){const calls=[];return {calls,fetch:async(url,init={}
 const ok=(body={ok:true})=>({ok:true,status:200,headers:{get:()=>null},text:async()=>JSON.stringify(body)});
 const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecrawl-key-123"}};
 {
- const m=mockFetch(async url=>ok({url}));
+ const m=mockFetch(async url=>url==="https://api.github.com/user"?ok({login:"openai"}):ok({url}));
  const a=createGitHubAdapter({fetchImpl:m.fetch});
+ assert.ok((await a.discoverTools()).includes("list_public_repositories"));
+ const repos=await a.invoke({toolName:"list_public_repositories",input:{limit:10},context:ctx});
+ assert.equal(repos.url,"https://api.github.com/users/openai/repos?type=owner&sort=updated&per_page=10");
+ assert.equal(m.calls[0].url,"https://api.github.com/user");
+ assert.equal(m.calls[1].init.headers.Authorization,"Bearer token-12345678");
  const r=await a.invoke({toolName:"get_repository",input:{owner:"openai",repo:"openai"},context:ctx});
  assert.equal(r.url,"https://api.github.com/repos/openai/openai");
- assert.equal(m.calls[0].init.headers.Authorization,"Bearer token-12345678");
+ assert.equal(m.calls[2].init.headers.Authorization,"Bearer token-12345678");
+ const before=m.calls.length;
+ await assert.rejects(()=>a.invoke({toolName:"list_public_repositories",input:{username:"../../bad"},context:ctx}),/Invalid GitHub username/);
+ assert.equal(m.calls.length,before,"Invalid usernames must be rejected before any provider request.");
  await assert.rejects(()=>a.invoke({toolName:"delete_repository",input:{owner:"a",repo:"b"},context:ctx}));
 }
 {
