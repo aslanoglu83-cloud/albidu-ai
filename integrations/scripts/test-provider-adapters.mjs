@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createGitHubAdapter,createGoogleWorkspaceAdapter,createDropboxAdapter,createCloudflareAdapter,createFirecrawlAdapter,createPubMedAdapter,createSlackAdapter,createSupabaseAdapter} from "../src/provider-adapters.mjs";
-function mockFetch(handler){const calls=[];return {calls,fetch:async(url,init={})=>{calls.push({url:String(url),init});return handler(String(url),init);}};}
+function mockFetch(handler){const calls=[];return {calls,fetch:async(url,init={})=>{assert.equal(init.redirect,"error","Provider requests must reject redirects.");calls.push({url:String(url),init});return handler(String(url),init);}};}
 const ok=(body={ok:true})=>({ok:true,status:200,headers:{get:()=>null},text:async()=>JSON.stringify(body)});
 const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecrawl-key-123"}};
 const integrationUi=readFileSync(new URL("../ui.js",import.meta.url),"utf8");
@@ -102,6 +102,17 @@ assert.ok(integrationUi.includes("dosya içeriği okuma, yükleme ve paylaşım 
 }
 
 
+{
+ let cancelled=false;
+ const a=createPubMedAdapter({fetchImpl:async()=>({
+  ok:true,status:200,
+  headers:{get:(name)=>name.toLowerCase()==="content-length"?"2048":null},
+  body:{cancel:async()=>{cancelled=true;}},
+  text:async()=>"x".repeat(2048)
+ }),maxResponseBytes:1024});
+ await assert.rejects(()=>a.invoke({toolName:"search_literature",input:{term:"content length guard"},context:{userId:"u1"}}),/size limit/);
+ assert.equal(cancelled,true,"Oversized declared Content-Length must cancel before reading the response body.");
+}
 {
  const oversized = "x".repeat(2048);
  const response = {
