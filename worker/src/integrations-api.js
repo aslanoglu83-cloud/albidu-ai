@@ -152,6 +152,7 @@ async function verifyProviderToken(providerId, accessToken) {
       Accept: "application/json",
       ...(providerId === "github" ? { "X-GitHub-Api-Version": "2022-11-28" } : {})
     },
+    redirect: "error",
     signal: AbortSignal.timeout(12000)
   });
   const raw = await readBoundedResponseText(response, 256 * 1024);
@@ -776,6 +777,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
               body: form.toString(),
+              redirect: "error",
               signal: AbortSignal.timeout(12000)
             });
             const raw = await readBoundedResponseText(response, 256 * 1024);
