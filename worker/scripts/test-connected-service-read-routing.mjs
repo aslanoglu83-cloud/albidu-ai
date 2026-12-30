@@ -32,7 +32,7 @@ assert.match(gateway, /"list_drive_files":"drive\.files\.read"/);
 assert.match(gateway, /"list_calendar_events":"calendar\.read"/);
 assert.match(gateway, /list_public_repositories:"repo\.read\.public"/);
 
-const writeIntentMatch = route.match(/const hasPositiveWriteIntent\\s*=\\s*(\\/.*?\\/i)\\.test\\(integrationRequest\\)/s);
+const writeIntentMatch = route.match(/const hasPositiveWriteIntent\s*=\s*(\/.*?\/i)\.test\(integrationRequest\)/s);
 assert.ok(writeIntentMatch, "Positive write-intent detector must be present");
 const regexLiteral = writeIntentMatch[1];
 const regexEnd = regexLiteral.lastIndexOf("/");
