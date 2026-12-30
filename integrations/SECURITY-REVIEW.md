@@ -154,3 +154,12 @@ Do not merge, apply production SQL, provision production secrets, connect produc
 - Current PR head `f21a97bb8512bda8fc74081e19e54326db54bcc9` has successful GitHub Actions Quality Checks and reminder/task validation runs. Local validation also passed after synchronizing the local `index.html` to the exact PR branch version: frontend structural/syntax validation, 16 integration/MCP test scripts, four Worker routing/config test scripts, Worker syntax check, and all 30 reminder/task static contracts.
 - Staging credential inventory contains Google and GitHub OAuth client entries but no Slack OAuth client entries. Google OAuth consent/token exchange has not been verified; Slack OAuth cannot be tested until a Slack app/client is provisioned. Dropbox and other optional providers also lack live account credentials. Do not invent or insert placeholder secrets.
 - PR #12 remains open and draft. Production merge/deployment remains blocked by the documented live-provider, security, legal-publication, retention/deletion and end-to-end verification gates.
+
+## Staging health endpoint — 2026-12-30
+
+- Added a public, read-only `GET /health` and `HEAD /health` liveness endpoint. It reports only service availability, environment label and timestamp; it does not expose credentials, user data or dependency configuration.
+- Updated CORS method advertisement to include `GET, HEAD, POST, OPTIONS`.
+- Deployed to the staging Worker only. Staging deployment version: `b7cf2501-82c4-41f8-aadb-7a061b941d3b`.
+- Live checks after deployment: `GET /health` returned 200; `HEAD /health` returned 200; `OPTIONS` returned 204; unauthenticated root POST returned 401; root GET returned 405 because the chat API intentionally requires POST. The local staging frontend continues to return 200.
+- Some immediate repeated edge requests returned the prior CORS method header while others returned the updated header; allow time for edge propagation and repeat the header check before treating rollout as fully consistent.
+- These status codes are intentional API/security behavior, not application faults. The health route provides a proper 200 endpoint for uptime monitoring without weakening authentication.
