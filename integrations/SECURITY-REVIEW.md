@@ -163,3 +163,16 @@ Do not merge, apply production SQL, provision production secrets, connect produc
 - Live checks after deployment: `GET /health` returned 200; `HEAD /health` returned 200; `OPTIONS` returned 204; unauthenticated root POST returned 401; root GET returned 405 because the chat API intentionally requires POST. The local staging frontend continues to return 200.
 - Some immediate repeated edge requests returned the prior CORS method header while others returned the updated header; allow time for edge propagation and repeat the header check before treating rollout as fully consistent.
 - These status codes are intentional API/security behavior, not application faults. The health route provides a proper 200 endpoint for uptime monitoring without weakening authentication.
+
+
+## Current PR-head verification update — 2026-12-30
+
+- Verified PR #12 head commit `7324e15fc9fef909ff2653e459b672dff49d6092`. GitHub Actions **AlBiDu AI - Quality Checks** and **Validate AlBiDu reminder feature** both completed successfully for this exact head.
+- Local frontend validation passed: 77 unique HTML IDs and inline JavaScript syntax validation.
+- Reminder/task static contract validation passed all 30 checks.
+- Worker entrypoint syntax validation passed.
+- Worker routing/config tests passed: research 7 cases, Gmail metadata routing 12 checks, connected-service read routing 18 checks, and staging Wrangler isolation 14 assertions.
+- All 15 non-destructive integration/MCP test scripts passed, including credential keyring/rotation unit tests, provider adapters, MCP authorization/transport/invocation contracts, migration security and untrusted manifest validation. The destructive live staging RLS harness and external Cloudflare MCP egress probe were not rerun in this pass.
+- Live staging checks: `GET /health` returned 200 with `status=ok` and `environment=staging`; unauthenticated integration catalog POST returned 401; CORS OPTIONS returned 204. These are liveness and access-control checks, not authenticated provider lifecycle tests.
+- The local test process did not have staging Supabase service credentials or credential-keyring material in its environment. Therefore no live staging RLS harness, credential-rotation dry-run, OAuth lifecycle, token-refresh, provider-revocation or authenticated invocation test was run in this pass.
+- PR #12 remains open, draft and unmerged. No production Worker, frontend or database deployment was performed.
