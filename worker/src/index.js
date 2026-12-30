@@ -1225,7 +1225,7 @@ Kurallar:
       // "dosya oluşturma, silme, paylaşma" gibi ifadeler yalnızca yasak bildirir.
       // Gerçek yazma fiilleri salt okunur listeleme rotasını engeller.
       const hasPositiveWriteIntent =
-        /\b(oluştur(?!ma)|olustur(?!ma)|sil(?!me)|güncelle(?!me)|guncelle(?!me)|düzenle(?!me)|duzenle(?!me)|taşı(?!ma)|tasi(?!ma)|paylaş(?!ma)|paylas(?!ma)|gönder(?!me)|gonder(?!me)|deploy|çalıştır(?!ma)|calistir(?!ma)|başlat(?!ma)|baslat(?!ma)|değiştir(?!me)|degistir(?!me))\w*\b/i.test(integrationRequest);
+        /\b(oluştur(?!ma)|olustur(?!ma)|sil(?!me)|güncelle(?!me)|guncelle(?!me)|düzenle(?!me)|duzenle(?!me)|taşı(?!ma)|tasi(?!ma)|paylaş(?!ma)|paylas(?!ma)|gönder(?!me)|gonder(?!me)|deploy|çalıştır(?!ma)|calistir(?!ma)|başlat(?!ma)|baslat(?!ma)|değiştir(?!me|ilme|ilmek|ildi|ilen)|degistir(?!me|ilme|ilmek|ildi|ilen))\w*\b/i.test(integrationRequest);
       const isReadOnlyListIntent =
         /\b(listele|göster|getir|görüntüle|goster|bul)\b/i.test(integrationRequest) &&
         !hasPositiveWriteIntent;
