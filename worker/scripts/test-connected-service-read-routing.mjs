@@ -40,8 +40,11 @@ const writeIntent = new RegExp(regexLiteral.slice(1, regexEnd), regexLiteral.sli
 const listIntent = /(listele|göster|getir|görüntüle|goster|bul)/i;
 const negatedReadOnlyRequest = "Google Drive hesabımdaki son 5 dosyayı listele. Dosyaları açma veya indirme. Hiçbir dosya oluşturma, silme, taşıma, paylaşma ya da değiştirme.";
 const positiveWriteRequest = "Google Drive dosyalarını listele ve bir dosyayı sil.";
+const modifiedDateReadRequest = "Google Drive hesabımdaki son 5 dosyayı listele. Her dosya için adını, türünü, son değiştirilme tarihini ve dosya kimliğini göster.";
 assert.equal(listIntent.test(negatedReadOnlyRequest) && !writeIntent.test(negatedReadOnlyRequest), true,
   "Negated safety prohibitions must not block read-only listing");
+assert.equal(listIntent.test(modifiedDateReadRequest) && !writeIntent.test(modifiedDateReadRequest), true,
+  "The noun phrase \"son değiştirilme tarihi\" must not be classified as a positive write request");
 assert.equal(listIntent.test(positiveWriteRequest) && !writeIntent.test(positiveWriteRequest), false,
   "A positive write request must not enter the read-only listing route");
 assert.ok(route.includes('const input = { limit: integrationRoute === "drive" ? 5 : 10 }'));
