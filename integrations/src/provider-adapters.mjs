@@ -21,7 +21,7 @@ function safeResponseLimit(value) {
 }
 async function readBoundedResponse(response, maxBytes) {
   const declaredLength = response.headers?.get?.("content-length");
-  if (declaredLength && /^\\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
+  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
     try { await response.body?.cancel?.(); } catch {}
     throw new Error("Provider response exceeded the configured size limit.");
   }
@@ -76,7 +76,7 @@ function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     try{
-      const response=await fetchImpl(url,{...init,signal:controller.signal});
+      const response=await fetchImpl(url,{...init,redirect:"error",signal:controller.signal});
       const text=await readBoundedResponse(response,responseLimit);
       const contentType=response.headers?.get?.("content-type")||"";
       if(!response.ok){
