@@ -997,8 +997,7 @@ Kurallar:
           return json({
             success: true,
             deleted: true
-          });
-        }
+          });        }
 
         // TÜM KULLANICI HAFIZASINI SİL
         if (memoryAction === "memory.clear") {
@@ -1222,9 +1221,14 @@ Kurallar:
       // silme, gönderme, deploy veya workflow çalıştırma yok.
       // --------------------------------------------------------
       const integrationRequest = userIntentMessage || message;
+      // Olumsuz güvenlik talimatlarını yazma isteği sanma:
+      // "dosya oluşturma, silme, paylaşma" gibi ifadeler yalnızca yasak bildirir.
+      // Gerçek yazma fiilleri salt okunur listeleme rotasını engeller.
+      const hasPositiveWriteIntent =
+        /\b(oluştur(?!ma)|olustur(?!ma)|sil(?!me)|güncelle(?!me)|guncelle(?!me)|düzenle(?!me)|duzenle(?!me)|taşı(?!ma)|tasi(?!ma)|paylaş(?!ma)|paylas(?!ma)|gönder(?!me)|gonder(?!me)|deploy|çalıştır(?!ma)|calistir(?!ma)|başlat(?!ma)|baslat(?!ma)|değiştir(?!me)|degistir(?!me))\w*\b/i.test(integrationRequest);
       const isReadOnlyListIntent =
         /\b(listele|göster|getir|görüntüle|goster|bul)\b/i.test(integrationRequest) &&
-        !/\b(oluştur|olustur|sil|güncelle|guncelle|düzenle|duzenle|taşı|tasi|paylaş|paylas|gönder|gonder|deploy|çalıştır|calistir|başlat|baslat)\b/i.test(integrationRequest);
+        !hasPositiveWriteIntent;
 
       const integrationRoute =
         /\b(google\s+drive|drive|dosyalarım|dosyalarimi|drive\s+dosyaları)\b/i.test(integrationRequest)
@@ -1256,7 +1260,7 @@ Kurallar:
             : integrationRoute === "calendar"
               ? "list_calendar_events"
               : "list_public_repositories";
-          const input = { limit: 10 };
+          const input = { limit: integrationRoute === "drive" ? 5 : 10 };
           const invokeResponse = await handleIntegrationsApi({
             request, env, user: authenticatedUser,
             body: {
@@ -1279,12 +1283,13 @@ Kurallar:
             .replace(/[*_]/g, "");
           let responseText = "";
           if (integrationRoute === "drive") {
-            const files = Array.isArray(result.files) ? result.files.slice(0, 10) : [];
+            const files = Array.isArray(result.files) ? result.files.slice(0, 5) : [];
             responseText = files.length
               ? "Google Drive'daki son değiştirilen dosyalar:\n\n" + files.map((file, index) =>
                   (index + 1) + ". **" + displayValue(file.name || "Adsız dosya", 180) + "**" +
                   "\n   Tür: " + displayValue(file.mimeType || "Belirtilmemiş", 100) +
-                  "\n   Son değişiklik: " + displayValue(file.modifiedTime || "Belirtilmemiş", 80)
+                  "\n   Son değişiklik: " + displayValue(file.modifiedTime || "Belirtilmemiş", 80) +
+                  "\n   Dosya kimliği: " + displayValue(file.id || "Belirtilmemiş", 160)
                 ).join("\n\n")
               : "Google Drive'da listelenecek dosya bulunamadı.";
           } else if (integrationRoute === "calendar") {
@@ -1997,8 +2002,7 @@ HAFIZA KULLANIM KURALLARI:
 
           const data = await fetchJson(url);
 
-          return (data.resultList?.result || []).map(x => ({
-            type:
+          return (data.resultList?.result || []).map(x => ({            type:
               "Europe PMC indeksli biyomedikal literatür kaydı (hakemlilik ayrıca doğrulanmadı)",
             isAcademic: true,
             peerReviewVerified: false,
