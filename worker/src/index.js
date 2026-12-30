@@ -1,3 +1,6 @@
+import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
+import { isAdminUser } from "./admin-auth.mjs";
+
 
 // ============================================================
 // ALBIDU AI WORKER v3.9
@@ -16,6 +19,7 @@ const MAX_MEMORY_VALUE = 500;
 
 export default {
   async fetch(request, env, ctx) {
+    const requestUrl = new URL(request.url);
     const cors = {
       "Access-Control-Allow-Origin": "https://aslanoglu83-cloud.github.io",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -496,6 +500,11 @@ export default {
       });
     }
 
+    if (requestUrl.pathname === "/integrations/oauth/callback") {
+      if (request.method !== "GET") return json({ error: "OAuth callback GET yöntemi gerektirir." }, 405);
+      return handleIntegrationOAuthCallback(request, env);
+    }
+
     if (request.method !== "POST") {
       return json({ error: "POST yöntemi gerekli." }, 405);
     }
@@ -547,9 +556,7 @@ export default {
         return json({ error: "Kullanıcı doğrulanamadı." }, 401);
       }
 
-      const isAdmin =
-        String(authenticatedUser.email).toLowerCase().trim() ===
-        String(env.ADMIN_EMAIL || "").toLowerCase().trim();
+      const isAdmin = isAdminUser(authenticatedUser, env.ADMIN_EMAIL);
 
       // --------------------------------------------------------
       // 2. İSTEK GÖVDESİ
@@ -572,6 +579,18 @@ export default {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json"
       };
+
+      // Entegrasyon API'si sohbet mesajı doğrulamasından bağımsız çalışır.
+      if (String(body.action || "").startsWith("integrations.")) {
+        return handleIntegrationsApi({
+          request,
+          env,
+          user: authenticatedUser,
+          body,
+          cors,
+          isAdmin
+        });
+      }
 
       // --------------------------------------------------------
       // 3. GÖREV / HATIRLATMA DOĞAL DİL API
