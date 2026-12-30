@@ -30,6 +30,41 @@ jobs:
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
 
+      - name: Validate legal draft pages and publication safeguards
+        run: node scripts/validate-legal-pages.mjs
+
+      - name: Test integration platform
+        run: |
+          node integrations/scripts/test-foundation.mjs
+          node integrations/scripts/test-credential-keyring.mjs
+          node integrations/scripts/test-credential-rotation.mjs
+          node integrations/scripts/test-provider-adapters.mjs
+          node integrations/scripts/test-migration-security.mjs
+          node integrations/scripts/test-untrusted-extension-manifests.mjs
+          node integrations/scripts/test-mcp-transport.mjs
+          node integrations/scripts/test-mcp-authorization.mjs
+          node integrations/scripts/test-mcp-invocation-gateway.mjs
+          node integrations/scripts/test-cloudflare-mcp-egress.mjs
+          node integrations/scripts/test-mcp-admin-review-contracts.mjs
+          node integrations/scripts/test-mcp-atomic-mutations.mjs
+          node integrations/scripts/test-mcp-permission-ui.mjs
+          node integrations/scripts/test-mcp-api-contracts.mjs
+          node integrations/scripts/test-mcp-connection-registration.mjs
+          node integrations/scripts/test-mcp-staging-rls-contracts.mjs
+          node --check integrations/scripts/test-mcp-api-contracts.mjs
+          node --check integrations/scripts/test-staging-rls.mjs
+          node --check integrations/scripts/test-untrusted-extension-manifests.mjs
+          node --check integrations/scripts/test-mcp-transport.mjs
+          node --check integrations/scripts/test-mcp-authorization.mjs
+          node --check integrations/src/mcp-transport.mjs
+          node --check integrations/src/mcp-authorization.mjs
+
+      - name: Validate integration and Worker modules
+        run: |
+          for file in integrations/src/*.mjs; do node --check "$file"; done
+          node --check integrations/ui.js
+          node --check worker/src/integrations-api.js
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
@@ -37,3 +72,15 @@ jobs:
           else
             echo "Worker source not present; skipping Worker syntax check."
           fi
+
+      - name: Validate staging Worker target isolation
+        run: node worker/scripts/test-staging-wrangler-config.mjs
+
+      - name: Test research intent routing
+        run: node worker/scripts/test-research-routing.mjs
+
+      - name: Test Gmail metadata-only chat routing
+        run: node worker/scripts/test-gmail-metadata-routing.mjs
+
+      - name: Test connected-service read-only chat routing
+        run: node worker/scripts/test-connected-service-read-routing.mjs

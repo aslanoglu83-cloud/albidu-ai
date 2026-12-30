@@ -1,0 +1,42 @@
+# STAGING ONLY — never use the repository-root wrangler.toml for this task.
+# Explicit worker name and account ID prevent accidental production deployment.
+name = "albidu-ai-staging-api"
+main = "worker/src/index.js"
+account_id = "481122db2a9dbf02f62b1b7ce9391097"
+compatibility_date = "2026-12-26"
+workers_dev = true
+preview_urls = false
+
+[observability.logs]
+enabled = true
+
+[vars]
+INTEGRATION_ENV = "staging"
+INTEGRATION_APP_URL = "http://localhost:5500/"
+INTEGRATION_APP_ORIGIN = "http://localhost:5500"
+SUPABASE_URL = "https://zsjleevjjaruwtuavttq.supabase.co"
+INTEGRATION_OAUTH_REDIRECT_URI = "https://albidu-ai-staging-api.aslanoglu83.workers.dev/integrations/oauth/callback"
+
+# Preserve the two Cron triggers currently configured on the staging Worker.
+[triggers]
+crons = ["* * * * *", "0 3 * * *"]
+
+[ai]
+binding = "AI"
+
+# Namespace IDs were checked against the staging Worker dashboard.
+[[ratelimits]]
+name = "CHAT_RATE_LIMITER"
+namespace_id = "2026122902"
+
+[ratelimits.simple]
+limit = 10
+period = 60
+
+[[ratelimits]]
+name = "INTEGRATION_RATE_LIMITER"
+namespace_id = "2026122904"
+
+[ratelimits.simple]
+limit = 30
+period = 60

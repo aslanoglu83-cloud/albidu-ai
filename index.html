@@ -148,6 +148,11 @@ button{cursor:pointer;color:inherit}
   line-height:1.45
 }
 .history button:hover,.history button.active{background:#1a3155}
+.history-item{display:flex;align-items:center;gap:3px;min-width:0;border-radius:9px}
+.history-item.active{background:#1a3155}
+.history-item .history-open{flex:1;min-width:0}
+.history-item .history-delete{flex:0 0 32px;width:32px;min-height:32px;padding:5px;color:#9fb0c8;text-align:center}
+.history-item .history-delete:hover{background:rgba(220,80,80,.16);color:#ff9b9b}
 .sidebar-bottom{
   margin-top:auto;
   display:grid;
@@ -631,6 +636,16 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <div class="setting-copy"><strong>Hesap e-postası</strong></div>
         <div class="setting-control" id="accountEmail">—</div>
       </div>
+      <section class="admin-section" aria-labelledby="memoryManagementTitle">
+        <h4 id="memoryManagementTitle">Kayıtlı hafızalar</h4>
+        <p>Hesabına kaydedilmiş hafıza kayıtlarını görüntüleyebilir, düzenleyebilir veya silebilirsin.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          <button class="secondary" id="memoryRefresh" type="button">Hafızaları yenile</button>
+          <button class="secondary" id="memoryClear" type="button">Tüm hafızayı sil</button>
+        </div>
+        <div id="memoryManagerStatus" class="workspace-empty" role="status">Hafızalar yüklenmedi.</div>
+        <div id="memoryManagerList" class="workspace-items"></div>
+      </section>
     </div>
     <footer class="settings-savebar">
       <span id="settingsSaveStatus">Ayarlar</span>
@@ -663,6 +678,12 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
     </form>
     <div class="auth-message" id="authMessage" role="status"></div>
     <div class="auth-note">Hesap güvenliği Supabase kimlik doğrulamasıyla sağlanır.</div>
+    <nav class="auth-legal-links" aria-label="Hukuki belgeler" style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px;font-size:12px">
+      <a href="kvkk-aydinlatma.html">KVKK Aydınlatma</a>
+      <a href="gizlilik.html">Gizlilik</a>
+      <a href="kullanim-kosullari.html">Kullanım Koşulları</a>
+      <a href="cerezler.html">Çerezler</a>
+    </nav>
   </div>
 </div>
 
@@ -670,13 +691,15 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 <input type="file" id="photoInput" accept="image/*" multiple>
 <input type="file" id="fileInput" accept=".txt,.csv,.md,.markdown,.json,.log,.tsv,.pdf,.docx,text/plain,text/csv,text/markdown,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple>
 
+<script src="integrations/staging-config.js"></script>
 <script>
 "use strict";
 
 /* BAĞLANTI AYARLARI */
-const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
-const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
-const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
+const ALBIDU_CONFIG = window.ALBIDU_CONFIG || {};
+const SUPABASE_URL = ALBIDU_CONFIG.SUPABASE_URL || "https://hkblgqjvrhiwhaszdgkl.supabase.co";
+const SUPABASE_KEY = ALBIDU_CONFIG.SUPABASE_KEY || "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
+const API_URL = ALBIDU_CONFIG.API_URL || "https://albidu-ai-api.aslanoglu83.workers.dev";
 
 const $ = id => document.getElementById(id);
 
@@ -790,12 +813,92 @@ function renderHistory() {
   box.innerHTML = "";
 
   conversations.forEach(conversation => {
+    const row = document.createElement("div");
+    row.className = "history-item" + (conversation.id === activeConversationId ? " active" : "");
+
     const button = document.createElement("button");
+    button.type = "button";
+    button.className = "history-open";
     button.textContent = conversation.title || "Yeni sohbet";
-    button.classList.toggle("active", conversation.id === activeConversationId);
+    button.setAttribute("aria-label", "Sohbeti aç: " + (conversation.title || "Yeni sohbet"));
     button.addEventListener("click", () => openConversation(conversation.id));
-    box.appendChild(button);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "history-delete";
+    remove.textContent = "×";
+    remove.title = "Sohbeti sil";
+    remove.setAttribute("aria-label", "Sohbeti sil: " + (conversation.title || "Yeni sohbet"));
+    remove.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      deleteConversation(conversation.id);
+    });
+
+    row.append(button, remove);
+    box.appendChild(row);
   });
+}
+
+async function deleteConversation(conversationId) {
+  if (!currentUser || !supabaseClient) {
+    setStatus("Sohbet silmek için giriş yapın.");
+    return;
+  }
+  if (isSending) {
+    setStatus("Yanıt oluşturulurken sohbet silinemez.");
+    return;
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(String(conversationId || ""))) {
+    setStatus("Sohbet kimliği geçersiz.");
+    return;
+  }
+  const target = conversations.find(item => item.id === conversationId);
+  if (!target) return;
+  if (!window.confirm("“" + (target.title || "Yeni sohbet") + "” sohbeti kalıcı olarak silinsin mi?")) return;
+
+  const ownerId = currentUser.id;
+  if (activeConversationId === conversationId && conversationSaveTimer) {
+    clearTimeout(conversationSaveTimer);
+    conversationSaveTimer = null;
+  }
+  try {
+    await saveQueue;
+    if (!currentUser || currentUser.id !== ownerId) throw new Error("Hesap değişti. Yeniden deneyin.");
+
+    const { data, error } = await supabaseClient
+      .from("conversations")
+      .delete()
+      .eq("id", conversationId)
+      .eq("user_id", ownerId)
+      .select("id");
+    if (error) throw error;
+    if (!Array.isArray(data) || !data.some(item => item.id === conversationId)) {
+      throw new Error("Sohbet bulunamadı veya silme işlemi doğrulanamadı.");
+    }
+
+    conversations = conversations.filter(item => item.id !== conversationId);
+    try {
+      const pinnedKey = "albidu_pinned_v1_" + ownerId;
+      const pinned = JSON.parse(localStorage.getItem(pinnedKey) || "[]");
+      if (Array.isArray(pinned)) localStorage.setItem(pinnedKey, JSON.stringify(pinned.filter(id => id !== conversationId)));
+    } catch (storageError) {
+      console.warn("PINNED_CONVERSATION_CLEANUP_ERROR", storageError);
+    }
+
+    if (activeConversationId === conversationId) {
+      activeConversationId = null;
+      currentMessages = [];
+      $("messages").innerHTML = "";
+      $("welcome").classList.remove("hidden");
+      rememberActiveConversation("__new__");
+    }
+    renderHistory();
+    setStatus("Sohbet silindi.");
+  } catch (error) {
+    console.error("CONVERSATION_DELETE_ERROR", error);
+    setStatus("Sohbet silinemedi: " + (error.message || "Bilinmeyen hata"));
+  }
 }
 
 
@@ -1786,6 +1889,61 @@ async function sendMessage() {
 }
 
 /* HESAP AYARLARI */
+async function callMemoryApi(action, payload = {}) {
+  if (!supabaseClient || !currentUser) throw new Error("Hafıza yönetimi için giriş yapmalısın.");
+  const ownerId = currentUser.id;
+  const {data,error} = await supabaseClient.auth.getSession();
+  if (error) throw error;
+  const token = data?.session?.access_token;
+  if (!token) throw new Error("Oturum anahtarı alınamadı. Yeniden giriş yap.");
+  const response = await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},body:JSON.stringify({action,...payload})});
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.error) throw new Error(result.error || "Hafıza işlemi başarısız.");
+  if (!currentUser || currentUser.id !== ownerId) throw new Error("Hesap değişti; işlem sonucu uygulanmadı.");
+  return result;
+}
+async function renderMemoryManager() {
+  const status=$("memoryManagerStatus"), list=$("memoryManagerList");
+  if (!status || !list) return;
+  if (!currentUser) { status.textContent="Hafızaları görmek için giriş yap."; return; }
+  status.textContent="Hafızalar yükleniyor…"; list.replaceChildren();
+  try {
+    const result=await callMemoryApi("memory.list");
+    const memories=Array.isArray(result.memories)?result.memories:[];
+    if (!memories.length) { status.textContent="Kayıtlı hafıza bulunmuyor."; return; }
+    status.textContent=memories.length+" hafıza kaydı";
+    memories.forEach(memory=>{
+      const card=document.createElement("article"); card.className="workspace-item";
+      const heading=document.createElement("strong"); heading.textContent=(memory.memory_key||"Hafıza")+" · "+(memory.category||"genel");
+      const value=document.createElement("textarea"); value.value=memory.memory_value||""; value.maxLength=2000; value.setAttribute("aria-label","Hafıza içeriği");
+      const actions=document.createElement("div"); actions.className="workspace-item-actions";
+      const save=document.createElement("button"); save.type="button"; save.textContent="Değişiklikleri kaydet";
+      save.addEventListener("click",async()=>{
+        if(!value.value.trim()){setStatus("Hafıza metni boş bırakılamaz.");return;}
+        save.disabled=true;
+        try{await callMemoryApi("memory.update",{id:memory.id,value:value.value.trim(),category:memory.category||"general"});setStatus("Hafıza kaydı güncellendi.");await renderMemoryManager();}
+        catch(error){setStatus("Hafıza güncellenemedi: "+error.message);}
+        finally{save.disabled=false;}
+      });
+      const remove=document.createElement("button"); remove.type="button"; remove.textContent="Sil";
+      remove.addEventListener("click",async()=>{
+        if(!window.confirm("Bu hafıza kaydı kalıcı olarak silinsin mi?"))return;
+        remove.disabled=true;
+        try{await callMemoryApi("memory.delete",{id:memory.id});setStatus("Hafıza kaydı silindi.");await renderMemoryManager();}
+        catch(error){setStatus("Hafıza silinemedi: "+error.message);remove.disabled=false;}
+      });
+      actions.append(save,remove); card.append(heading,value,actions); list.appendChild(card);
+    });
+  }catch(error){status.textContent="Hafızalar yüklenemedi: "+error.message;}
+}
+async function clearAllMemories() {
+  if(!window.confirm("Tüm kayıtlı hafızalar kalıcı olarak silinsin mi? Bu işlem geri alınamaz."))return;
+  const button=$("memoryClear"); button.disabled=true;
+  try{const result=await callMemoryApi("memory.clear",{confirm:true});setStatus((result.deletedCount||0)+" hafıza kaydı silindi.");await renderMemoryManager();}
+  catch(error){setStatus("Hafızalar silinemedi: "+error.message);}
+  finally{button.disabled=false;}
+}
+
 async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
 
@@ -2085,6 +2243,21 @@ function stopTaskNotificationPolling() {
   if (badge) { badge.textContent="0"; badge.classList.add("hidden"); }
 }
 
+async function clearUserNotifications() {
+  if (!currentUser || !window.confirm("Hesabındaki tüm bildirimler kalıcı olarak silinsin mi? Görevlerin ve hatırlatmaların silinmez.")) return;
+  const button=$("notificationsClear");
+  if (button) button.disabled=true;
+  try {
+    const result=await callMemoryApi("notifications.clear",{confirm:true});
+    setStatus((result.deletedCount||0)+" bildirim silindi.");
+    await renderTaskWorkspace();
+    await refreshTaskNotificationBadge();
+  } catch(error) {
+    setStatus("Bildirimler silinemedi: "+error.message);
+    if(button) button.disabled=false;
+  }
+}
+
 async function renderTaskWorkspace() {
   const panel = $("workspacePanel");
   panel.classList.remove("admin-mode");
@@ -2105,9 +2278,10 @@ async function renderTaskWorkspace() {
       '<input id="taskLeadDays" type="number" min="0" max="365" value="0" placeholder="Kaç gün önce?">' +
       '<button type="submit">Kaydet</button>' +
     '</form></section>' +
-    '<section class="admin-section"><h4>Bildirimler</h4><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
+    '<section class="admin-section"><h4>Bildirimler</h4><div class="workspace-item-actions"><button type="button" id="notificationsClear" class="secondary">Tüm bildirimleri sil</button></div><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
     '<section class="admin-section"><h4>Aktif görevler ve hatırlatmalar</h4><div id="taskQuota" class="workspace-empty">Görev kotası yükleniyor…</div><div id="taskItems" class="workspace-items">Yükleniyor…</div></section>';
 
+  $("notificationsClear")?.addEventListener("click", clearUserNotifications);
   if (!currentUser || !supabaseClient) {
     $("taskNotifications").textContent = "Bildirimleri görmek için giriş yapmalısın.";
     $("taskItems").textContent = "Görevleri görmek için giriş yapmalısın.";
@@ -2131,7 +2305,7 @@ async function renderTaskWorkspace() {
 
   const quotaBox = $("taskQuota");
   const activeTaskCount = Array.isArray(taskResult.data) ? taskResult.data.length : null;
-  const isAdminAccount = String(currentUser.email || "").trim().toLowerCase() === "aslanoglu83@gmail.com";
+  const isAdminAccount = currentUser?.app_metadata?.role === "admin";
   if (quotaBox) {
     if (isAdminAccount) {
       quotaBox.textContent = "Yönetici hesabı: limitsiz aktif görev.";
@@ -2174,6 +2348,26 @@ async function renderTaskWorkspace() {
         actions.appendChild(read);
         card.appendChild(actions);
       }
+      const deleteNotification=document.createElement("button");
+      deleteNotification.type="button";
+      deleteNotification.textContent="Bildirimi sil";
+      deleteNotification.addEventListener("click",async()=>{
+        if(!window.confirm("Bu bildirim kalıcı olarak silinsin mi?"))return;
+        deleteNotification.disabled=true;
+        try {
+          await callMemoryApi("notifications.delete",{id:notification.id});
+          await renderTaskWorkspace();
+          await refreshTaskNotificationBadge();
+          setStatus("Bildirim silindi.");
+        } catch(error) {
+          setStatus("Bildirim silinemedi: "+error.message);
+          deleteNotification.disabled=false;
+        }
+      });
+      const notificationActions=card.querySelector(".workspace-item-actions") || document.createElement("div");
+      notificationActions.className="workspace-item-actions";
+      notificationActions.appendChild(deleteNotification);
+      if(!notificationActions.parentElement) card.appendChild(notificationActions);
       notificationsBox.appendChild(card);
     });
   }
@@ -2273,6 +2467,22 @@ async function renderTaskWorkspace() {
 
 function renderWorkspaceSection(section) {
   const panel = $("workspacePanel");
+  if (section === "Eklentiler") {
+    if (typeof window.renderAlBiDuIntegrationWorkspace === "function") {
+      window.renderAlBiDuIntegrationWorkspace();
+    } else {
+      panel.classList.remove("hidden");
+      panel.classList.add("active");
+      panel.replaceChildren();
+      const heading = document.createElement("h3");
+      heading.textContent = "Eklentiler ve bağlantılar";
+      const message = document.createElement("div");
+      message.className = "workspace-empty";
+      message.textContent = "Eklenti arayüzü yüklenemedi. Sayfayı yenileyip tekrar dene; bağlantı durumu henüz doğrulanmadı.";
+      panel.append(heading, message);
+    }
+    return;
+  }
   panel.classList.remove("admin-mode");
   const config = {
     "Projeler":{key:"projects",title:"Projeler",description:"Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla.",placeholder:"Proje açıklaması ve hedefleri…",button:"Proje oluştur"},
@@ -2566,6 +2776,9 @@ $("settingsOverlay").addEventListener("click", event => {
 });
 
 $("settingsSave").addEventListener("click", saveUserSettings);
+$("memoryRefresh").addEventListener("click", renderMemoryManager);
+$("memoryClear").addEventListener("click", clearAllMemories);
+
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
@@ -2580,5 +2793,6 @@ document.addEventListener("keydown", event => {
   await initAuth();
 })();
 </script>
+<script src="integrations/ui.js" defer></script>
 </body>
 </html>

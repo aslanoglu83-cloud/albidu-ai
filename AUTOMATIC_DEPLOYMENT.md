@@ -30,6 +30,6 @@ Keep application secrets such as Supabase and Tavily keys in the Cloudflare Work
 
 ## Safety boundary
 
-The current production Worker source has not yet been added here. Do not copy an older archived Worker into `worker/src/index.js`: that could downgrade the live service. Add the exact currently deployed source, validate it, and only then enable automatic deployment.
+The repository contains `worker/src/index.js`, but its exact equivalence to the active production Worker script in Cloudflare has not yet been verified. Do not enable or dispatch deployment until the live Cloudflare script has been compared with this file, differences have been reviewed, and the production source baseline has been explicitly approved. Do not replace the active Worker with an older archived copy: that could downgrade the live service.
 
 This pipeline deploys committed code. The separate AI coding agent that proposes code changes, opens pull requests, and waits for approval is a later stage; it is not enabled by these workflows alone.

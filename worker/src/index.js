@@ -1,3 +1,5 @@
+import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
+import { isAdminUser } from "./admin-auth.mjs";
 
 // ============================================================
 // ALBIDU AI WORKER v3.9
@@ -16,9 +18,21 @@ const MAX_MEMORY_VALUE = 500;
 
 export default {
   async fetch(request, env, ctx) {
+    const defaultAppOrigin = "https://aslanoglu83-cloud.github.io";
+    const configuredAppOrigin = env.INTEGRATION_APP_ORIGIN || defaultAppOrigin;
+    let allowedAppOrigin = defaultAppOrigin;
+    try {
+      const parsedOrigin = new URL(configuredAppOrigin);
+      const localStagingOrigin = env.INTEGRATION_ENV === "staging" &&
+        parsedOrigin.protocol === "http:" && parsedOrigin.hostname === "localhost";
+      if (parsedOrigin.origin === configuredAppOrigin &&
+          (parsedOrigin.protocol === "https:" || localStagingOrigin)) {
+        allowedAppOrigin = parsedOrigin.origin;
+      }
+    } catch {}
     const cors = {
-      "Access-Control-Allow-Origin": "https://aslanoglu83-cloud.github.io",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Origin": allowedAppOrigin,
+      "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin"
@@ -491,6 +505,34 @@ export default {
       });
     }
 
+    // Public liveness endpoint: reports Worker availability only.
+    // It deliberately exposes no credentials, account data, or dependency secrets.
+    const requestUrl = new URL(request.url);
+    if (requestUrl.pathname === "/health") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return json({ error: "Health endpoint GET veya HEAD yöntemi gerektirir." }, 405);
+      }
+      const payload = JSON.stringify({
+        status: "ok",
+        service: "albidu-ai-api",
+        environment: env.INTEGRATION_ENV || "production",
+        timestamp: new Date().toISOString()
+      });
+      return new Response(request.method === "HEAD" ? null : payload, {
+        status: 200,
+        headers: {
+          ...cors,
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store"
+        }
+      });
+    }
+
+    if (requestUrl.pathname === "/integrations/oauth/callback") {
+      if (request.method !== "GET") return json({ error: "OAuth callback GET yöntemi gerektirir." }, 405);
+      return handleIntegrationOAuthCallback(request, env);
+    }
+
     if (request.method !== "POST") {
       return json({ error: "POST yöntemi gerekli." }, 405);
     }
@@ -542,9 +584,7 @@ export default {
         return json({ error: "Kullanıcı doğrulanamadı." }, 401);
       }
 
-      const isAdmin =
-        String(authenticatedUser.email).toLowerCase().trim() ===
-        String(env.ADMIN_EMAIL || "").toLowerCase().trim();
+      const isAdmin = isAdminUser(authenticatedUser, env.ADMIN_EMAIL);
 
       // --------------------------------------------------------
       // 2. İSTEK GÖVDESİ
@@ -567,6 +607,31 @@ export default {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json"
       };
+
+      // Persistent memory is accessed only by the server after the user's
+      // access token has been validated above. Never use the client token for
+      // this table: anon/authenticated have no table grants by design.
+      const memoryServiceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+      const memoryServiceHeaders = memoryServiceKey
+        ? {
+            apikey: memoryServiceKey,
+            Authorization: `Bearer ${memoryServiceKey}`,
+            "Content-Type": "application/json"
+          }
+        : null;
+
+      // Entegrasyon API'si ayrı ad alanında çalışır; mevcut sohbet,
+      // hafıza, araştırma ve görev akışlarına müdahale etmez.
+      if (String(body.action || "").startsWith("integrations.")) {
+        return handleIntegrationsApi({
+          request,
+          env,
+          user: authenticatedUser,
+          body,
+          cors,
+          isAdmin
+        });
+      }
 
       // --------------------------------------------------------
       // 3. GÖREV / HATIRLATMA DOĞAL DİL API
@@ -792,8 +857,12 @@ Kurallar:
           `${env.SUPABASE_URL}/rest/v1/user_memories`
         );
 
+        if (!memoryServiceHeaders) {
+          return json({ error: "Sunucu hafıza erişimi yapılandırılmamış." }, 503);
+        }
+
         const memoryHeaders = {
-          ...supabaseHeaders,
+          ...memoryServiceHeaders,
           Prefer: "return=representation"
         };
 
@@ -928,8 +997,7 @@ Kurallar:
           return json({
             success: true,
             deleted: true
-          });
-        }
+          });        }
 
         // TÜM KULLANICI HAFIZASINI SİL
         if (memoryAction === "memory.clear") {
@@ -964,6 +1032,67 @@ Kurallar:
       }
 
       // --------------------------------------------------------
+      // 4. BİLDİRİM SİLME API
+      // Yalnızca doğrulanmış oturum sahibinin bildirimleri silinebilir.
+      // --------------------------------------------------------
+      const notificationAction = safeText(body.action, 60);
+      if (notificationAction === "notifications.delete" || notificationAction === "notifications.clear") {
+        const notificationUrl = new URL(`${env.SUPABASE_URL}/rest/v1/user_notifications`);
+        const notificationHeaders = {
+          ...supabaseHeaders,
+          Prefer: "return=representation"
+        };
+        const notificationId = safeText(body.id, 50);
+        if (notificationAction === "notifications.delete") {
+          if (!/^[0-9a-f-]{36}$/i.test(notificationId)) {
+            return json({ error: "Geçersiz bildirim kimliği." }, 400);
+          }
+          notificationUrl.search = new URLSearchParams({
+            id: `eq.${notificationId}`,
+            user_id: `eq.${authenticatedUser.id}`
+          }).toString();
+        } else {
+          if (body.confirm !== true) {
+            return json({ error: "Tüm bildirimleri silmek için confirm: true gereklidir." }, 400);
+          }
+          notificationUrl.search = new URLSearchParams({
+            user_id: `eq.${authenticatedUser.id}`
+          }).toString();
+        }
+        let notificationResponse;
+        try {
+          notificationResponse = await fetch(notificationUrl.toString(), {
+            method: "DELETE",
+            headers: notificationHeaders,
+            signal: AbortSignal.timeout(12000)
+          });
+        } catch (error) {
+          console.error("NOTIFICATION_DELETE_ERROR", String(error?.message || error));
+          return json({ error: "Bildirim silme servisine şu anda ulaşılamıyor." }, 503);
+        }
+        if (!notificationResponse.ok) {
+          const detail = await notificationResponse.text();
+          console.error("NOTIFICATION_DELETE_ERROR", notificationResponse.status, detail.slice(0, 300));
+          return json({ error: "Bildirimler silinemedi." }, notificationResponse.status);
+        }
+        let deletedRows = [];
+        const deletedText = await notificationResponse.text();
+        try { deletedRows = deletedText.trim() ? JSON.parse(deletedText) : []; } catch {
+          return json({ error: "Silme sonucu doğrulanamadı." }, 502);
+        }
+        if (!Array.isArray(deletedRows)) {
+          return json({ error: "Silme sonucu doğrulanamadı." }, 502);
+        }
+        if (notificationAction === "notifications.delete" && deletedRows.length !== 1) {
+          return json({ error: "Bildirim bulunamadı veya silinemedi." }, 404);
+        }
+        return json({
+          success: true,
+          deletedCount: deletedRows.length
+        });
+      }
+
+      // --------------------------------------------------------
       // 4. NORMAL SOHBET İÇİN AI BAĞLANTISI
       // Hafıza yönetimi bu kontrolden önce tamamlanır.
       // --------------------------------------------------------
@@ -991,6 +1120,211 @@ Kurallar:
         typeof body.userMessage === "string"
           ? body.userMessage.trim().slice(0, MAX_USER_INTENT_LENGTH)
           : "";
+
+      // --------------------------------------------------------
+      // 4.1 SOHBETTEN GÜVENLİ GOOGLE WORKSPACE ARAÇ ÇAĞRISI
+      // İlk doğal dil kapsamı: Gmail son e-postaların yalnızca
+      // Subject/From/Date üstbilgileri. Mesaj gövdesi istenmez.
+      // Aynı entegrasyon API'si kullanılarak sahiplik, izin,
+      // şifre çözme, rate-limit ve audit kontrolleri korunur.
+      // --------------------------------------------------------
+      const gmailMetadataIntent =
+        /\b(gmail|e-?posta|eposta)\b/i.test(userIntentMessage || message) &&
+        /\b(son|en\s+son|son\s+gelen)\b/i.test(userIntentMessage || message) &&
+        /\b(e-?posta|eposta|mesaj|mail)\b/i.test(userIntentMessage || message) &&
+        /\b(listele|göster|getir|sırala|özetle)\b/i.test(userIntentMessage || message) &&
+        !/\b(gönder|sil|taşı|arşivle|yanıtla|ilet|okundu)\b/i.test(userIntentMessage || message);
+
+      if (gmailMetadataIntent) {
+        try {
+          const listResponse = await handleIntegrationsApi({
+            request, env, user: authenticatedUser,
+            body: { action: "integrations.connections.list" },
+            cors, isAdmin
+          });
+          const listData = await listResponse.json();
+          const connection = (Array.isArray(listData?.connections) ? listData.connections : [])
+            .find(item => item.provider_id === "google-workspace" && item.status === "connected");
+          if (!connection) {
+            return json({
+              response: "Google Workspace hesabı bağlı değil. Önce Eklentiler bölümünden Google Workspace bağlantısını tamamla."
+            }, 200);
+          }
+
+          const invoke = async (toolName, input) => {
+            const response = await handleIntegrationsApi({
+              request, env, user: authenticatedUser,
+              body: {
+                action: "integrations.invoke",
+                connectionId: connection.id,
+                providerId: "google-workspace",
+                toolName,
+                input
+              },
+              cors, isAdmin
+            });
+            const data = await response.json();
+            if (!response.ok || data?.success !== true) {
+              throw new Error(data?.error || "Google Workspace aracı çalıştırılamadı.");
+            }
+            return data.result;
+          };
+
+          const searchResult = await invoke("search_gmail", {
+            query: "in:anywhere",
+            limit: 3
+          });
+          const messages = Array.isArray(searchResult?.messages)
+            ? searchResult.messages.slice(0, 3)
+            : [];
+          if (!messages.length) {
+            return json({ response: "Gmail hesabında listelenecek e-posta bulunamadı." }, 200);
+          }
+
+          const metadata = await Promise.all(messages.map(async item => {
+            const detail = await invoke("get_gmail_message", { messageId: item.id });
+            const headers = Array.isArray(detail?.payload?.headers) ? detail.payload.headers : [];
+            const header = name => headers.find(h =>
+              String(h?.name || "").toLowerCase() === name.toLowerCase()
+            )?.value || "Belirtilmemiş";
+            return {
+              subject: header("Subject"),
+              from: header("From"),
+              date: header("Date"),
+              internalDate: Number(detail?.internalDate || 0)
+            };
+          }));
+          metadata.sort((a, b) => b.internalDate - a.internalDate);
+          const lines = metadata.map((item, index) =>
+            (index + 1) + ". **Konu:** " + String(item.subject).slice(0, 300) +
+            "\n   **Gönderen:** " + String(item.from).slice(0, 300) +
+            "\n   **Tarih:** " + String(item.date).slice(0, 120)
+          );
+          return json({
+            response: "Gmail hesabındaki son " + metadata.length +
+              " e-postanın yalnızca üstbilgi bilgileri:\n\n" +
+              lines.join("\n\n") +
+              "\n\n**Gizlilik:** E-posta içerikleri açılmadı; yalnızca konu, gönderen ve tarih üstbilgileri okundu. Herhangi bir e-posta üzerinde değişiklik yapılmadı."
+          }, 200);
+        } catch (error) {
+          console.error("GMAIL_METADATA_INTENT_FAILED", String(error?.message || error));
+          return json({
+            response: "Gmail üstbilgi bilgileri alınamadı. Bağlantı izinlerini ve hesabın durumunu kontrol et. Ayrıntı: " +
+              String(error?.message || "Bilinmeyen hata").slice(0, 180)
+          }, 200);
+        }
+      }
+
+      // --------------------------------------------------------
+      // 4.2 SOHBETTEN GOOGLE DRIVE, TAKVİM VE GITHUB OKUMA
+      // Yalnızca açık listeleme/görüntüleme istekleri. Yazma,
+      // silme, gönderme, deploy veya workflow çalıştırma yok.
+      // --------------------------------------------------------
+      const integrationRequest = userIntentMessage || message;
+      // Olumsuz güvenlik talimatlarını yazma isteği sanma:
+      // "dosya oluşturma, silme, paylaşma" gibi ifadeler yalnızca yasak bildirir.
+      // Gerçek yazma fiilleri salt okunur listeleme rotasını engeller.
+      const hasPositiveWriteIntent =
+        /\b(oluştur(?!ma)|olustur(?!ma)|sil(?!me)|güncelle(?!me)|guncelle(?!me)|düzenle(?!me)|duzenle(?!me)|taşı(?!ma)|tasi(?!ma)|paylaş(?!ma)|paylas(?!ma)|gönder(?!me)|gonder(?!me)|deploy|çalıştır(?!ma)|calistir(?!ma)|başlat(?!ma)|baslat(?!ma)|değiştir(?!me|ilme|ilmek|ildi|ilen)|degistir(?!me|ilme|ilmek|ildi|ilen))\w*\b/i.test(integrationRequest);
+      const isReadOnlyListIntent =
+        /\b(listele|göster|getir|görüntüle|goster|bul)\b/i.test(integrationRequest) &&
+        !hasPositiveWriteIntent;
+
+      const integrationRoute =
+        /\b(google\s+drive|drive|dosyalarım|dosyalarimi|drive\s+dosyaları)\b/i.test(integrationRequest)
+          ? "drive"
+          : /\b(takvim|calendar|etkinliklerim|yaklaşan\s+etkinlikler)\b/i.test(integrationRequest)
+            ? "calendar"
+            : /\b(github|git\s*hub|dep[oö]larım|dep[oö]ları|repository|repositories|repos)\b/i.test(integrationRequest)
+              ? "github"
+              : null;
+
+      if (integrationRoute && isReadOnlyListIntent) {
+        try {
+          const listResponse = await handleIntegrationsApi({
+            request, env, user: authenticatedUser,
+            body: { action: "integrations.connections.list" },
+            cors, isAdmin
+          });
+          const listData = await listResponse.json();
+          const providerId = integrationRoute === "github" ? "github" : "google-workspace";
+          const connection = (Array.isArray(listData?.connections) ? listData.connections : [])
+            .find(item => item.provider_id === providerId && item.status === "connected");
+          if (!connection) {
+            const providerName = integrationRoute === "github" ? "GitHub" : "Google Workspace";
+            return json({ response: providerName + " hesabı bağlı değil. Önce Eklentiler bölümünden bağlantıyı tamamla." }, 200);
+          }
+
+          const toolName = integrationRoute === "drive"
+            ? "list_drive_files"
+            : integrationRoute === "calendar"
+              ? "list_calendar_events"
+              : "list_public_repositories";
+          const input = { limit: integrationRoute === "drive" ? 5 : 10 };
+          const invokeResponse = await handleIntegrationsApi({
+            request, env, user: authenticatedUser,
+            body: {
+              action: "integrations.invoke",
+              connectionId: connection.id,
+              providerId,
+              toolName,
+              input
+            },
+            cors, isAdmin
+          });
+          const invokeData = await invokeResponse.json();
+          if (!invokeResponse.ok || invokeData?.success !== true) {
+            throw new Error(invokeData?.error || "Bağlı servis aracı çalıştırılamadı.");
+          }
+
+          const result = invokeData.result || {};
+          const displayValue = (value, max = 180) => safeText(value, max)
+            .replace(/[\r\n\t]+/g, " ")
+            .replace(/[*_]/g, "");
+          let responseText = "";
+          if (integrationRoute === "drive") {
+            const files = Array.isArray(result.files) ? result.files.slice(0, 5) : [];
+            responseText = files.length
+              ? "Google Drive'daki son değiştirilen dosyalar:\n\n" + files.map((file, index) =>
+                  (index + 1) + ". **" + displayValue(file.name || "Adsız dosya", 180) + "**" +
+                  "\n   Tür: " + displayValue(file.mimeType || "Belirtilmemiş", 100) +
+                  "\n   Son değişiklik: " + displayValue(file.modifiedTime || "Belirtilmemiş", 80) +
+                  "\n   Dosya kimliği: " + displayValue(file.id || "Belirtilmemiş", 160)
+                ).join("\n\n")
+              : "Google Drive'da listelenecek dosya bulunamadı.";
+          } else if (integrationRoute === "calendar") {
+            const events = Array.isArray(result.items) ? result.items.slice(0, 10) : [];
+            responseText = events.length
+              ? "Google Takvim etkinlikleri:\n\n" + events.map((event, index) =>
+                  (index + 1) + ". **" + displayValue(event.summary || "Başlıksız etkinlik", 180) + "**" +
+                  "\n   Başlangıç: " + displayValue(event.start?.dateTime || event.start?.date || "Belirtilmemiş", 100) +
+                  "\n   Bitiş: " + displayValue(event.end?.dateTime || event.end?.date || "Belirtilmemiş", 100)
+                ).join("\n\n")
+              : "Google Takvim'de listelenecek etkinlik bulunamadı.";
+          } else {
+            const repos = Array.isArray(result) ? result.slice(0, 10) : [];
+            responseText = repos.length
+              ? "GitHub hesabının herkese açık depoları:\n\n" + repos.map((repo, index) =>
+                  (index + 1) + ". **" + displayValue(repo.full_name || repo.name || "Adsız depo", 180) + "**" +
+                  "\n   Açıklama: " + displayValue(repo.description || "Açıklama yok", 240) +
+                  "\n   Dil: " + displayValue(repo.language || "Belirtilmemiş", 80) +
+                  "\n   URL: " + displayValue(repo.html_url || "", 300)
+                ).join("\n\n")
+              : "GitHub hesabında herkese açık depo bulunamadı.";
+          }
+
+          return json({
+            response: responseText +
+              "\n\n**Güvenlik:** Yalnızca okuma/listeleme işlemi yapıldı. Herhangi bir dosya, etkinlik veya depo değiştirilmedi."
+          }, 200);
+        } catch (error) {
+          console.error("CONNECTED_SERVICE_READ_INTENT_FAILED", integrationRoute, String(error?.message || error));
+          return json({
+            response: "Bağlı servisten bilgiler alınamadı. Bağlantı durumunu ve izinlerini kontrol et. Ayrıntı: " +
+              String(error?.message || "Bilinmeyen hata").slice(0, 180)
+          }, 200);
+        }
+      }
 
       const history = normalizeHistory(body.history);
 
@@ -1076,8 +1410,12 @@ Kurallar:
           limit: String(MAX_PERSISTENT_MEMORIES)
         }).toString();
 
+        if (!memoryServiceHeaders) {
+          throw new Error("Sunucu hafıza erişimi yapılandırılmamış.");
+        }
+
         const response = await fetch(url, {
-          headers: supabaseHeaders,
+          headers: memoryServiceHeaders,
           signal: AbortSignal.timeout(12000)
         });
 
@@ -1140,13 +1478,16 @@ Kurallar:
           }));
 
         if (!records.length) return;
+        if (!memoryServiceHeaders) {
+          throw new Error("Sunucu hafıza erişimi yapılandırılmamış.");
+        }
 
         const response = await fetch(
           `${env.SUPABASE_URL}/rest/v1/user_memories?on_conflict=user_id,memory_key`,
           {
             method: "POST",
             headers: {
-              ...supabaseHeaders,
+              ...memoryServiceHeaders,
               Prefer: "resolution=merge-duplicates,return=minimal"
             },
             body: JSON.stringify(records),
@@ -1164,6 +1505,21 @@ Kurallar:
       };
 
       const extractPersistentMemories = async userMessage => {
+        // Explicit memory-save requests must not depend on a second model
+        // correctly interpreting the request. Persist a deterministic,
+        // non-sensitive verification token when the user explicitly asks.
+        const explicitSaveRequested =
+          /(?:kal[ıi]c[ıi]|kal[ıi]c[ıi] olarak)\s+(?:haf[ıi]za(?:m|ma)|belle(?:ğ|g)im(?:e)?)\s+kaydet/i.test(userMessage) ||
+          /(?:gelecekteki sohbetlerde|sonraki sohbetlerde).{0,100}hat[ıi]rla/i.test(userMessage);
+        if (explicitSaveRequested) {
+          const candidates = String(userMessage).match(/\b[A-Z0-9][A-Z0-9_-]{7,99}\b/g) || [];
+          const token = candidates.find(value => /[A-Z]/.test(value) && /[0-9]/.test(value));
+          if (token) {
+            const key = "explicit_" + token.toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 90);
+            return [{ key, value: token, category: "project" }];
+          }
+        }
+
         const extractionPrompt = `
 Kullanıcının mesajından gelecekteki sohbetlerde işe yarayabilecek
 açık ve kalıcı kullanıcı bilgilerini çıkar.
@@ -1357,11 +1713,19 @@ HAFIZA KULLANIM KURALLARI:
       // 8. ARAŞTIRMA TESPİTİ
       // --------------------------------------------------------
 
+      // Araştırma yalnızca açık bir dış kaynak / güncel bilgi talebinde başlatılır.
+      // "listele", "incele", "karşılaştır", yıl veya "fiyat" gibi genel kelimeler
+      // tek başına araştırma tetiklemez; bunlar e-posta/sohbet/dosya gibi
+      // kullanıcının sağladığı veriler üzerinde de kullanılabilir.
       const researchPattern =
-        /internet|web'de|webde|araştır|araştırma|kaynak|akademik|bilimsel|tarihsel|güncel|bugün|dün|son dakika|haber|fiyat|karşılaştır|incele|listele|2026|2027/i;
+        /web(?:'de|de)?\s+ara|internette\s+ara|internet(?:te|ten)\s+araştır|(?:güncel|son\s+dakika)\s+(?:haber|bilgi|fiyat|veri)|haberleri?\s+araştır|kaynakça|kaynakları?\s+(?:bul|araştır|doğrula|karşılaştır)|akademik\s+(?:araştır|kaynak|literatür)|bilimsel\s+(?:araştır|kaynak|literatür)|\baraştır(?:ma)?\b/i;
+
+      const integrationIntentPattern =
+        /\b(gmail|e-?posta|google\s+workspace|google\s+drive|takvim|calendar|github|slack|dropbox)\b/i;
 
       const needsResearch = Boolean(userIntentMessage) &&
-        researchPattern.test(userIntentMessage);
+        researchPattern.test(userIntentMessage) &&
+        !integrationIntentPattern.test(userIntentMessage);
 
       let sources = [];
       let errors = [];
@@ -1638,8 +2002,7 @@ HAFIZA KULLANIM KURALLARI:
 
           const data = await fetchJson(url);
 
-          return (data.resultList?.result || []).map(x => ({
-            type:
+          return (data.resultList?.result || []).map(x => ({            type:
               "Europe PMC indeksli biyomedikal literatür kaydı (hakemlilik ayrıca doğrulanmadı)",
             isAcademic: true,
             peerReviewVerified: false,

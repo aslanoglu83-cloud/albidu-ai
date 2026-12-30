@@ -9,7 +9,7 @@ security definer
 set search_path = pg_catalog, public, auth
 as $albidu$
 declare
-  account_email text;
+  account_role text;
   active_count integer;
 begin
   if new.status <> 'active' then
@@ -21,13 +21,13 @@ begin
     hashtextextended(new.user_id::text, 0)
   );
 
-  select lower(coalesce(u.email, ''))
-    into account_email
+  select lower(coalesce(u.raw_app_meta_data->>'role', ''))
+    into account_role
   from auth.users as u
   where u.id = new.user_id;
 
   -- Yönetici hesabı için aktif görev sınırı yoktur.
-  if account_email = 'aslanoglu83@gmail.com' then
+  if account_role = 'admin' then
     return new;
   end if;
 
