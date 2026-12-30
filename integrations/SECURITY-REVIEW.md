@@ -176,3 +176,11 @@ Do not merge, apply production SQL, provision production secrets, connect produc
 - Live staging checks: `GET /health` returned 200 with `status=ok` and `environment=staging`; unauthenticated integration catalog POST returned 401; CORS OPTIONS returned 204. These are liveness and access-control checks, not authenticated provider lifecycle tests.
 - The local test process did not have staging Supabase service credentials or credential-keyring material in its environment. Therefore no live staging RLS harness, credential-rotation dry-run, OAuth lifecycle, token-refresh, provider-revocation or authenticated invocation test was run in this pass.
 - PR #12 remains open, draft and unmerged. No production Worker, frontend or database deployment was performed.
+
+
+## Provider outbound-request hardening — 2026-12-30
+- Provider adapter HTTP requests now set `redirect: "error"` so a provider endpoint cannot silently redirect an authenticated request to another origin.
+- Fixed the declared `Content-Length` digit validation in the bounded-response reader. Oversized declared responses are cancelled before body consumption when the runtime exposes a cancellable body.
+- Expanded provider adapter tests to assert redirect rejection for every mocked provider request and to verify early cancellation of an oversized declared response.
+- Exact-current-source local checks passed: `node --check integrations/src/provider-adapters.mjs` and `node integrations/scripts/test-provider-adapters.mjs`. Output: `Provider adapter tests passed.`
+- This is a defensive client-side hardening improvement. It does not replace authenticated staging provider lifecycle tests or prove live provider behavior.
