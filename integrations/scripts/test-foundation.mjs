@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import {INTEGRATION_CATALOG,getIntegration,listIntegrations} from "../src/catalog.mjs";
 import {createOAuthTransaction,validateOAuthCallback,assertAllowedRedirect,assertCallbackOriginMatches,assertOAuthIssuer,assertGrantedScopes,readOAuthCallbackParams} from "../src/oauth-security.mjs";
 import {evaluatePermissions,assertSafeToolInvocation} from "../src/permission-policy.mjs";
@@ -74,6 +75,11 @@ const catalogWritePermissions = INTEGRATION_CATALOG.flatMap(provider =>
   .map(permission => provider.id + ":" + permission)
 );
 assert.deepEqual(catalogWritePermissions, [], "Provider catalog must not advertise unimplemented write or execution capabilities.");
+const workerOAuthSource=await readFile(new URL("../../worker/src/integrations-api.js",import.meta.url),"utf8");
+const identityFunction=workerOAuthSource.slice(workerOAuthSource.indexOf("async function verifyProviderToken"),workerOAuthSource.indexOf("async function saveConnectedTokens"));
+assert.match(identityFunction,/redirect:\s*"error"/,"identity verification must reject redirects");
+const refreshFunction=workerOAuthSource.slice(workerOAuthSource.indexOf("refreshCredential: async"),workerOAuthSource.indexOf("refreshCredential: async")+10000);
+assert.match(refreshFunction,/redirect:\s*"error"/,"OAuth refresh must reject redirects");
 const tx=await createOAuthTransaction();
 assert.equal(tx.codeChallengeMethod,"S256");
 assert.equal(validateOAuthCallback({expectedState:tx.state,receivedState:tx.state,transaction:tx}).ok,true);
@@ -134,20 +140,22 @@ assert.deepEqual(await registry.invoke({integrationId:"mock-provider",toolName:"
 assert.throws(()=>registry.register({id:"broken"}));
 await assert.rejects(()=>registry.invoke({integrationId:"mock-provider",toolName:"ping",permission:"admin.delete",input:{},context:{userId:"user-1",grantedPermissions:[]}}));
 const oauthTx=await createOAuthTransaction({providerId:"github",redirectUri:"https://app.example.com/oauth/callback",redirectAllowlist:["https://app.example.com/oauth/callback"]});
-let tokenExchangeBody="";
+let tokenExchangeBody="",tokenExchangeInit=null;
 const exchanged=await exchangeOAuthCode({
  providerId:"github",code:"authorization-code",expectedState:oauthTx.state,receivedState:oauthTx.state,
  transaction:oauthTx,clientId:"github-client",clientSecret:"server-secret",
- fetchImpl:async(url,init)=>{tokenExchangeBody=init.body;return {ok:true,status:200,text:async()=>JSON.stringify({access_token:"gho_mock_token_12345",token_type:"bearer",scope:"read:user public_repo"})};}
+ fetchImpl:async(url,init)=>{tokenExchangeBody=init.body;tokenExchangeInit=init;return new Response(JSON.stringify({access_token:"gho_mock_token_12345",token_type:"bearer",scope:"read:user public_repo"}),{status:200});}
 });
 assert.equal(exchanged.accessToken,"gho_mock_token_12345");
 assert.match(tokenExchangeBody,/code_verifier=/);
+assert.equal(tokenExchangeInit.redirect,"error","OAuth code exchange must reject redirects");
 const scopeOmitted=await exchangeOAuthCode({
  providerId:"github",code:"authorization-code",expectedState:oauthTx.state,receivedState:oauthTx.state,
  transaction:oauthTx,clientId:"github-client",
- fetchImpl:async()=>({ok:true,status:200,text:async()=>JSON.stringify({access_token:"gho_mock_token_12345",token_type:"bearer"})})
+ fetchImpl:async()=>new Response(JSON.stringify({access_token:"gho_mock_token_12345",token_type:"bearer"}),{status:200})
 });
 assert.deepEqual(scopeOmitted.scope,[]);
+await assert.rejects(()=>exchangeOAuthCode({providerId:"github",code:"authorization-code",expectedState:oauthTx.state,receivedState:oauthTx.state,transaction:oauthTx,clientId:"github-client",fetchImpl:async()=>new Response("x".repeat(262145),{headers:{"content-length":"262145"}})}),/size limit/,"OAuth exchange response must be size-limited");
 await assert.rejects(()=>exchangeOAuthCode({providerId:"github",code:"authorization-code",expectedState:"expected",receivedState:"attacker",transaction:oauthTx,clientId:"x",fetchImpl:async()=>{throw new Error("must not call");}}));
 const gatewayRegistry=new AdapterRegistry();
 gatewayRegistry.register({id:"github",health:async()=>({ok:false}),discoverTools:async()=>["get_repository"],invoke:async({context})=>({userId:context.userId,token:context.credentials.accessToken})});
@@ -186,31 +194,33 @@ assert.equal(refreshCalled,true);
 let googleRevokeRequest;
 const googleRevoked=await revokeOAuthToken({
  providerId:"google-workspace",accessToken:"google-access",refreshToken:"google-refresh",
- fetchImpl:async(url,init)=>{googleRevokeRequest={url,init};return {ok:true,status:200,text:async()=>""};}
+ fetchImpl:async(url,init)=>{googleRevokeRequest={url,init};return new Response("",{status:200});}
 });
 assert.equal(googleRevoked.revoked,true);
 assert.equal(googleRevokeRequest.url,"https://oauth2.googleapis.com/revoke");
 assert.match(googleRevokeRequest.init.body,/token=google-refresh/);
+assert.equal(googleRevokeRequest.init.redirect,"error");
 const googleAlreadyRevoked=await revokeOAuthToken({
  providerId:"google-workspace",accessToken:"expired-token",
- fetchImpl:async()=>({ok:false,status:400,text:async()=>JSON.stringify({error:"invalid_token"})})
+ fetchImpl:async()=>new Response(JSON.stringify({error:"invalid_token"}),{status:400})
 });
 assert.equal(googleAlreadyRevoked.alreadyInactive,true);
 await assert.rejects(()=>revokeOAuthToken({
  providerId:"google-workspace",accessToken:"token",
- fetchImpl:async()=>({ok:false,status:400,text:async()=>JSON.stringify({error:"invalid_request"})})
+ fetchImpl:async()=>new Response(JSON.stringify({error:"invalid_request"}),{status:400})
 }));
 
 let githubRevokeRequest;
 const githubRevoked=await revokeOAuthToken({
  providerId:"github",accessToken:"github-access",clientId:"client-id",clientSecret:"client-secret",
- fetchImpl:async(url,init)=>{githubRevokeRequest={url,init};return {ok:true,status:204,text:async()=>""};}
+ fetchImpl:async(url,init)=>{githubRevokeRequest={url,init};return new Response(null,{status:204});}
 });
 assert.equal(githubRevoked.revoked,true);
 assert.equal(githubRevokeRequest.init.method,"DELETE");
+assert.equal(githubRevokeRequest.init.redirect,"error");
 await assert.rejects(()=>revokeOAuthToken({
  providerId:"github",accessToken:"github-access",clientId:"client-id",clientSecret:"client-secret",
- fetchImpl:async()=>({ok:false,status:404,text:async()=>""})
+ fetchImpl:async()=>new Response("",{status:404})
 }));
 assert.equal(JSON.parse(githubRevokeRequest.init.body).access_token,"github-access");
 assert.match(githubRevokeRequest.init.headers.Authorization,/^Basic /);
@@ -218,12 +228,14 @@ assert.match(githubRevokeRequest.init.headers.Authorization,/^Basic /);
 let slackRevokeRequest;
 const slackRevoked=await revokeOAuthToken({
  providerId:"slack",accessToken:"slack-access",
- fetchImpl:async(url,init)=>{slackRevokeRequest={url,init};return {ok:true,status:200,text:async()=>JSON.stringify({ok:true})};}
+ fetchImpl:async(url,init)=>{slackRevokeRequest={url,init};return new Response(JSON.stringify({ok:true}),{status:200});}
 });
 assert.equal(slackRevoked.revoked,true);
 assert.equal(slackRevokeRequest.init.headers.Authorization,"Bearer slack-access");
+assert.equal(slackRevokeRequest.init.redirect,"error");
+await assert.rejects(()=>revokeOAuthToken({providerId:"slack",accessToken:"slack-access",fetchImpl:async()=>new Response("x".repeat(262145),{headers:{"content-length":"262145"}})}),/size limit/,"OAuth revocation response must be size-limited");
 assert.deepEqual(await revokeOAuthToken({providerId:"dropbox",accessToken:"token"}),{supported:false,revoked:false,reason:"provider_not_supported"});
-await assert.rejects(()=>revokeOAuthToken({providerId:"slack",accessToken:"token",fetchImpl:async()=>({ok:true,status:200,text:async()=>JSON.stringify({ok:false,error:"invalid_auth"})})}));
+await assert.rejects(()=>revokeOAuthToken({providerId:"slack",accessToken:"token",fetchImpl:async()=>new Response(JSON.stringify({ok:false,error:"invalid_auth"}),{status:200})}));
 
 const rawKey=crypto.getRandomValues(new Uint8Array(32));
 const keyBase64=btoa(String.fromCharCode(...rawKey));
