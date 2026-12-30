@@ -17,6 +17,15 @@ if (!/^\s*<!doctype html>/i.test(html)) {
   throw new Error("index.html: HTML5 doctype bulunamadı.");
 }
 
+const healthEndpointContract = [
+  ["health endpoint is GET/HEAD only", /requestUrl\.pathname === ["']\/health["'][\s\S]{0,240}request\.method !== ["']GET["'][\s\S]{0,120}request\.method !== ["']HEAD["']/],
+  ["health endpoint returns HTTP 200", /requestUrl\.pathname === ["']\/health["'][\s\S]{0,900}status: 200/],
+  ["health response does not expose secrets", /service: ["']albidu-ai-api["'][\s\S]{0,220}environment: env\.INTEGRATION_ENV/]
+];
+for (const [label, pattern] of healthEndpointContract) {
+  if (!pattern.test(workerSource)) throw new Error("Worker sağlık kontrolü sözleşmesi başarısız: " + label);
+}
+
 const conversationDeleteContract = [
   ["delete action", /async function deleteConversation\(conversationId\)/],
   ["explicit confirmation", /kalıcı olarak silinsin mi/],
