@@ -1,5 +1,6 @@
 import {OAUTH_PROVIDERS} from "./oauth-providers.mjs";
 import {validateOAuthCallback} from "./oauth-security.mjs";
+import {readBoundedResponseText} from "./response-utils.mjs";
 
 const MAX_CODE_LENGTH=2048;
 export async function exchangeOAuthCode({
@@ -26,9 +27,9 @@ export async function exchangeOAuthCode({
   const response=await fetchImpl(provider.tokenEndpoint,{
    method:"POST",
    headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},
-   body:form.toString(),signal:controller.signal
+   body:form.toString(),redirect:"error",signal:controller.signal
   });
-  const raw=await response.text();
+  const raw=await readBoundedResponseText(response,256*1024);
   try{payload=raw?JSON.parse(raw):{};}catch{throw new Error("OAuth provider returned an invalid response.");}
   if(!response.ok) throw new Error("OAuth token exchange failed with HTTP "+response.status+".");
  } finally { clearTimeout(timer); }
