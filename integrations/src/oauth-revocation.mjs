@@ -1,8 +1,9 @@
 // Provider-side OAuth revocation. Runs only in the Worker; tokens are never logged.
+import {readBoundedResponseText} from "./response-utils.mjs";
 const timeoutSignal = ms => AbortSignal.timeout(ms);
 
 async function readJson(response) {
-  const raw = await response.text();
+  const raw = await readBoundedResponseText(response, 256 * 1024);
   if (!raw) return {};
   try { return JSON.parse(raw); }
   catch { throw new Error("OAuth revocation returned an invalid provider response."); }
@@ -24,6 +25,7 @@ export async function revokeOAuthToken({
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
       body: new URLSearchParams({ token }).toString(),
+      redirect: "error",
       signal: timeoutSignal(8000)
     });
     if (response.ok) return { supported: true, revoked: true };
@@ -52,7 +54,8 @@ export async function revokeOAuthToken({
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ access_token: accessToken }),
-        signal: timeoutSignal(8000)
+        redirect: "error",
+      signal: timeoutSignal(8000)
       }
     );
     if (response.ok) return { supported: true, revoked: true };
@@ -69,6 +72,7 @@ export async function revokeOAuthToken({
         Accept: "application/json"
       },
       body: "",
+      redirect: "error",
       signal: timeoutSignal(8000)
     });
     const payload = await readJson(response);
