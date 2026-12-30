@@ -20,6 +20,7 @@ if (!/^\s*<!doctype html>/i.test(html)) {
 const healthEndpointContract = [
   ["health endpoint is GET/HEAD only", /requestUrl\.pathname === ["']\/health["'][\s\S]{0,240}request\.method !== ["']GET["'][\s\S]{0,120}request\.method !== ["']HEAD["']/],
   ["health endpoint returns HTTP 200", /requestUrl\.pathname === ["']\/health["'][\s\S]{0,900}status: 200/],
+  ["CORS advertises health methods", /Access-Control-Allow-Methods["']:\s*["']GET, HEAD, POST, OPTIONS/],
   ["health response does not expose secrets", /service: ["']albidu-ai-api["'][\s\S]{0,220}environment: env\.INTEGRATION_ENV/]
 ];
 for (const [label, pattern] of healthEndpointContract) {
