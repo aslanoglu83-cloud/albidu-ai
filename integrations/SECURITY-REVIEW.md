@@ -184,3 +184,12 @@ Do not merge, apply production SQL, provision production secrets, connect produc
 - Expanded provider adapter tests to assert redirect rejection for every mocked provider request and to verify early cancellation of an oversized declared response.
 - Exact-current-source local checks passed: `node --check integrations/src/provider-adapters.mjs` and `node integrations/scripts/test-provider-adapters.mjs`. Output: `Provider adapter tests passed.`
 - This is a defensive client-side hardening improvement. It does not replace authenticated staging provider lifecycle tests or prove live provider behavior.
+
+## OAuth outbound request hardening
+
+- OAuth authorization-code exchange and refresh-token requests explicitly set `redirect: "error"`; credentials and authorization codes must never be forwarded through an HTTP redirect.
+- Provider identity verification requests for Google, GitHub and Slack explicitly reject redirects while retaining bounded response reads.
+- Google, GitHub and Slack token-revocation requests explicitly reject redirects. Revocation JSON responses are read through the shared 256 KiB streaming response limit.
+- OAuth authorization-code exchange responses are read through the same 256 KiB streaming response limit; refresh and identity responses already use this bounded reader.
+- Regression coverage asserts redirect rejection options for code exchange, refresh, identity verification and each revocation provider, and checks oversized code-exchange/revocation responses fail closed.
+- These are local mocked/static regression checks. They do not replace live OAuth provider, staging, or production verification.
