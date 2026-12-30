@@ -32,4 +32,19 @@ assert.match(gateway, /"list_drive_files":"drive\.files\.read"/);
 assert.match(gateway, /"list_calendar_events":"calendar\.read"/);
 assert.match(gateway, /list_public_repositories:"repo\.read\.public"/);
 
-console.log("Drive, Calendar and GitHub read-only chat routing: 18 contract checks passed.");
+const writeIntentMatch = route.match(/const hasPositiveWriteIntent\\s*=\\s*(\\/.*?\\/i)\\.test\\(integrationRequest\\)/s);
+assert.ok(writeIntentMatch, "Positive write-intent detector must be present");
+const regexLiteral = writeIntentMatch[1];
+const regexEnd = regexLiteral.lastIndexOf("/");
+const writeIntent = new RegExp(regexLiteral.slice(1, regexEnd), regexLiteral.slice(regexEnd + 1));
+const listIntent = /(listele|göster|getir|görüntüle|goster|bul)/i;
+const negatedReadOnlyRequest = "Google Drive hesabımdaki son 5 dosyayı listele. Dosyaları açma veya indirme. Hiçbir dosya oluşturma, silme, taşıma, paylaşma ya da değiştirme.";
+const positiveWriteRequest = "Google Drive dosyalarını listele ve bir dosyayı sil.";
+assert.equal(listIntent.test(negatedReadOnlyRequest) && !writeIntent.test(negatedReadOnlyRequest), true,
+  "Negated safety prohibitions must not block read-only listing");
+assert.equal(listIntent.test(positiveWriteRequest) && !writeIntent.test(positiveWriteRequest), false,
+  "A positive write request must not enter the read-only listing route");
+assert.ok(route.includes('const input = { limit: integrationRoute === "drive" ? 5 : 10 }'));
+assert.match(route, /Dosya kimliği:/);
+
+console.log("Drive, Calendar and GitHub read-only chat routing: 22 contract checks passed.");
