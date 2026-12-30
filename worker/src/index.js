@@ -505,7 +505,30 @@ export default {
       });
     }
 
-    if (new URL(request.url).pathname === "/integrations/oauth/callback") {
+    // Public liveness endpoint: reports Worker availability only.
+    // It deliberately exposes no credentials, account data, or dependency secrets.
+    const requestUrl = new URL(request.url);
+    if (requestUrl.pathname === "/health") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return json({ error: "Health endpoint GET veya HEAD yöntemi gerektirir." }, 405);
+      }
+      const payload = JSON.stringify({
+        status: "ok",
+        service: "albidu-ai-api",
+        environment: env.INTEGRATION_ENV || "production",
+        timestamp: new Date().toISOString()
+      });
+      return new Response(request.method === "HEAD" ? null : payload, {
+        status: 200,
+        headers: {
+          ...cors,
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store"
+        }
+      });
+    }
+
+    if (requestUrl.pathname === "/integrations/oauth/callback") {
       if (request.method !== "GET") return json({ error: "OAuth callback GET yöntemi gerektirir." }, 405);
       return handleIntegrationOAuthCallback(request, env);
     }
