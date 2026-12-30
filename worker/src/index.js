@@ -198,6 +198,11 @@ export default {
         .replace(/[^a-z0-9]+/g, " ")
         .trim();
 
+    // Europe PMC yalnızca biyomedikal sorgularda çağrılır.
+    // Bu yardımcı araştırma kapsamı içinde tanımlıdır ve çağrıdan önce hazırdır.
+    const isBiomedicalQuery = value =>
+      /\\b(cancer|tumou?r|oncolog|clinical|patient|disease|diagnos|treatment|therapy|medicine|medical|health|biomedical|genom|protein|gene|cell|virus|bacteria|infection|vaccine|drug|pharmac|cardio|neurolog|diabetes|alzheimer|covid|pubmed|biyomed|kanser|tibbi|tıbbi|hastalik|hastalık|tedavi|ilac|ilaç|asi|aşı|gen|hucre|hücre)\\b/i.test(normalize(value));
+
     const normalizeDoi = value =>
       String(value || "")
         .trim()
