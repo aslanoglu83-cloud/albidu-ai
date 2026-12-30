@@ -907,7 +907,8 @@ function exportTextPdf(content) {
     '@media screen{body{max-width:210mm;margin:18px auto;padding:18mm;background:#fff;box-shadow:0 2px 24px #0002}}' +
     '</style></head><body><header><h1>AlBiDu AI</h1><small>Yanıt çıktısı · ' +
     escapeCvHtml(new Date().toLocaleString("tr-TR")) +
-    '</small></header><main>' + formattedText + '</main></body></html>';
+    '</small></header><main>' + formattedText + '</main><script src="integrations/ui.js" defer></script>
+</body></html>';
   const win = window.open("", "_blank");
   if (!win) { setStatus("PDF penceresi açılamadı. Tarayıcıda açılır pencere iznini etkinleştirin."); return; }
   let didPrint = false;
