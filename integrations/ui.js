@@ -525,6 +525,7 @@
     const connectionSection = make("section");
     connectionSection.append(make("h4", "", "Bağlı hesaplar"));
     const connectionList = make("div", "integration-connections");
+    connectionList.append(make("div", "workspace-empty", "Bağlantı durumları sunucudan doğrulanıyor…"));
     connectionSection.append(connectionList);
     panel.append(connectionSection);
 
@@ -551,7 +552,8 @@
       ]);
       const connections = Array.isArray(connectionResult.connections) ? connectionResult.connections : [];
       const visibleConnections = connections.filter(item => item.status === "connected" || item.status === "pending" || item.status === "revoked");
-      if (!visibleConnections.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok."));
+      connectionList.replaceChildren();
+      if (!visibleConnections.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok. Servis kartlarından birini seçerek güvenli bağlantı başlatabilirsin."));
       visibleConnections.forEach(connection => renderConnection(connection, connectionList));
       await renderMcpConnectionRegistration(connectionSection);
       const mcpConnections = visibleConnections.filter(connection =>
@@ -563,7 +565,7 @@
 
       const byProvider = new Map();
       connections.forEach(item => {
-        if (item.status === "connected" && !byProvider.has(item.provider_id)) {
+        if (["connected", "pending", "revoked"].includes(item.status) && !byProvider.has(item.provider_id)) {
           byProvider.set(item.provider_id, item);
         }
       });
@@ -571,15 +573,23 @@
         const card = make("article", "integration-card");
         const top = make("div", "integration-card-top");
         top.append(make("strong", "", provider.name));
-        const connected = byProvider.get(provider.id)?.status === "connected";
-        const status = provider.public ? "Açık erişim" : connected ? "Bağlı" : provider.oauth ? "OAuth bağlantısı" : "Hazırlanıyor";
+        const providerConnection = byProvider.get(provider.id);
+        const connected = providerConnection?.status === "connected";
+        const pending = providerConnection?.status === "pending";
+        const revoked = providerConnection?.status === "revoked";
+        const status = provider.public ? "Açık erişim"
+          : connected ? "Bağlı"
+          : pending ? "Yetkilendirme bekleniyor"
+          : revoked ? "Bağlantı iptal edildi"
+          : provider.oauth ? "Bağlı değil"
+          : "Henüz kullanılamıyor";
         top.append(make("span", "integration-status" + (connected ? " connected" : ""), status));
         card.append(top);
         card.append(make("p", "", provider.detail));
-        const button = make("button", "", provider.public ? "Kullanılabilir" : connected ? "Bağlandı" : provider.oauth ? "Hesabı bağla" : "Yakında");
+        const button = make("button", "", provider.public ? "Kullanılabilir" : connected ? "Bağlandı" : pending ? "Yetkilendirme bekleniyor" : provider.oauth ? "Hesabı bağla" : "Yakında");
         button.type = "button";
         button.disabled = provider.public || connected || !provider.oauth;
-        if (provider.oauth && !connected) {
+        if (provider.oauth && !connected && !pending) {
           button.addEventListener("click", async () => {
             const approved = confirm(
               provider.name + " hesabını AlBiDu AI'ye bağlamak için sağlayıcının izin ekranına yönlendirileceksin. İlk aşamada yalnızca listelenen salt okunur erişimler istenir. Devam edilsin mi?"
@@ -604,14 +614,25 @@
         grid.append(card);
       });
     } catch (error) {
-      connectionList.append(make("div", "workspace-empty", error.message));
+      connectionList.replaceChildren(
+        make("div", "workspace-empty", "Bağlantı durumu doğrulanamadı. Sunucu yanıtı alınamadı: " + error.message)
+      );
       providers.forEach(provider => {
         const card = make("article", "integration-card");
-        card.append(make("strong", "", provider.name));
+        const top = make("div", "integration-card-top");
+        top.append(make("strong", "", provider.name));
+        top.append(make("span", "integration-status", provider.public ? "Açık erişim" : "Durum alınamadı"));
+        card.append(top);
         card.append(make("p", "", provider.detail));
-        card.append(make("span", "integration-status", provider.public ? "Açık erişim" : "Sunucu doğrulaması gerekli"));
+        if (provider.oauth) {
+          const button = make("button", "", "Sunucu doğrulaması bekleniyor");
+          button.type = "button";
+          button.disabled = true;
+          card.append(button);
+        }
         grid.append(card);
       });
+      setStatus("Eklenti bağlantı durumları sunucudan alınamadı. Yenile ile tekrar deneyebilirsin.");
     }
   }
 
@@ -639,3 +660,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, { once: true });
   else install();
 })();
+
+[executed on device: DESKTOP-UANQ3JH (62d89306-3d35-4567-96f8-aecc1dbafc8a)]
