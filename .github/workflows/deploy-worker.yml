@@ -38,24 +38,45 @@ jobs:
       - name: Require Worker source
         run: test -f worker/src/index.js
 
-      - name: Check Worker JavaScript syntax
+      - name: Check all Worker JavaScript modules
         run: |
+          for file in worker/src/*.mjs; do node --check "$file"; done
           node --check worker/src/index.js
-          node --check worker/src/daily-quota.mjs
-          node --check worker/src/memory-safety.mjs
 
       - name: Build Worker bundle with Wrangler (dry run)
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.toml
 
-      - name: Run integration regression tests
+      - name: Run full critical regression suite
         run: |
+          node scripts/validate.mjs
+          node scripts/test-auth-session-isolation.mjs
+          node scripts/test-spreadsheet-import.mjs
+          node scripts/test-spreadsheet-export.mjs
+          node scripts/test-word-export.mjs
           node worker/scripts/test-integration-api-dispatch.mjs
           node worker/scripts/test-integration-connection-status-ui.mjs
           node worker/scripts/test-integration-token-connect.mjs
           node worker/scripts/test-no-redirect-fetch.mjs
-          node worker/scripts/test-daily-quota.mjs
+          node worker/scripts/test-github-readonly-tools.mjs
+          node worker/scripts/test-chat-github-context-bridge.mjs
+          node worker/scripts/test-chat-response-format.mjs
+          node worker/scripts/test-model-output.mjs
+          node worker/scripts/test-ai-runtime.mjs
+          node worker/scripts/test-ai-research-fallback.mjs
+          node worker/scripts/test-ai-error-diagnostics.mjs
+          node worker/scripts/test-assistant-prompt-policy.mjs
+          node worker/scripts/test-news-date-gates.mjs
           node worker/scripts/test-research-intent.mjs
+          node worker/scripts/test-europepmc-query-guard.mjs
+          node worker/scripts/test-news-date-normalization.mjs
+          node worker/scripts/test-news-article-verification.mjs
+          node worker/scripts/test-news-fallback-evidence.mjs
+          node worker/scripts/test-persistent-memory-schema.mjs
           node worker/scripts/test-memory-safety.mjs
+          node worker/scripts/test-worker-log-privacy.mjs
+          node worker/scripts/test-daily-quota.mjs
+          node worker/scripts/test-prime-entitlements.mjs
+          node --check integrations/ui.js
 
   deploy:
     name: Deploy validated commit to Production
