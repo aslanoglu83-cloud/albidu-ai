@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { runAIWithRetry } from "../src/ai-runtime.mjs";
+import { runAIWithRetry, runAIWithResearchFallback } from "../src/ai-runtime.mjs";
 
 let calls = 0;
 const recovered = await runAIWithRetry({ run: async () => {
