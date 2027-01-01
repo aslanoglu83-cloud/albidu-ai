@@ -42,6 +42,7 @@ jobs:
         run: |
           node --check worker/src/index.js
           node --check worker/src/daily-quota.mjs
+          node --check worker/src/memory-safety.mjs
 
       - name: Run integration regression tests
         run: |
