@@ -1,10 +1,33 @@
 name = "albidu-ai-api"
 main = "worker/src/index.js"
+account_id = "481122db2a9dbf02f62b1b7ce9391097"
 compatibility_date = "2026-12-26"
 workers_dev = true
+
+[vars]
+ADMIN_EMAIL = "aslanoglu@gmail.com"
+SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN"
+INTEGRATION_ENV = "production"
+INTEGRATION_APP_URL = "https://aslanoglu83-cloud.github.io/albidu-ai/"
+INTEGRATION_APP_ORIGIN = "https://aslanoglu83-cloud.github.io"
+INTEGRATION_OAUTH_REDIRECT_URI = "https://albidu-ai-api.aslanoglu83.workers.dev/integrations/oauth/callback"
 
 [triggers]
 crons = ["* * * * *"]
 
 [ai]
 binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "albidu-ai-db"
+database_id = "a27e1a16-294f-4206-9470-0a83c6cc71e4"
+
+[[ratelimits]]
+name = "INTEGRATION_RATE_LIMITER"
+namespace_id = "2027010101"
+
+[ratelimits.simple]
+limit = 30
+period = 60
