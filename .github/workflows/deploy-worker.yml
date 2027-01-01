@@ -53,6 +53,7 @@ jobs:
           node scripts/test-spreadsheet-import.mjs
           node scripts/test-spreadsheet-export.mjs
           node scripts/test-word-export.mjs
+          node worker/scripts/test-admin-worker-api.mjs
           node worker/scripts/test-integration-api-dispatch.mjs
           node worker/scripts/test-integration-connection-status-ui.mjs
           node worker/scripts/test-integration-token-connect.mjs
