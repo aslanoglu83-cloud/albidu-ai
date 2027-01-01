@@ -1,0 +1,268 @@
+const MAX_HTML_BYTES = 300_000;
+const MAX_REDIRECTS = 3;
+const MAX_ARTICLE_CHARS = 9000;
+
+export function normalizeIstanbulDateKey(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[Tt ]\d{2}:\d{2})/);
+  if (!iso) return "";
+  const year = Number(iso[1]);
+  const month = Number(iso[2]);
+  const day = Number(iso[3]);
+  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    calendarDate.getUTCFullYear() !== year ||
+    calendarDate.getUTCMonth() !== month - 1 ||
+    calendarDate.getUTCDate() !== day
+  ) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const timestamp = Date.parse(raw);
+  if (!Number.isFinite(timestamp)) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date(timestamp));
+  return [
+    parts.find(x => x.type === "year")?.value,
+    parts.find(x => x.type === "month")?.value,
+    parts.find(x => x.type === "day")?.value
+  ].join("-");
+}
+
+export function getSafeNewsUrl(value) {
+  let url;
+  try { url = new URL(String(value || "")); } catch { return null; }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const blockedSuffixes = [
+    ".localhost", ".local", ".internal", ".test", ".example", ".invalid", ".onion"
+  ];
+  const isIpv4 = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host);
+  const isIpv6 = host.includes(":");
+  if (
+    url.protocol !== "https:" ||
+    url.username || url.password ||
+    (url.port && url.port !== "443") ||
+    !host.includes(".") ||
+    isIpv4 || isIpv6 ||
+    host === "localhost" ||
+    blockedSuffixes.some(suffix => host.endsWith(suffix))
+  ) return null;
+  return url;
+}
+
+export function getPublisherDomain(value) {
+  const url = getSafeNewsUrl(value);
+  if (!url) return "";
+  const labels = url.hostname.toLowerCase().split(".");
+  const multiLabelSuffixes = new Set([
+    "co.uk", "org.uk", "ac.uk", "gov.uk",
+    "com.tr", "org.tr", "net.tr", "gov.tr", "edu.tr",
+    "com.au", "net.au", "org.au", "co.nz",
+    "co.jp", "co.kr", "com.br", "com.mx", "co.in"
+  ]);
+  const suffix2 = labels.slice(-2).join(".");
+  return labels.length >= 3 && multiLabelSuffixes.has(suffix2)
+    ? labels.slice(-3).join(".")
+    : labels.slice(-2).join(".");
+}
+
+function decodeHtml(value) {
+  return String(value || "")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n))))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n, 16))));
+}
+
+function htmlToText(value) {
+  return decodeHtml(String(value || "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|noscript|svg|iframe|nav|footer|header|aside|form|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<br\s*\/?\s*>|<\/(p|div|li|h[1-6]|section|article)>/gi, "\n")
+    .replace(/<[^>]+>/g, " "))
+    .replace(/[\t\f\v ]+/g, " ")
+    .replace(/\n\s*/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
+export function extractArticleText(html) {
+  const source = String(html || "");
+  const title = decodeHtml(
+    source.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ||
+    source.match(/<meta\b[^>]*(?:property|name)=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1] ||
+    ""
+  ).replace(/<[^>]+>/g, " ").trim().slice(0, 300);
+
+  const metaContent = name => {
+    const tags = source.match(/<meta\b[^>]*>/gi) || [];
+    for (const tag of tags) {
+      const key = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      const value = tag.match(/content=["']([^"']+)["']/i)?.[1];
+      if (key === name.toLowerCase() && value) return value;
+    }
+    return "";
+  };
+  const dateCandidates = [
+    metaContent("article:published_time"),
+    metaContent("datePublished"),
+    source.match(/["']datePublished["']\s*:\s*["']([^"']+)["']/i)?.[1],
+    source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
+  ].filter(Boolean);
+  const publishedDate = dateCandidates.map(normalizeIstanbulDateKey).find(Boolean) || "";
+
+  const articleHtml =
+    source.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ||
+    source.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ||
+    source;
+  const paragraphs = [...articleHtml.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+    .map(match => htmlToText(match[1]))
+    .filter(text => text.length >= 35);
+  const paragraphText = paragraphs.join("\n");
+  const text = (paragraphText.length >= 300 ? paragraphText : htmlToText(articleHtml))
+    .slice(0, MAX_ARTICLE_CHARS);
+  return { title, text, publishedDate, paragraphCount: paragraphs.length };
+}
+
+async function readBoundedBody(response, maxBytes) {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error("article_too_large");
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("article_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(merged);
+}
+
+export async function fetchNewsArticle(value, fetchImpl = fetch) {
+  let url = getSafeNewsUrl(value);
+  if (!url) return { ok: false, reason: "unsafe_or_unsupported_url" };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    let response;
+    for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
+      response = await fetchImpl(url.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          Accept: "text/html,application/xhtml+xml",
+          "User-Agent": "AlBiDuAI-NewsVerifier/1.0"
+        }
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location || redirect === MAX_REDIRECTS) {
+        return { ok: false, reason: "redirect_limit_or_missing_location" };
+      }
+      url = getSafeNewsUrl(new URL(location, url).toString());
+      if (!url) return { ok: false, reason: "unsafe_redirect" };
+    }
+    if (!response?.ok) return { ok: false, reason: "http_error" };
+    const contentType = response.headers.get("content-type") || "";
+    if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+      return { ok: false, reason: "non_html_content" };
+    }
+    const html = await readBoundedBody(response, MAX_HTML_BYTES);
+    const extracted = extractArticleText(html);
+    if (extracted.text.length < 350 || (extracted.paragraphCount < 2 && extracted.text.length < 900)) return { ok: false, reason: "insufficient_article_text" };
+    const searchUrlHost = getPublisherDomain(value);
+    const finalUrlHost = getPublisherDomain(url.toString());
+    return {
+      ok: true,
+      finalUrl: url.toString(),
+      publisherDomain: finalUrlHost || searchUrlHost,
+      title: extracted.title,
+      text: extracted.text,
+      publishedDate: extracted.publishedDate,
+      paragraphCount: extracted.paragraphCount,
+      contentLength: extracted.text.length
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error?.name === "AbortError" ? "timeout" : safeFailureReason(error)
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function safeFailureReason(error) {
+  const message = String(error?.message || "");
+  return ["article_too_large"].includes(message) ? message : "fetch_or_parse_error";
+}
+
+export function validateNewsAnswer(answer, sources) {
+  const lines = String(answer || "").split(/\r?\n/);
+  const starts = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(?:[-*•]|\d+[.)])\s+/.test(lines[i])) starts.push(i);
+  }
+  if (!starts.length) return {
+    ok: false, reason: "numbered_or_bulleted_items_missing", checkedItems: 0, failures: [], items: []
+  };
+  const failures = [];
+  const items = [];
+  for (let index = 0; index < starts.length; index++) {
+    const start = starts[index];
+    const end = starts[index + 1] ?? lines.length;
+    const block = lines.slice(start, end).join("\n");
+    const citationIds = [...new Set([...block.matchAll(/\[(\d+)\]/g)].map(match => Number(match[1])))];
+    const citedSources = citationIds.map(id => ({ id, source: sources[id - 1] }))
+      .filter(entry => entry.source?.contentVerified === true && entry.source?.publisherDomain);
+    const domains = [...new Set(citedSources.map(entry => entry.source.publisherDomain))];
+    const item = {
+      id: index + 1,
+      text: block.slice(0, 1200),
+      citationIds,
+      publishers: domains,
+      evidence: citedSources.map(entry => ({
+        id: entry.id,
+        publisherDomain: entry.source.publisherDomain,
+        title: String(entry.source.title || "").slice(0, 250),
+        content: String(entry.source.content || "").slice(0, 3200)
+      }))
+    };
+    items.push(item);
+    if (domains.length < 2) failures.push({
+      item: index + 1,
+      independentPublishers: domains.length
+    });
+  }
+  return {
+    ok: failures.length === 0,
+    reason: failures.length ? "insufficient_independent_publishers_per_item" : "",
+    checkedItems: starts.length,
+    failures,
+    items
+  };
+}

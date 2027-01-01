@@ -59,6 +59,7 @@ jobs:
           node worker/scripts/test-assistant-prompt-policy.mjs
           node worker/scripts/test-news-date-gates.mjs
           node worker/scripts/test-news-date-normalization.mjs
+          node worker/scripts/test-news-article-verification.mjs
           node worker/scripts/test-persistent-memory-schema.mjs
           node worker/scripts/test-memory-safety.mjs
           node worker/scripts/test-worker-log-privacy.mjs
