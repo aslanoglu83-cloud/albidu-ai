@@ -9,7 +9,7 @@ function requiredString(value, name, max = 4096) {
 
 function validateUriPath(uriPath) {
   requiredString(uriPath, "uriPath", 2048);
-  if (!uriPath.startsWith("/") || uriPath.startsWith("//") || uriPath.includes("?") || uriPath.includes("#") || /\\s/.test(uriPath)) {
+  if (!uriPath.startsWith("/") || uriPath.startsWith("//") || uriPath.includes("?") || uriPath.includes("#") || /\s/.test(uriPath)) {
     throw new TypeError("iyzico URI must be a path without host, query, fragment or whitespace");
   }
   return uriPath;
