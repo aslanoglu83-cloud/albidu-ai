@@ -1,5 +1,6 @@
 import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
 import { isAdminUser } from "./admin-auth.mjs";
+import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
@@ -1030,6 +1031,18 @@ Kurallar:
           error: "Mesaj boş veya çok uzun."
         }, 400);
       }
+
+      const requestedTaskType = safeText(body.taskType || "general", 30);
+      const isCodeTask = requestedTaskType === "code";
+      const hasPrime = isAdmin || hasPrimeEntitlement(authenticatedUser);
+      if (isCodeTask && !hasPrime) {
+        return json({
+          error: "AlBiDu Code araçları için süresi geçmemiş aktif Prime aboneliği gerekir.",
+          code: "PRIME_REQUIRED",
+          upgradeAvailable: false
+        }, 403);
+      }
+
       const quotaError = await reserveQuestionQuota();
       if (quotaError) return quotaError;
 
@@ -1040,8 +1053,6 @@ Kurallar:
           ? body.userMessage.trim().slice(0, MAX_USER_INTENT_LENGTH)
           : "";
 
-      const requestedTaskType = safeText(body.taskType || "general", 30);
-      const isCodeTask = requestedTaskType === "code";
       let sourceContext = null;
       if (body.sourceContext !== undefined && body.sourceContext !== null) {
         if (!isCodeTask || typeof body.sourceContext !== "object" || Array.isArray(body.sourceContext)) {
@@ -2556,9 +2567,21 @@ Türkçe, açık ve teknik yaz. Aynı sorunu birden fazla bulgu olarak tekrar et
 
       // Code review is a focused task: do not dilute the source with unrelated
       // chat history or the much larger general-purpose research instructions.
+      const codeAssistSystemPrompt = `
+Sen AlBiDu AI Code'un kıdemli yazılım geliştirme asistanısın.
+Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
+- Önce gereksinimi ve varsayımları netleştir; eksik kritik bilgi varsa tek bir soru sor.
+- Güvenli, bakımı kolay ve test edilebilir çözümler üret.
+- Dosya veya sisteme erişimin yoksa erişmiş gibi davranma.
+- Kod çalıştırmadıysan test edildiğini iddia etme.
+- Mevcut kod verilmişse yalnızca sağlanan içeriğe dayan; belirsizlikleri açıkla.
+- Güvenlik, kimlik doğrulama, yetkilendirme, veri kaybı ve gizli anahtarlar konusunda güvenli varsayılanları kullan.
+- Yanıtı Türkçe ver; kodu eksiksiz ve doğrudan uygulanabilir biçimde sun.
+`;
+
       const inferenceMessages = isCodeTask
         ? [
-            { role: "system", content: codeReviewSystemPrompt },
+            { role: "system", content: sourceContext ? codeReviewSystemPrompt : codeAssistSystemPrompt },
             {
               role: "user",
               content: JSON.stringify({
