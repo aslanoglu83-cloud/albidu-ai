@@ -25,7 +25,7 @@ export async function revokeOAuthToken({
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
       body: new URLSearchParams({ token }).toString(),
-      redirect: "error",
+      redirect: "manual",
       signal: timeoutSignal(8000)
     });
     if (response.ok) return { supported: true, revoked: true };
@@ -54,7 +54,7 @@ export async function revokeOAuthToken({
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ access_token: accessToken }),
-        redirect: "error",
+        redirect: "manual",
       signal: timeoutSignal(8000)
       }
     );
@@ -72,7 +72,7 @@ export async function revokeOAuthToken({
         Accept: "application/json"
       },
       body: "",
-      redirect: "error",
+      redirect: "manual",
       signal: timeoutSignal(8000)
     });
     const payload = await readJson(response);
