@@ -3221,7 +3221,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       // messages/stacks that may contain provider responses or user data.
       const rawError = String(error?.message || "");
       const diagnostics = classifyAIWorkerError(error, failureStage);
-      const { errorType, errorCode, providerStatus, providerInternalCode, fallbackProviderStatus, fallbackInternalCode } = diagnostics;
+      const { errorType, errorCode, providerStatus, providerInternalCode, fallbackProviderStatus, fallbackInternalCode, errorShape, fallbackErrorShape } = diagnostics;
       console.error(
         "ALBIDU_WORKER_ERROR",
         JSON.stringify({
@@ -3232,7 +3232,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
           providerInternalCode,
           fallbackProviderStatus,
           fallbackInternalCode,
-          fallbackErrorName: safeText(error?.researchFallback?.errorName || "", 40),
+          fallbackErrorName: safeText(error?.researchFallback?.errorName || "", 40),\n          errorShape,\n          fallbackErrorShape,
           errorName: safeText(error?.name || "Error", 40),
           hasMessage: Boolean(error?.message),
           quotaReservationActive: Boolean(activeQuotaReservation)
