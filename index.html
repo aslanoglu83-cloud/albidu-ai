@@ -1675,7 +1675,7 @@ async function loadDocxLibrary() {
         return;
       }
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/docx@9.24.0/dist/index.iife.js";
+      script.src = "https://unpkg.com/docx@9.24.0/dist/index.iife.js";
       script.async = true;
       script.onload = () => {
         if (window.docx) resolve(window.docx);
