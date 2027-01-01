@@ -3015,7 +3015,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
           type: errorType,
           code: errorCode,
           errorName: safeText(error?.name || "Error", 40),
-          hasMessage: Boolean(rawError),
+          hasMessage: Boolean(error?.message),
           quotaReservationActive: Boolean(activeQuotaReservation)
         })
       );
