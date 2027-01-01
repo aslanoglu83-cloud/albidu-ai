@@ -29,6 +29,8 @@ jobs:
 
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
+      - name: Test authentication session isolation
+        run: node scripts/test-auth-session-isolation.mjs
 
       - name: Validate Worker JavaScript syntax when present
         run: |
