@@ -76,7 +76,7 @@ function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     try{
-      const response=await fetchImpl(url,{...init,redirect:"error",signal:controller.signal});
+      const response=await fetchImpl(url,{...init,redirect:"manual",signal:controller.signal});
       const text=await readBoundedResponse(response,responseLimit);
       const contentType=response.headers?.get?.("content-type")||"";
       if(!response.ok){
