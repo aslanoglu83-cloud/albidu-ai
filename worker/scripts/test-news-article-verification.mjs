@@ -49,6 +49,9 @@ const publishers = [
   { contentVerified: true, publisherDomain: "bbc.co.uk" }
 ];
 assert.equal(validateNewsAnswer("1. Olayın özeti [1] [2]", publishers).ok, true);
+const validClaim = validateNewsAnswer("1. Olayın özeti [1] [2]", publishers);
+assert.equal(validClaim.items[0].evidence.length, 2);
+assert.deepEqual(validClaim.items[0].publishers, ["bbc.co.uk", "reuters.com"]);
 assert.equal(validateNewsAnswer("1. Olayın özeti [1] [3]", publishers).ok, false);
 assert.equal(validateNewsAnswer("1. Olayın özeti [1]", publishers).ok, false);
 assert.equal(validateNewsAnswer("Desteklenmeyen düz yazı", publishers).ok, false);
