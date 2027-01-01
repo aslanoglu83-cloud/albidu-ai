@@ -88,7 +88,7 @@ export async function verifyIyzicoHppWebhookV3({
     requiredString(value, `webhook field ${index}`, 512);
   }
 
-  const expected = await hmacSha256Hex(secretKey, fields.join(""));
+  const expected = await hmacSha256Hex(secretKey, secretKey + fields.join(""));
   const actual = signatureHeader.trim().toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(actual)) return false;
 
