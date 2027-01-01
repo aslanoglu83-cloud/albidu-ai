@@ -9,7 +9,7 @@ assert.match(worker, /\.\.\.\(isNewsRequest \? \{ days: 2 \} : \{\}\)/);
 assert.match(worker, /\$\{runtimeDateKey\} latest news/);
 assert.match(worker, /source\.type !== "İnternet arama sonucu"/);
 assert.match(worker, /publishedDate !== runtimeDateKey/);
-assert.match(worker, /getIstanbulDateKey\(source\.date\)/);
+assert.match(worker, /normalizeIstanbulDateKey\(source\.date\)/);
 assert.match(worker, /if \(source\.isAcademic === true\) return false/);
 
 const sampleNews = [
