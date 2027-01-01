@@ -1,6 +1,6 @@
 // Safe classification for Workers AI failures. Never return or log raw provider text.
 const getProviderStatus = message => {
-  const match = String(message || "").match(/\\b(?:HTTP(?:\\s+status)?\\s*[:=]?\\s*)?(4\\d\\d|5\\d\\d)\\b/i);
+  const match = String(message || "").match(/\b(?:HTTP(?:\s+status)?\s*[:=]?\s*)?(4\d\d|5\d\d)\b/i);
   return match ? Number(match[1]) : null;
 };
 
@@ -35,14 +35,14 @@ export function classifyAIWorkerError(error, stage = "") {
                 ? "UPSTREAM_TIMEOUT"
                 : errorType === "network_or_runtime"
                   ? "NETWORK_OR_RUNTIME_ERROR"
-                  : /AI binding|env\\.AI|Workers AI/i.test(message) ||
+                  : /AI binding|env\.AI|Workers AI/i.test(message) ||
                     stage === "research_final_inference" ||
                     stage === "normal_final_inference" ||
                     stage === "news_claim_verification"
                     ? "AI_SERVICE_ERROR"
                     : /Tavily/i.test(message)
                       ? "SEARCH_SERVICE_ERROR"
-                      : /Supabase|PostgREST|auth\\/v1/i.test(message)
+                      : /Supabase|PostgREST|auth\/v1/i.test(message)
                         ? "AUTH_OR_DATABASE_ERROR"
                         : /D1|SQLITE|database|no such table/i.test(message)
                           ? "DATABASE_ERROR"
