@@ -14,7 +14,7 @@ const chatBlock = worker.slice(chatStart, chatEnd + "return sse(answer);".length
 
 assert.ok(chatBlock.includes("stream: false"));
 assert.ok(chatBlock.includes('reasoning_effort: "low"'));
-assert.match(chatBlock, /max_tokens:\\s*isCodeTask\\s*\\?\\s*6144\\s*:\\s*4096/);
+assert.match(chatBlock, /max_tokens:\s*isCodeTask\s*\?\s*6144\s*:\s*4096/);
 assert.ok(chatBlock.includes("const answer = extractAIAnswer(modelResult)"));
 assert.ok(chatBlock.includes("if (!answer)"));
 assert.ok(chatBlock.includes("return sse(answer)"));
