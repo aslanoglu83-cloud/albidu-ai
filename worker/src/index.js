@@ -1490,6 +1490,7 @@ HAFIZA KULLANIM KURALLARI:
         newsDateIncluded: 0,
         newsArticleFetchFailed: 0,
         newsPageDateMismatch: 0,
+        newsPageDateMissing: 0,
         newsContentVerified: 0,
         newsClaimChecks: 0,
         newsClaimChecksPassed: 0,
@@ -1936,6 +1937,7 @@ HAFIZA KULLANIM KURALLARI:
           if (!searchDate || searchDate !== runtimeDateKey) {
             relevanceStats.newsPageDateMismatch++; return null;
           }
+          if (!article.publishedDate) relevanceStats.newsPageDateMissing++;
           relevanceStats.newsContentVerified++;
           return {
             ...source, searchSnippet: source.content, content: article.text,
@@ -1943,8 +1945,9 @@ HAFIZA KULLANIM KURALLARI:
             publisherDomain: article.publisherDomain || getPublisherDomain(source.url),
             pageTitle: article.title,
             pagePublishedDate: article.publishedDate || "Sayfada açık tarih meta verisi bulunamadı",
+            pageDateEvidence: article.publishedDate ? "Yayıncı sayfasındaki tarih meta verisi" : "Tavily yayın tarihi; sayfada tarih meta verisi yok",
             contentVerified: true,
-            verification: "Haber sayfası HTTPS üzerinden açıldı; sayfa metni çıkarıldı ve tarih kontrolü yapıldı."
+            verification: "Haber sayfası HTTPS üzerinden açıldı ve metni çıkarıldı; tarih sayfa meta verisi varsa onunla, yoksa arama sağlayıcısının yayın tarihiyle kontrol edildi."
           };
         });
         sources = fetchedNewsSources.filter(Boolean);
@@ -2327,6 +2330,7 @@ Kurallar:
           ...(isNewsRequest ? [
             `Yayıncı alan adı: ${x.publisherDomain || "Belirlenemedi"}`,
             `Sayfa tarihi: ${x.pagePublishedDate || "Belirtilmedi"}`,
+            `Tarih dayanağı: ${x.pageDateEvidence || "Belirtilmedi"}`,
             `Sayfa içeriği açılarak kontrol edildi: ${x.contentVerified === true ? "Evet" : "Hayır"}`
           ] : []),
           `İçerik: ${(x.content || "").slice(0, 5000)}`
@@ -2377,7 +2381,8 @@ Kurallar:
                 ...(isNewsRequest ? [
                   `Yayıncı alan adı: ${x.publisherDomain || "Belirlenemedi"}`,
                   `Sayfa içeriği açıldı: ${x.contentVerified === true ? "Evet" : "Hayır"}`,
-                  `Sayfa tarihi: ${x.pagePublishedDate || "Belirtilmedi"}`
+                  `Sayfa tarihi: ${x.pagePublishedDate || "Belirtilmedi"}`,
+                  `Tarih dayanağı: ${x.pageDateEvidence || "Belirtilmedi"}`
                 ] : []),
                 `Bağlantı: ${x.url}`,
                 x.doi
@@ -2415,6 +2420,7 @@ Kurallar:
               `Haber tarihi referansı: ${runtimeDateKey} (Europe/Istanbul)`,
               `Haber sayfası açma başarısız: ${relevanceStats.newsArticleFetchFailed}`,
               `Sayfa tarihi bugünün tarihiyle uyuşmayan: ${relevanceStats.newsPageDateMismatch}`,
+              `Yayıncı sayfasında tarih meta verisi bulunmayan: ${relevanceStats.newsPageDateMissing}`,
               `İçeriği açılarak kontrol edilen haber: ${relevanceStats.newsContentVerified}`,
               `Farklı yayıncı alan adı sayısı: ${new Set(sources.map(x => x.publisherDomain).filter(Boolean)).size}`,
               `İddia/içerik çapraz kontrolüne alınan haber maddesi: ${relevanceStats.newsClaimChecks}`,
