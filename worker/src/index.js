@@ -1912,32 +1912,29 @@ HAFIZA KULLANIM KURALLARI:
       const requestedDateRange = getRequestedDateRange(message);
 
       if (isNewsRequest) {
-        // Daily-news requests must not be contaminated by encyclopedia or
-        // academic metadata. Only dated news search results are eligible.
+        // Tavily news results can omit published_date. Do not discard those
+        // candidates here: fetch the publisher page and require its own
+        // explicit publication date to match the Istanbul calendar day.
         const beforeNewsGate = sources.length;
         sources = sources.filter(source => {
           if (source.isAcademic === true) return false;
           if (source.type !== "İnternet arama sonucu") return false;
-          const publishedDate = normalizeIstanbulDateKey(source.date);
-          if (!publishedDate) { relevanceStats.newsDateMissing++; return false; }
-          if (publishedDate !== runtimeDateKey) { relevanceStats.newsDateOutsideDay++; return false; }
-          relevanceStats.newsDateIncluded++;
+          const searchDate = normalizeIstanbulDateKey(source.date);
+          if (!searchDate) relevanceStats.newsDateMissing++;
+          else if (searchDate !== runtimeDateKey) relevanceStats.newsDateOutsideDay++;
           return true;
         });
         relevanceStats.dateExcluded += beforeNewsGate - sources.length;
 
-        const datedNewsSources = sources;
-        const fetchedNewsSources = await mapWithConcurrency(datedNewsSources, 3, async source => {
+        const newsCandidates = sources;
+        const fetchedNewsSources = await mapWithConcurrency(newsCandidates, 3, async source => {
           const article = await fetchNewsArticle(source.url);
           if (!article.ok) { relevanceStats.newsArticleFetchFailed++; return null; }
-          if (article.publishedDate && article.publishedDate !== runtimeDateKey) {
+          if (!article.publishedDate) { relevanceStats.newsPageDateMissing++; return null; }
+          if (article.publishedDate !== runtimeDateKey) {
             relevanceStats.newsPageDateMismatch++; return null;
           }
-          const searchDate = normalizeIstanbulDateKey(source.date);
-          if (!searchDate || searchDate !== runtimeDateKey) {
-            relevanceStats.newsPageDateMismatch++; return null;
-          }
-          if (!article.publishedDate) relevanceStats.newsPageDateMissing++;
+          relevanceStats.newsDateIncluded++;
           relevanceStats.newsContentVerified++;
           return {
             ...source, searchSnippet: source.content, content: article.text,
@@ -1945,9 +1942,9 @@ HAFIZA KULLANIM KURALLARI:
             publisherDomain: article.publisherDomain || getPublisherDomain(source.url),
             pageTitle: article.title,
             pagePublishedDate: article.publishedDate || "Sayfada açık tarih meta verisi bulunamadı",
-            pageDateEvidence: article.publishedDate ? "Yayıncı sayfasındaki tarih meta verisi" : "Tavily yayın tarihi; sayfada tarih meta verisi yok",
+            pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi",
             contentVerified: true,
-            verification: "Haber sayfası HTTPS üzerinden açıldı ve metni çıkarıldı; tarih sayfa meta verisi varsa onunla, yoksa arama sağlayıcısının yayın tarihiyle kontrol edildi."
+            verification: "Haber sayfası HTTPS üzerinden açıldı, metni çıkarıldı ve yayıncının kendi açık yayın tarihi İstanbul yerel tarihiyle eşleşti."
           };
         });
         sources = fetchedNewsSources.filter(Boolean);
