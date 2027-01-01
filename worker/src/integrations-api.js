@@ -152,7 +152,7 @@ async function verifyProviderToken(providerId, accessToken) {
       Accept: "application/json",
       ...(providerId === "github" ? { "X-GitHub-Api-Version": "2022-11-28" } : {})
     },
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(12000)
   });
   const raw = await readBoundedResponseText(response, 256 * 1024);
@@ -456,7 +456,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       if (providerId === "supabase") {
         const response = await fetch("https://api.supabase.com/v1/projects", {
           headers: { Authorization: "Bearer " + token, Accept: "application/json" },
-          redirect: "error",
+          redirect: "manual",
           signal: AbortSignal.timeout(12000)
         });
         const raw = await readBoundedResponseText(response, 512 * 1024);
@@ -471,7 +471,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       } else {
         const response = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
           headers: { Authorization: "Bearer " + token, Accept: "application/json" },
-          redirect: "error",
+          redirect: "manual",
           signal: AbortSignal.timeout(12000)
         });
         const raw = await readBoundedResponseText(response, 256 * 1024);
@@ -483,7 +483,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         }
         const accountsResponse = await fetch("https://api.cloudflare.com/client/v4/accounts?per_page=50", {
           headers: { Authorization: "Bearer " + token, Accept: "application/json" },
-          redirect: "error",
+          redirect: "manual",
           signal: AbortSignal.timeout(12000)
         });
         const accountsRaw = await readBoundedResponseText(accountsResponse, 512 * 1024);
@@ -499,7 +499,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
           if (!/^[a-f0-9]{32}$/.test(accountId)) continue;
           const workerCheck = await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/workers/scripts", {
             headers: { Authorization: "Bearer " + token, Accept: "application/json" },
-            redirect: "error",
+            redirect: "manual",
             signal: AbortSignal.timeout(12000)
           });
           const workerRaw = await readBoundedResponseText(workerCheck, 256 * 1024);
@@ -920,7 +920,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
               body: form.toString(),
-              redirect: "error",
+              redirect: "manual",
               signal: AbortSignal.timeout(12000)
             });
             const raw = await readBoundedResponseText(response, 256 * 1024);
