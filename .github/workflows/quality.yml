@@ -42,3 +42,4 @@ jobs:
           node worker/scripts/test-integration-api-dispatch.mjs
           node worker/scripts/test-integration-connection-status-ui.mjs
           node worker/scripts/test-integration-token-connect.mjs
+          node worker/scripts/test-no-redirect-fetch.mjs
