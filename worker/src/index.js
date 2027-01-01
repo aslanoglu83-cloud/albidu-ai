@@ -1914,7 +1914,7 @@ HAFIZA KULLANIM KURALLARI:
         sources = sources.filter(source => {
           if (source.isAcademic === true) return false;
           if (source.type !== "İnternet arama sonucu") return false;
-          const publishedDate = getIstanbulDateKey(source.date);
+          const publishedDate = normalizeIstanbulDateKey(source.date);
           if (!publishedDate) { relevanceStats.newsDateMissing++; return false; }
           if (publishedDate !== runtimeDateKey) { relevanceStats.newsDateOutsideDay++; return false; }
           relevanceStats.newsDateIncluded++;
