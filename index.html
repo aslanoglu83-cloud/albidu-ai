@@ -668,7 +668,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
 <input type="file" id="photoInput" accept="image/*" multiple>
-<input type="file" id="fileInput" accept=".txt,.csv,.md,.markdown,.json,.log,.tsv,.pdf,.docx,text/plain,text/csv,text/markdown,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple>
+<input type="file" id="fileInput" accept=".txt,.csv,.md,.markdown,.json,.log,.tsv,.pdf,.docx,.xlsx,.xls,text/plain,text/csv,text/markdown,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple>
 
 <script>
 "use strict";
@@ -1475,6 +1475,7 @@ function renderAttachments() {
 
 let pdfJsPromise = null;
 let mammothPromise = null;
+let xlsxPromise = null;
 
 async function extractDocxText(file) {
   if (!mammothPromise) {
@@ -1502,6 +1503,83 @@ async function extractDocxText(file) {
   const arrayBuffer = await file.arrayBuffer();
   const result = await mammoth.extractRawText({arrayBuffer});
   return result.value || "";
+}
+
+async function loadXlsxLibrary() {
+  if (!xlsxPromise) {
+    xlsxPromise = new Promise((resolve, reject) => {
+      if (window.XLSX) {
+        resolve(window.XLSX);
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+      script.async = true;
+      script.onload = () => {
+        if (window.XLSX) resolve(window.XLSX);
+        else reject(new Error("Excel belge kütüphanesi yüklenemedi."));
+      };
+      script.onerror = () => {
+        xlsxPromise = null;
+        reject(new Error("Excel belge kütüphanesine ulaşılamadı."));
+      };
+      document.head.appendChild(script);
+    }).catch(error => {
+      xlsxPromise = null;
+      throw error;
+    });
+  }
+  return xlsxPromise;
+}
+
+async function extractSpreadsheetText(file) {
+  const XLSX = await loadXlsxLibrary();
+  const bytes = await file.arrayBuffer();
+  const workbook = XLSX.read(bytes, {
+    type:"array",
+    cellDates:true,
+    sheetRows:201,
+    bookVBA:false
+  });
+  const sheetNames = workbook.SheetNames || [];
+  if (!sheetNames.length) throw new Error("Excel çalışma kitabında okunabilir sayfa bulunamadı.");
+
+  const sections = [];
+  const sheetLimit = Math.min(sheetNames.length, 8);
+  let wasTruncated = sheetNames.length > sheetLimit;
+
+  for (const sheetName of sheetNames.slice(0, sheetLimit)) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+
+    const range = sheet["!ref"]
+      ? XLSX.utils.decode_range(sheet["!ref"])
+      : {s:{r:0,c:0},e:{r:0,c:0}};
+    if (range.e.r + 1 > 200 || range.e.c + 1 > 40) wasTruncated = true;
+
+    const rows = XLSX.utils.sheet_to_json(sheet, {
+      header:1,
+      raw:false,
+      defval:"",
+      blankrows:false
+    }).slice(0, 200);
+
+    const lines = rows.map(row =>
+      row.slice(0, 40).map(cell =>
+        String(cell ?? "").replace(/[\r\n\t]+/g, " ").slice(0, 300)
+      ).join("\t")
+    );
+
+    sections.push(
+      "[Çalışma sayfası: " + String(sheetName).replace(/[\r\n\t]+/g, " ").slice(0, 80) + "]\n" +
+      lines.join("\n")
+    );
+  }
+
+  if (wasTruncated) {
+    sections.push("[Excel güvenlik sınırı: en fazla 8 sayfa, sayfa başına 200 satır ve 40 sütun işlendi.]");
+  }
+  return sections.join("\n\n");
 }
 
 async function extractPdfText(file) {
@@ -1541,7 +1619,7 @@ async function extractPdfText(file) {
 }
 
 async function readTextAttachments(fileList) {
-  const allowed = /\.(txt|csv|md|markdown|json|log|tsv|pdf|docx)$/i;
+  const allowed = /\.(txt|csv|md|markdown|json|log|tsv|pdf|docx|xlsx|xls)$/i;
   const maxFileBytes = 5 * 1024 * 1024;
   const maxTotalBytes = 10 * 1024 * 1024;
   const maxTotalChars = 14000;
@@ -1552,12 +1630,14 @@ async function readTextAttachments(fileList) {
   for (const file of selected) {
     const isPdf = /\.pdf$/i.test(file.name);
     const isDocx = /\.docx$/i.test(file.name);
+    const isSpreadsheet = /\.(xlsx|xls)$/i.test(file.name);
     if (!allowed.test(file.name)) {
-      setStatus(file.name + ": Bu sürüm TXT, CSV, MD, JSON, LOG, TSV, PDF ve DOCX dosyalarını okuyabilir. Görsel analizi henüz etkin değil.");
+      setStatus(file.name + ": Bu sürüm TXT, CSV, MD, JSON, LOG, TSV, PDF, DOCX ve XLSX/XLS dosyalarını okuyabilir. Görsel analizi henüz etkin değil.");
       continue;
     }
-    if (file.size > maxFileBytes) {
-      setStatus(file.name + ": 5 MB dosya sınırını aşıyor; eklenmedi.");
+    const fileByteLimit = isSpreadsheet ? 2 * 1024 * 1024 : maxFileBytes;
+    if (file.size > fileByteLimit) {
+      setStatus(file.name + ": " + (isSpreadsheet ? "2 MB Excel" : "5 MB dosya") + " sınırını aşıyor; eklenmedi.");
       continue;
     }
     if (totalBytes + file.size > maxTotalBytes) {
@@ -1569,7 +1649,13 @@ async function readTextAttachments(fileList) {
       continue;
     }
     try {
-      const content = isPdf ? await extractPdfText(file) : isDocx ? await extractDocxText(file) : await file.text();
+      const content = isPdf
+        ? await extractPdfText(file)
+        : isDocx
+          ? await extractDocxText(file)
+          : isSpreadsheet
+            ? await extractSpreadsheetText(file)
+            : await file.text();
       if (!content.trim()) {
         setStatus(file.name + ": Okunabilir metin bulunamadı. PDF taranmış görüntülerden oluşuyorsa OCR henüz desteklenmiyor.");
         continue;
