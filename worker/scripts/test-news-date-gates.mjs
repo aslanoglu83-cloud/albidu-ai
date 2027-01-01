@@ -12,6 +12,8 @@ assert.match(worker, /if \(article\.publishedDate !== runtimeDateKey\)/);
 assert.match(worker, /relevanceStats\.newsDateIncluded\+\+/);
 assert.match(worker, /if \(!searchDate\) relevanceStats\.newsDateMissing\+\+/);
 assert.match(worker, /if \(source\.isAcademic === true\) return false/);
+assert.match(worker, /Arama sağlayıcısında yayın tarihi eksik\/okunamayan/);
+assert.match(worker, /Arama sağlayıcısı tarihi bugünün İstanbul tarihinden farklı/);
 assert.doesNotMatch(worker, /if \(!searchDate \|\| searchDate !== runtimeDateKey\) \{/);
 
 const sampleNews = [
