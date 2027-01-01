@@ -15,7 +15,7 @@ const sourcePaths = [
 ];
 for (const path of sourcePaths) {
   const source = readFileSync(path, "utf8");
-  assert.doesNotMatch(source, /redirect\\s*:\\s*["']error["']/,
+  assert.doesNotMatch(source, /redirect\s*:\s*["']error["']/,
     path + " must not use the unsupported Workers redirect:error mode.");
 }
 const redirectResponse = () => new Response(null, {
