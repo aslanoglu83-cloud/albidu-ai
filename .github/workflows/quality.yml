@@ -45,4 +45,5 @@ jobs:
           node worker/scripts/test-no-redirect-fetch.mjs
           node worker/scripts/test-github-readonly-tools.mjs
           node worker/scripts/test-chat-github-context-bridge.mjs
+          node worker/scripts/test-chat-response-format.mjs
           node --check integrations/ui.js
