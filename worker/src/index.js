@@ -5,6 +5,7 @@ import { extractAIAnswer } from "./model-output.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
+import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
 
 
 // ============================================================
@@ -1474,11 +1475,10 @@ HAFIZA KULLANIM KURALLARI:
           userIntentMessage || message
         );
 
-      const researchPattern =
-        /internet|web'de|webde|araştır|araştırma|kaynak|akademik|bilimsel|tarihsel|güncel|bugün|dün|son dakika|haber|fiyat|karşılaştır|incele|listele|2026|2027/i;
-
-      const needsResearch = !isCodeTask && Boolean(userIntentMessage) &&
-        researchPattern.test(userIntentMessage);
+      // Research routing must require a real search/research intent.
+      // Incidental words such as "güncel tarih" in a greeting or assistant
+      // identity question must never launch external source retrieval.
+      const needsResearch = !isCodeTask && isResearchRequest(userIntentMessage);
 
       let sources = [];
       let errors = [];
@@ -1522,7 +1522,7 @@ HAFIZA KULLANIM KURALLARI:
         return (cleaned.split(/[.!?\n]/)[0] || cleaned).slice(0, 300);
       };
 
-      const baseSearchQuery = buildSearchQuery(userIntentMessage || message);
+      const baseSearchQuery = buildResearchSearchQuery(userIntentMessage || message);
       const newsSearchQueries = isNewsRequest
         ? buildNewsSearchQueries(baseSearchQuery, runtimeDateKey)
         : [];
