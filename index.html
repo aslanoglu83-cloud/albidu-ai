@@ -1979,8 +1979,8 @@ async function sendMessage() {
       sourceContext = {
         repository: sourceFile.repository,
         path: sourceFile.path,
-        content: sourceFile.content.slice(0, 12000),
-        truncated: sourceFile.content.length > 12000
+        content: sourceFile.content.slice(0, 64000),
+        truncated: sourceFile.content.length > 64000
       };
       // Keep executable/source text out of the user prompt. The Worker sends it
       // as a separately validated JSON field to prevent delimiter spoofing.
