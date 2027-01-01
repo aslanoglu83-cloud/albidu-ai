@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {reserveDailyUsage,commitDailyUsage,releaseDailyUsage} from "../src/daily-quota.mjs";
 class FakeD1{
- constructor(){this.rows=new Map();}
+ constructor(){this.rows=new Map();this.schemaExecs=0;}
+ async exec(sql){assert.match(sql,/CREATE TABLE IF NOT EXISTS usage_events/);assert.match(sql,/CREATE INDEX IF NOT EXISTS usage_events_user_day_type_idx/);this.schemaExecs++;return{count:2};}
  prepare(sql){return{bind:(...a)=>({
   first:async()=>{
    if(sql.includes("INSERT INTO usage_events")){
@@ -22,8 +23,8 @@ class FakeD1{
  })};}
 }
 const db=new FakeD1(),base={userId:"u1",timeZone:"Europe/Istanbul",limit:2,now:Date.UTC(2027,0,1,12)};
-const a=await reserveDailyUsage(db,{...base,reservationId:"a"});assert.equal(a.allowed,true);assert.equal(a.used,1);
-const b=await reserveDailyUsage(db,{...base,reservationId:"b"});assert.equal(b.allowed,true);assert.equal(b.used,2);
+const a=await reserveDailyUsage(db,{...base,reservationId:"a"});assert.equal(a.allowed,true);assert.equal(a.used,1);assert.equal(db.schemaExecs,1);
+const b=await reserveDailyUsage(db,{...base,reservationId:"b"});assert.equal(b.allowed,true);assert.equal(b.used,2);assert.equal(db.schemaExecs,1);
 const c=await reserveDailyUsage(db,{...base,reservationId:"c"});assert.equal(c.allowed,false);assert.equal(c.used,2);
 await commitDailyUsage(db,{id:"a",userId:"u1"});assert.equal(db.rows.get("a").status,"charged");
 await releaseDailyUsage(db,{id:"b",userId:"u1"});assert.equal(db.rows.has("b"),false);
@@ -33,4 +34,4 @@ const tomorrow=await reserveDailyUsage(db,{...base,now:Date.UTC(2027,0,2,12),res
 await assert.rejects(()=>reserveDailyUsage(db,{...base,timeZone:"Not/A_Timezone",reservationId:"bad"}));
 const src=readFileSync(new URL("../src/daily-quota.mjs",import.meta.url),"utf8");
 assert.match(src,/INSERT INTO usage_events[\s\S]*?RETURNING id/);assert.match(src,/created_at >= \?/);
-console.log("Daily free quota: 12 assertions passed.");
+console.log("Daily free quota and lazy D1 schema: 14 assertions passed.");
