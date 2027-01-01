@@ -37,6 +37,8 @@ jobs:
         run: node scripts/test-turnstile-auth.mjs
       - name: Test Worker health endpoint
         run: node worker/scripts/test-worker-health.mjs
+      - name: Test chat persistence and local recovery
+        run: node scripts/test-conversation-persistence.mjs
       - name: Test admin Worker API security
         run: |
           node worker/scripts/test-admin-worker-api.mjs
