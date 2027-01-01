@@ -7,6 +7,8 @@ const html = await readFile(new URL("../../index.html", import.meta.url), "utf8"
 assert.match(worker, /String\(body\.action \|\| ""\)\.startsWith\("admin\."\)/);
 assert.match(worker, /if \(!isAdmin\) return json\(\{ error: "Bu işlem yalnızca yönetici hesabına açıktır\."/);
 assert.match(worker, /const serviceKey = env\.SUPABASE_SERVICE_ROLE_KEY/);
+assert.match(worker, /adminLimiter\.limit\(\{ key: "admin-api:" \+ authenticatedUser\.id \}\)/);
+assert.match(worker, /adminLimited\?\.success !== true/);
 assert.match(worker, /ADMIN_SERVICE_UNAVAILABLE/);
 assert.match(worker, /admin_user_id: authenticatedUser\.id/);
 assert.match(worker, /view_conversation/);
