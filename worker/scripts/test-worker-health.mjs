@@ -24,7 +24,7 @@ assert.deepEqual(body, {
 });
 
 const preflight = await worker.fetch(
-  new Request("https://albidu-ai.example.workers.dev/health", {
+  new Request("https://albidu-ai-api.example.workers.dev/health", {
     method: "OPTIONS",
     headers: {
       Origin: "https://aslanoglu83-cloud.github.io",
