@@ -4,6 +4,8 @@ const day = "2027-01-01";
 const english = "Published: January 1, 2027\n" + "Substantial publisher article text describing the reported event and its context. ".repeat(12);
 const tr = "Yayın tarihi: 1 Ocak 2027\n" + "Bu haber metni yayıncı sayfasından alınmış kapsamlı içeriktir ve olayın ayrıntılarını açıklar. ".repeat(12);
 assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english},day)?.publishedDate,day);
+assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english.replace("Published:","Published")},day)?.publishedDate,day,"publication label without punctuation is accepted");
+assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english.replace("Published:","- **Published on**")},day)?.publishedDate,day,"markdown publication metadata is accepted");
 assert.equal(getNewsFallbackRejectionReason({url:"https://publisher.example.org/a",rawContent:"short"},day),"insufficient_raw_content");
 assert.equal(getNewsFallbackRejectionReason({url:"https://publisher.example.org/a",rawContent:"Substantial content ".repeat(50)},day),"publication_date_label_missing");
 assert.equal(getNewsFallbackRejectionReason({url:"https://publisher.example.org/a",rawContent:english.replace("January 1, 2027","not-a-date")},day),"publication_date_unparseable");

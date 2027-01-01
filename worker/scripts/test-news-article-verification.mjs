@@ -27,6 +27,10 @@ const html = `<html><head><title>Örnek Haber</title><meta property="article:pub
 const extracted = extractArticleText(html);
 assert.equal(extracted.title, "Örnek Haber");
 assert.equal(extracted.publishedDate, "2027-01-01");
+const parselyHtml = `<html><head><meta name="parsely-pub-date" content="2027-01-01T10:00:00+03:00"></head><body><article><p>${paragraph}</p><p>${paragraph}</p></article></body></html>`;
+assert.equal(extractArticleText(parselyHtml).publishedDate, "2027-01-01","Parsely publisher publication metadata is recognized");
+const jsonLdHtml = `<html><head><script type="application/ld+json">{"@type":"NewsArticle","datePublished":"2027-01-01T10:00:00+03:00"}</script></head><body><article><p>${paragraph}</p><p>${paragraph}</p></article></body></html>`;
+assert.equal(extractArticleText(jsonLdHtml).publishedDate, "2027-01-01","JSON-LD datePublished is recognized");
 assert.ok(extracted.text.length > 350);
 assert.ok(!extracted.text.includes("window.secret"));
 assert.equal(extracted.paragraphCount, 2);
@@ -44,6 +48,11 @@ const unsafeRedirect = await fetchNewsArticle("https://publisher.example.org/sto
 });
 assert.equal(unsafeRedirect.ok, false);
 assert.equal(unsafeRedirect.reason, "unsafe_redirect");
+const forbidden = await fetchNewsArticle("https://publisher.example.org/story", async () =>
+  new Response("blocked", { status: 403, headers: { "content-type": "text/plain" } })
+);
+assert.equal(forbidden.ok, false);
+assert.equal(forbidden.reason, "http_403","HTTP status is returned as a safe diagnostic category");
 assert.equal(redirectCalls, 1);
 
 const publishers = [

@@ -116,9 +116,15 @@ export function extractArticleText(html) {
   };
   const dateCandidates = [
     metaContent("article:published_time"),
+    metaContent("og:published_time"),
     metaContent("datePublished"),
+    metaContent("parsely-pub-date"),
+    metaContent("sailthru.date"),
     metaContent("pubdate"),
     metaContent("publish-date"),
+    metaContent("publishdate"),
+    metaContent("DC.date.issued"),
+    metaContent("dcterms.issued"),
     ...[...source.matchAll(/["']datePublished["']\s*:\s*["']([^"']+)["']/gi)].map(match => match[1]),
     ...[...source.matchAll(/<time\b[^>]*datetime=["']([^"']+)["'][^>]*>/gi)].map(match => match[1])
   ].filter(Boolean);
@@ -171,7 +177,7 @@ export async function fetchNewsArticle(value, fetchImpl = fetch) {
   let url = getSafeNewsUrl(value);
   if (!url) return { ok: false, reason: "unsafe_or_unsupported_url" };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
+  const timer = setTimeout(() => controller.abort(), 6500);
   try {
     let response;
     for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
@@ -192,7 +198,7 @@ export async function fetchNewsArticle(value, fetchImpl = fetch) {
       url = getSafeNewsUrl(new URL(location, url).toString());
       if (!url) return { ok: false, reason: "unsafe_redirect" };
     }
-    if (!response?.ok) return { ok: false, reason: "http_error" };
+    if (!response?.ok) return { ok: false, reason: `http_${response.status}` };
     const contentType = response.headers.get("content-type") || "";
     if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
       return { ok: false, reason: "non_html_content" };
@@ -275,7 +281,7 @@ export function getNewsFallbackRejectionReason(source, expectedDate) {
   const text = String(source?.rawContent || "").trim();
   if (!getSafeNewsUrl(source?.url)) return "unsafe_url";
   if (text.length < 600) return "insufficient_raw_content";
-  const dateLabel = /(?:^|[\n|])\s*(?:\*{0,2})?(?:published(?:\s+on|\s+date)?|publication\s+date|date\s+published|yayın\s+tarihi|yayımlanma\s+tarihi|yayinlanma\s+tarihi)(?:\*{0,2})\s*[:：\-–]\s*([^\n|]{4,60})/im;
+  const dateLabel = /(?:^|[\n|•])\s*(?:[-*]\s*)?(?:\*{0,2})?(?:published(?:\s+on|\s+date)?|publication\s+date|date\s+published|yayın\s+tarihi|yayımlanma\s+tarihi|yayinlanma\s+tarihi)(?:\*{0,2})\s*(?:[:：\-–]\s*|\s+)([^\n|]{4,60})/im;
   const match = text.match(dateLabel);
   if (!match) return "publication_date_label_missing";
   const publishedDate = normalizeExplicitHumanDate(match[1]);
@@ -287,7 +293,7 @@ export function getNewsFallbackRejectionReason(source, expectedDate) {
 export function buildNewsFallbackEvidence(source, expectedDate) {
   if (getNewsFallbackRejectionReason(source, expectedDate)) return null;
   const text = String(source?.rawContent || "").trim();
-  const dateLabel = /(?:^|[\n|])\s*(?:\*{0,2})?(?:published(?:\s+on|\s+date)?|publication\s+date|date\s+published|yayın\s+tarihi|yayımlanma\s+tarihi|yayinlanma\s+tarihi)(?:\*{0,2})\s*[:：\-–]\s*([^\n|]{4,60})/im;
+  const dateLabel = /(?:^|[\n|•])\s*(?:[-*]\s*)?(?:\*{0,2})?(?:published(?:\s+on|\s+date)?|publication\s+date|date\s+published|yayın\s+tarihi|yayımlanma\s+tarihi|yayinlanma\s+tarihi)(?:\*{0,2})\s*(?:[:：\-–]\s*|\s+)([^\n|]{4,60})/im;
   const match = text.match(dateLabel);
   const publishedDate = normalizeExplicitHumanDate(match[1]);
   return { text: text.slice(0, MAX_ARTICLE_CHARS), publishedDate, dateEvidence: "Tavily'nin yayıncı URL'sinden çıkardığı içerikte açık yayın tarihi ibaresi" };
