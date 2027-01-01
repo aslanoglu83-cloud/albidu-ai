@@ -285,3 +285,21 @@ export function buildNewsSearchQueries(baseQuery, dateKey) {
     return true;
   });
 }
+
+
+export function buildNewsFollowupQueries(sources, dateKey, limit = 4) {
+  const date = String(dateKey || "").trim();
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Array.isArray(sources)) return [];
+  const seen = new Set();
+  const queries = [];
+  for (const source of sources) {
+    const title = String(source?.title || "").replace(/https?:\\/\\/\\S+/gi, " ").replace(/[\\[\\]{}<>]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 150);
+    if (title.length < 18) continue;
+    const key = title.toLocaleLowerCase("en-US");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    queries.push("\"" + title + "\" " + date + " independent coverage");
+    if (queries.length >= Math.max(1, Math.min(6, Number(limit) || 4))) break;
+  }
+  return queries;
+}
