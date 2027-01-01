@@ -4,7 +4,7 @@ import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
-import { fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
+import { buildNewsSearchQueries, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 
 
 // ============================================================
@@ -1494,7 +1494,10 @@ HAFIZA KULLANIM KURALLARI:
         newsContentVerified: 0,
         newsClaimChecks: 0,
         newsClaimChecksPassed: 0,
-        newsClaimChecksFailed: 0
+        newsClaimChecksFailed: 0,
+        newsSearchQueries: 0,
+        newsSearchResults: 0,
+        newsUniqueCandidates: 0
       };
 
       const buildSearchQuery = value => {
@@ -1511,8 +1514,11 @@ HAFIZA KULLANIM KURALLARI:
       };
 
       const baseSearchQuery = buildSearchQuery(userIntentMessage || message);
+      const newsSearchQueries = isNewsRequest
+        ? buildNewsSearchQueries(baseSearchQuery, runtimeDateKey)
+        : [];
       const searchQuery = isNewsRequest
-        ? `${baseSearchQuery} ${runtimeDateKey} latest news`
+        ? newsSearchQueries[0]
         : baseSearchQuery;
 
       // --------------------------------------------------------
@@ -1522,33 +1528,66 @@ HAFIZA KULLANIM KURALLARI:
       if (needsResearch) {
         const tasks = [];
 
-        // TAVILY
+        // TAVILY: news requests use parallel Turkey/world/topic queries.
         tasks.push((async () => {
           if (!env.TAVILY_API_KEY) {
             throw new Error("Tavily anahtarı bulunamadı.");
           }
 
-          const data = await fetchJson(
-            "https://api.tavily.com/search",
-            {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${env.TAVILY_API_KEY}`,
-                "Content-Type": "application/json"
+          const queries = isNewsRequest ? newsSearchQueries : [searchQuery];
+          relevanceStats.newsSearchQueries = isNewsRequest ? queries.length : 0;
+          const responses = await Promise.allSettled(queries.map(query =>
+            fetchJson(
+              "https://api.tavily.com/search",
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${env.TAVILY_API_KEY}`,
+                  "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                  query,
+                  search_depth: "advanced",
+                  topic: isNewsRequest ? "news" : "general",
+                  ...(isNewsRequest ? { days: 2 } : {}),
+                  max_results: isNewsRequest ? 10 : 20,
+                  include_answer: false
+                })
               },
-              body: JSON.stringify({
-                query: searchQuery,
-                search_depth: "advanced",
-                topic: isNewsRequest ? "news" : "general",
-                ...(isNewsRequest ? { days: 2 } : {}),
-                max_results: 20,
-                include_answer: false
-              })
-            },
-            20000
-          );
+              20000
+            )
+          ));
 
-          return (data.results || []).map(x => ({
+          const seenUrls = new Set();
+          const results = [];
+          for (let i = 0; i < responses.length; i++) {
+            const response = responses[i];
+            if (response.status !== "fulfilled") {
+              errors.push(`Tavily sorgusu başarısız (${i + 1}/${queries.length}): ${String(response.reason?.message || response.reason || "bilinmeyen hata").slice(0, 180)}`);
+              continue;
+            }
+            for (const item of response.value.results || []) {
+              relevanceStats.newsSearchResults++;
+              let canonicalUrl = "";
+              try {
+                const parsed = new URL(String(item.url || ""));
+                parsed.hash = "";
+                for (const key of [...parsed.searchParams.keys()]) {
+                  if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref|ref_src)$/i.test(key)) {
+                    parsed.searchParams.delete(key);
+                  }
+                }
+                canonicalUrl = parsed.toString().replace(/\/$/, "");
+              } catch {
+                canonicalUrl = String(item.url || "").trim();
+              }
+              if (!canonicalUrl || seenUrls.has(canonicalUrl)) continue;
+              seenUrls.add(canonicalUrl);
+              results.push(item);
+            }
+          }
+          relevanceStats.newsUniqueCandidates = results.length;
+          return results.map(x => ({
             type: "İnternet arama sonucu",
             isAcademic: false,
             peerReviewVerified: false,
@@ -2411,6 +2450,9 @@ Kurallar:
             `Belirsiz kaynak (tüm servis havuzu): ${relevanceStats.uncertain}`,
             `Tarih filtresi nedeniyle elenen: ${relevanceStats.dateExcluded}`,
             ...(isNewsRequest ? [
+              `Çalıştırılan haber arama sorgusu: ${relevanceStats.newsSearchQueries}`,
+              `Arama sağlayıcısından alınan ham sonuç: ${relevanceStats.newsSearchResults}`,
+              `Tekilleştirilmiş haber adayı: ${relevanceStats.newsUniqueCandidates}`,
               `Bugünün tarihiyle eşleşen haber sonucu: ${relevanceStats.newsDateIncluded}`,
               `Arama sağlayıcısında yayın tarihi eksik/okunamayan: ${relevanceStats.newsDateMissing}`,
               `Arama sağlayıcısı tarihi bugünün İstanbul tarihinden farklı: ${relevanceStats.newsDateOutsideDay}`,

@@ -266,3 +266,22 @@ export function validateNewsAnswer(answer, sources) {
     items
   };
 }
+
+
+export function buildNewsSearchQueries(baseQuery, dateKey) {
+  const base = String(baseQuery || "").replace(/\s+/g, " ").trim();
+  const date = String(dateKey || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  const candidates = [
+    base ? `${base} ${date} latest news` : `${date} latest news`,
+    `${date} Türkiye gündem son dakika haberleri`,
+    `${date} world international news headlines`
+  ];
+  const seen = new Set();
+  return candidates.filter(query => {
+    const key = query.toLocaleLowerCase("en-US");
+    if (!query || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
