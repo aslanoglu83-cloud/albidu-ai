@@ -23,7 +23,7 @@ const root = await adapter.invoke({
   context
 });
 assert.equal(root[0].path, "src");
-assert.match(calls[0].url, /repos\\/aslanoglu83-cloud\\/albidu-ai\/contents$/);
+assert.match(calls[0].url, /repos\/aslanoglu83-cloud\/albidu-ai\/contents$/);
 assert.equal(calls[0].init.headers.Authorization, "Bearer gho_test_token_123");
 
 await adapter.invoke({
