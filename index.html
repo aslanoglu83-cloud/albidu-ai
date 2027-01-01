@@ -763,6 +763,21 @@ function setStatus(message) {
   $("status").textContent = message || "";
 }
 
+(function showPaymentReturnStatus() {
+  const params = new URLSearchParams(window.location.search);
+  const payment = params.get("payment");
+  if (!payment) return;
+  const messages = {
+    success: "Ödeme doğrulandı. Prime üyeliğiniz etkinleştirildi; oturum bilgileri yenileniyor.",
+    failed: "Ödeme doğrulanamadı veya tamamlanmadı. Hesabınızdan ücret alındığını düşünüyorsanız destek ekibine işlem referansıyla başvurun.",
+    unavailable: "Ödeme servisi şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin."
+  };
+  setStatus(messages[payment] || "Ödeme sonucu bilinmiyor.");
+  params.delete("payment");
+  const cleanUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
+  window.history.replaceState({}, "", cleanUrl);
+})();
+
 function setAuthMessage(message, isError = true) {
   $("authMessage").textContent = message || "";
   $("authMessage").style.color = isError ? "#ffbdc5" : "#8ee4c8";
