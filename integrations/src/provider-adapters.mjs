@@ -16,15 +16,15 @@ function safeLimit(value, fallback=20, max=100) {
 }
 function safeGitHubPath(value,{required=false}={}) {
  const path=typeof value==="string"?value:"";
- if((required&&!path)||path.length>1024||path.startsWith("/")||path.includes("\\\\")||
-   /[\\u0000-\\u001f\\u007f]/.test(path)||path.split("/").some(part=>part===".."||part===".")) {
+ if((required&&!path)||path.length>1024||path.startsWith("/")||path.includes("\\")||
+   /[\u0000-\u001f\u007f]/.test(path)||path.split("/").some(part=>part===".."||part===".")) {
   throw new Error("Invalid GitHub repository path.");
  }
  return path;
 }
 function safeGitHubRef(value) {
  if(value==null||value==="") return "";
- if(typeof value!=="string"||value.length>128||/[\\u0000-\\u001f\\u007f]/.test(value)) throw new Error("Invalid GitHub ref.");
+ if(typeof value!=="string"||value.length>128||/[\u0000-\u001f\u007f]/.test(value)) throw new Error("Invalid GitHub ref.");
  return value;
 }
 function safeResponseLimit(value) {
