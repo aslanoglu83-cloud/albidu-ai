@@ -3232,7 +3232,9 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
           providerInternalCode,
           fallbackProviderStatus,
           fallbackInternalCode,
-          fallbackErrorName: safeText(error?.researchFallback?.errorName || "", 40),\n          errorShape,\n          fallbackErrorShape,
+          fallbackErrorName: safeText(error?.researchFallback?.errorName || "", 40),
+          errorShape,
+          fallbackErrorShape,
           errorName: safeText(error?.name || "Error", 40),
           hasMessage: Boolean(error?.message),
           quotaReservationActive: Boolean(activeQuotaReservation)
