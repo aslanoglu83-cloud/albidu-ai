@@ -11,7 +11,7 @@ const normalizeMemoryText = value =>
 const LATIN_SENSITIVE_PATTERNS = [
   // Health and medical information (English, Turkish, German, French,
   // Spanish, Italian and Portuguese, after accent normalization).
-  /\b(diagnos(?:is|ed|tic|e|tique|tico|i)|teshis|hastalik|krankheit|maladie|enfermedad|malattia|doenca|tedavi|treatment|behandlung|traitement|tratamiento|trattamento|medication|medikament|medicament|medicamento|ilac|ameliyat|surgery|operation|operacion|chirurg|cancer|tumou?r|krebs|cancro|kanser|diyabet|diabetes|diabete|depression|depresyon|depressao|anxiety|anksiyete|anxiete|ansiedad|ansia|bipolar|hiv|pregnan(?:t|cy)|pregnancy|schwangerschaft|grossesse|embarazo|gravidanza|gravidez|hamilelik|gebelik)\b/,
+  /\b(diagnos(?:is|ed|tic|e|tique|tico|i)|teshis|hastalik|krankheit|maladie|enfermedad|malattia|doenca|tedavi|treatment|behandlung|traitement|tratamiento|trattamento|medication|medikament|medicament|medicamento|ilac|ameliyat|surgery|operation|operacion|chirurg|cancer|tumou?r|krebs|cancro|kanser|diyabet|diabetes|diabete|depression|depresyon|depresion|depressao|anxiety|anksiyete|anxiete|ansiedad|ansia|bipolar|hiv|pregnan(?:t|cy)|pregnancy|schwangerschaft|grossesse|embarazo|gravidanza|gravidez|hamilelik|gebelik)\b/,
   // Religion and belief.
   /\b(religion|religious|dinim|mezhebim|inancim|muslim|musliman|musulman|musulmanim|islam|islamic|christian|hristiyan|chretien|cristiano|cristao|jewish|judais|yahud|hindu|buddhist|budist|atheist|ateist|agnostic|agnostique)\b/,
   // Political affiliation, opinion or voting.
