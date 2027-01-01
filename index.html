@@ -335,6 +335,8 @@ button{cursor:pointer;color:inherit}
 }
 .field input:focus{border-color:var(--accent)}
 .auth-submit{width:100%;margin-top:8px;padding:13px}
+.auth-captcha{display:grid;justify-items:center;gap:5px;margin:14px 0 8px;min-height:66px}
+.auth-captcha p{margin:0;color:var(--muted);font-size:10px;text-align:center}
 .auth-message{min-height:20px;color:#ffbdc5;font-size:12px;line-height:1.5;margin-top:12px}
 .auth-note{color:#8196b5;font-size:11px;line-height:1.5;text-align:center;margin-top:12px}
 .workspace-panel{
@@ -690,6 +692,10 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <label for="authPassword">Şifre</label>
         <input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Şifreniz">
       </div>
+      <div class="auth-captcha">
+        <div id="authCaptcha" aria-label="Güvenlik doğrulaması"></div>
+        <p>Hesap güvenliği için doğrulamayı tamamlayın.</p>
+      </div>
       <button class="primary auth-submit" id="authSubmit" type="submit">Giriş yap</button>
     </form>
     <div class="auth-message" id="authMessage" role="status"></div>
@@ -746,6 +752,8 @@ let currentUser = null;
 let authSessionGeneration = 0;
 let taskNotificationTimer = null;
 let authMode = "login";
+let authCaptchaToken = "";
+let authCaptchaWidgetId = null;
 let conversations = [];
 let currentMessages = [];
 let activeConversationId = null;
@@ -801,7 +809,48 @@ function hideAuth() {
   $("authOverlay").classList.add("hidden");
 }
 
+function resetAuthCaptcha() {
+  authCaptchaToken = "";
+  if (window.turnstile && authCaptchaWidgetId !== null) {
+    try { window.turnstile.reset(authCaptchaWidgetId); } catch (error) {
+      console.error("TURNSTILE_RESET_ERROR", error);
+    }
+  }
+}
+
+function requireAuthCaptchaToken() {
+  if (!authCaptchaToken) {
+    throw new Error("Lütfen güvenlik doğrulamasını tamamlayın.");
+  }
+  return authCaptchaToken;
+}
+
+window.initAlbiduTurnstile = function initAlbiduTurnstile() {
+  if (!window.turnstile) {
+    setAuthMessage("Güvenlik doğrulaması yüklenemedi. Sayfayı yenileyip tekrar deneyin.");
+    return;
+  }
+  if (authCaptchaWidgetId !== null) return;
+  authCaptchaWidgetId = window.turnstile.render("#authCaptcha", {
+    sitekey: "0x4AAAAAAHNGzgRpf7AY8F5r",
+    theme: "auto",
+    callback: token => {
+      authCaptchaToken = String(token || "");
+      if (authCaptchaToken) setAuthMessage("Güvenlik doğrulaması tamamlandı.", false);
+    },
+    "expired-callback": () => {
+      authCaptchaToken = "";
+      setAuthMessage("Güvenlik doğrulamasının süresi doldu. Lütfen yeniden doğrulayın.");
+    },
+    "error-callback": () => {
+      authCaptchaToken = "";
+      setAuthMessage("Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin.");
+    }
+  });
+};
+
 function setAuthMode(mode) {
+  resetAuthCaptcha();
   authMode = mode;
   $("loginTab").classList.toggle("active", mode === "login");
   $("registerTab").classList.toggle("active", mode === "register");
@@ -1417,11 +1466,13 @@ async function handleAuthSubmit(event) {
   try {
     if (authMode === "register") {
       await validateNewPassword(password);
+      const captchaToken = requireAuthCaptchaToken();
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
         options:{
-          emailRedirectTo:"https://aslanoglu83-cloud.github.io/albidu-ai/"
+          emailRedirectTo:"https://aslanoglu83-cloud.github.io/albidu-ai/",
+          captchaToken
         }
       });
 
@@ -1436,9 +1487,11 @@ async function handleAuthSubmit(event) {
         );
       }
     } else {
+      const captchaToken = requireAuthCaptchaToken();
       const { data, error } = await supabaseClient.auth.signInWithPassword({
         email,
-        password
+        password,
+        options:{ captchaToken }
       });
 
       if (error) throw error;
@@ -1449,6 +1502,7 @@ async function handleAuthSubmit(event) {
     console.error("AUTH_ERROR", error);
     setAuthMessage(error.message || "İşlem tamamlanamadı.");
   } finally {
+    resetAuthCaptcha();
     button.disabled = false;
     button.textContent = authMode === "login" ? "Giriş yap" : "Hesap oluştur";
   }
@@ -3168,6 +3222,7 @@ document.addEventListener("keydown", event => {
   await initAuth();
 })();
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer onload="window.initAlbiduTurnstile && window.initAlbiduTurnstile()" onerror="document.getElementById('authMessage').textContent='Güvenlik doğrulaması yüklenemedi. Sayfayı yenileyip tekrar deneyin.'"></script>
 <script src="integrations/ui.js" defer></script>
 </body>
 </html>
