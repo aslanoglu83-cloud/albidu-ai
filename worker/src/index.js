@@ -1313,7 +1313,6 @@ Kurallar:
       console.log(
         "PERSISTENT_MEMORY_STATUS",
         JSON.stringify({
-          userId: authenticatedUser.id,
           enabled: persistentMemoryEnabled,
           loaded: persistentMemories.length,
           errors: memoryErrors.length,
@@ -2557,14 +2556,20 @@ Türkçe, açık ve teknik yaz. Aynı sorunu birden fazla bulgu olarak tekrar et
       return sse(answer);
 
     } catch (error) {
+      // Keep diagnostics useful without logging or returning raw exception
+      // messages/stacks that may contain provider responses or user data.
+      const errorType = error?.name === "AbortError"
+        ? "timeout"
+        : error?.name === "TypeError"
+          ? "network_or_runtime"
+          : "unclassified";
       console.error(
         "ALBIDU_WORKER_ERROR",
-        String(error?.stack || error)
+        JSON.stringify({ type: errorType, hasMessage: Boolean(error?.message) })
       );
 
       return sse(
-        "AlBiDu AI isteği işlerken bir hata oluştu. Lütfen tekrar deneyin. " +
-        String(error?.message || error).slice(0, 300)
+        "AlBiDu AI isteği işlerken bir hata oluştu. Lütfen tekrar deneyin."
       );
     }
   },
