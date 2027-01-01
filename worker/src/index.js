@@ -3221,7 +3221,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       // messages/stacks that may contain provider responses or user data.
       const rawError = String(error?.message || "");
       const diagnostics = classifyAIWorkerError(error, failureStage);
-      const { errorType, errorCode, providerStatus } = diagnostics;
+      const { errorType, errorCode, providerStatus, fallbackProviderStatus } = diagnostics;
       console.error(
         "ALBIDU_WORKER_ERROR",
         JSON.stringify({
@@ -3229,14 +3229,19 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
           type: errorType,
           code: errorCode,
           providerStatus,
+          fallbackProviderStatus,
+          fallbackErrorName: safeText(error?.researchFallback?.errorName || "", 40),
           errorName: safeText(error?.name || "Error", 40),
           hasMessage: Boolean(error?.message),
           quotaReservationActive: Boolean(activeQuotaReservation)
         })
       );
 
+      const providerStatusText = providerStatus || fallbackProviderStatus
+        ? ` Sağlayıcı HTTP durumu: ilk=${providerStatus || "bilinmiyor"}, yedek=${fallbackProviderStatus || "bilinmiyor"}.`
+        : "";
       return sse(
-        `AlBiDu AI isteği tamamlayamadı. Tanı kodu: ${errorCode}; aşama: ${failureStage}. Lütfen yeniden deneyin. Bu hata nedeniyle kullanım kotası düşürülmemiştir.`
+        `AlBiDu AI isteği tamamlayamadı. Tanı kodu: ${errorCode}; aşama: ${failureStage}.${providerStatusText} Lütfen yeniden deneyin. Bu hata nedeniyle kullanım kotası düşürülmemiştir.`
       );
     }
   },

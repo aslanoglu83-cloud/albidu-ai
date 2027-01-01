@@ -64,3 +64,27 @@ assert.equal(suppliedCalls[1].messages[0].content.includes("[SOURCE 1]"), true);
 assert.equal(suppliedCalls[1].max_tokens, 2800);
 
 console.log("AI research fallback tests passed");
+
+let fallbackStatusError;
+let statusCalls = 0;
+try {
+  await runAIWithResearchFallback({
+    async run() {
+      statusCalls++;
+      if (statusCalls === 1) throw new Error("HTTP 503 temporary capacity issue");
+      throw new Error("HTTP 400 invalid request");
+    }
+  }, "model", { messages, max_tokens: 4000 }, {
+    primaryAttempts: 1,
+    fallbackAttempts: 1,
+    sleep: async () => {}
+  });
+} catch (error) {
+  fallbackStatusError = error;
+}
+assert.equal(statusCalls, 2);
+assert.equal(fallbackStatusError.message, "HTTP 503 temporary capacity issue");
+assert.deepEqual(fallbackStatusError.researchFallback, {
+  providerStatus: 400,
+  errorName: "Error"
+});
