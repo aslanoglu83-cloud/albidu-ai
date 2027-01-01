@@ -1508,6 +1508,8 @@ HAFIZA KULLANIM KURALLARI:
         newsFollowupQueries: 0,
         newsFollowupResults: 0,
         newsFollowupPagesVerified: 0,
+        newsCandidatesExamined: 0,
+        newsFallbackEligibleCandidates: 0,
         newsRawContentPresent: 0,
         newsRawContentLongEnough: 0,
         newsFallbackInsufficientRawContent: 0,
@@ -1989,7 +1991,20 @@ HAFIZA KULLANIM KURALLARI:
         });
         relevanceStats.dateExcluded += beforeNewsGate - sources.length;
 
-        const newsCandidates = sources.slice(0, 12);
+        // Prioritize candidates whose Tavily-extracted publisher content already
+        // carries an explicit publication date matching the Istanbul day. This
+        // prevents the first 12 undated/unreachable pages from hiding later
+        // candidates that have usable same-day evidence.
+        const prioritizedNewsCandidates = [...sources].sort((left, right) => {
+          const leftEligible = getNewsFallbackRejectionReason(left, runtimeDateKey) ? 1 : 0;
+          const rightEligible = getNewsFallbackRejectionReason(right, runtimeDateKey) ? 1 : 0;
+          return leftEligible - rightEligible;
+        });
+        relevanceStats.newsFallbackEligibleCandidates = prioritizedNewsCandidates.filter(
+          source => !getNewsFallbackRejectionReason(source, runtimeDateKey)
+        ).length;
+        const newsCandidates = prioritizedNewsCandidates.slice(0, 12);
+        relevanceStats.newsCandidatesExamined = newsCandidates.length;
         const fetchedNewsSources = await mapWithConcurrency(newsCandidates, 3, async source => {
           const article = await fetchNewsArticle(source.url);
           if (article.ok && article.publishedDate === runtimeDateKey) {
@@ -2577,6 +2592,8 @@ Kurallar:
               `Haber sayfası açma başarısız: ${relevanceStats.newsArticleFetchFailed}`,
               `Sayfa tarihi bugünün tarihiyle uyuşmayan: ${relevanceStats.newsPageDateMismatch}`,
               `Yayıncı sayfasında tarih meta verisi bulunmayan: ${relevanceStats.newsPageDateMissing}`,
+              `İncelenen haber adayı: ${relevanceStats.newsCandidatesExamined}`,
+              `Açık aynı-gün tarihi bulunan ham içerik adayı: ${relevanceStats.newsFallbackEligibleCandidates}`,
               `İçeriği açılarak kontrol edilen haber: ${relevanceStats.newsContentVerified}`,
               `Tavily ham yayıncı içeriği bulunan: ${relevanceStats.newsRawContentPresent}`,
               `Tavily ham içeriği en az 600 karakter olan: ${relevanceStats.newsRawContentLongEnough}`,
