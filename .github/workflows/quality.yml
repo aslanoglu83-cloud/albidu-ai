@@ -34,7 +34,9 @@ jobs:
       - name: Test signup password security
         run: node worker/scripts/test-password-policy.mjs
       - name: Test admin Worker API security
-        run: node worker/scripts/test-admin-worker-api.mjs
+        run: |
+          node worker/scripts/test-admin-worker-api.mjs
+          node worker/scripts/test-admin-worker-api-runtime.mjs
       - name: Test spreadsheet import safety
         run: node scripts/test-spreadsheet-import.mjs
       - name: Test spreadsheet export safety
