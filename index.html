@@ -1711,7 +1711,7 @@ async function exportTextDocx(content) {
   for (const rawLine of lines) {
     const line = String(rawLine || "").slice(0, 3000);
     if (!line.trim()) {
-      children.push(new docx.Paragraph({text:""}));
+      children.push(new docx.Paragraph({children:[new docx.TextRun({text:""})]}));
       continue;
     }
     const heading = line.trim().match(/^(#{1,3})\s+(.+)$/);
