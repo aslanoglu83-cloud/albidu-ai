@@ -37,3 +37,8 @@ jobs:
           else
             echo "Worker source not present; skipping Worker syntax check."
           fi
+      - name: Run integration regression tests
+        run: |
+          node worker/scripts/test-integration-api-dispatch.mjs
+          node worker/scripts/test-integration-connection-status-ui.mjs
+          node worker/scripts/test-integration-token-connect.mjs
