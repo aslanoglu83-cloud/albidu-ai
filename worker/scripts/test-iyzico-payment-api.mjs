@@ -182,7 +182,7 @@ globalThis.fetch = async (url, options = {}) => {
   if (target.includes("/rest/v1/payment_webhook_events?provider=")) {
     assert.equal(options.method, "PATCH");
     assert.match(options.body, /"status":"applied"/);
-    return new Response("", { status: 204 });
+    return new Response(null, { status: 204 });
   }
   throw new Error("Unexpected webhook mock URL: " + target);
 };
