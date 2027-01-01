@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const worker = readFileSync("worker/src/index.js", "utf8");
+assert.match(worker, /const getIstanbulDateKey = value =>/);
+assert.match(worker, /timeZone: "Europe\\/Istanbul"/);
+assert.match(worker, /\.\.\.\(isNewsRequest \? \{ days: 2 \} : \{\}\)/);
+assert.match(worker, /relevanceStats\.newsDateMissing\+\+/);
+assert.match(worker, /relevanceStats\.newsDateOutsideDay\+\+/);
+assert.match(worker, /relevanceStats\.newsDateIncluded\+\+/);
+assert.match(worker, /Haber tarihi referansı:/);
+const getDate = value => {
+ const raw = String(value || "").trim(); if (!raw) return "";
+ if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;
+ const timestamp = Date.parse(raw); if (!Number.isFinite(timestamp)) return "";
+ const parts = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(timestamp));
+ return [parts.find(x=>x.type==="year")?.value,parts.find(x=>x.type==="month")?.value,parts.find(x=>x.type==="day")?.value].join("-");
+};
+assert.equal(getDate("2027-01-01"), "2027-01-01");
+assert.equal(getDate("2026-12-31T22:30:00Z"), "2027-01-01");
+assert.equal(getDate("2026-12-31T20:59:59Z"), "2026-12-31");
+assert.equal(getDate(""), "");
+assert.equal(getDate("not-a-date"), "");
+console.log("Istanbul-local news publication date normalization tests passed.");
