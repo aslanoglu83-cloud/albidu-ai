@@ -59,3 +59,5 @@ assert.equal(extractAIAnswer({ choices: [{ message: { content: circular } }] }),
 console.log("model-output regression tests passed");
 
 // CI branch marker: keep regression coverage attached to the reviewed fix.
+
+// Final CI validation marker.
