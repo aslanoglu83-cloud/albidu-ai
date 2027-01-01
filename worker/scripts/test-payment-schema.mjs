@@ -35,4 +35,4 @@ assert.doesNotMatch(sql, /grant\s+(insert|update|delete|all)[^;]*\bto\s+(anon|au
 assert.doesNotMatch(sql, /card_number|cvv|raw_payload|webhook_body/,
   "Card data and raw webhook bodies must not be stored.");
 
-console.log("Prime payment schema security regression: 18 assertions passed.");
+console.log("Prime payment schema security regression: all checks passed.");
