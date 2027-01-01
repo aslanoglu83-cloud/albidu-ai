@@ -172,7 +172,7 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
    const requestedSession=safeSessionId(sessionId);
    const headers={...SAFE_HEADERS};
    if(requestedSession) headers["mcp-session-id"]=requestedSession;
-   const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
+   const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"manual",signal:controller.signal,credentials:"omit",cache:"no-store"});
    const session=mergeSessionId(requestedSession,response.headers?.get("mcp-session-id"));
    const data=await readBoundedJson(response,MAX_RESPONSE_BYTES,payload.id);
    return {data,session};
@@ -189,7 +189,7 @@ export function createMcpTransport({guardedFetch,allowedHosts=[],timeoutMs=TIMEO
    const requestedSession=safeSessionId(sessionId);
    const headers={...SAFE_HEADERS};
    if(requestedSession) headers["mcp-session-id"]=requestedSession;
-   const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"error",signal:controller.signal,credentials:"omit",cache:"no-store"});
+   const response=await guardedFetch(endpoint,{method:"POST",headers,body,redirect:"manual",signal:controller.signal,credentials:"omit",cache:"no-store"});
    if(response.status!==202) throw new Error("MCP server rejected the initialized notification.");
    return mergeSessionId(requestedSession,response.headers?.get("mcp-session-id"));
   } catch(error) {
