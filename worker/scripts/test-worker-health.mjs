@@ -8,9 +8,9 @@ const response = await worker.fetch(
 );
 
 assert.equal(response.status, 200, "Health endpoint must return HTTP 200");
-assert.match(response.headers.get("content-type") || "", /application\\/json/i);
+assert.match(response.headers.get("content-type") || "", /application\/json/i);
 assert.equal(response.headers.get("cache-control"), "no-store");
-assert.match(response.headers.get("access-control-allow-methods") || "", /\\bGET\\b/i);
+assert.match(response.headers.get("access-control-allow-methods") || "", /\bGET\b/i);
 assert.equal(
   response.headers.get("access-control-allow-origin"),
   "https://aslanoglu83-cloud.github.io"
@@ -24,7 +24,7 @@ assert.deepEqual(body, {
 });
 
 const preflight = await worker.fetch(
-  new Request("https://albidu-ai-api.example.workers.dev/health", {
+  new Request("https://albidu-ai.example.workers.dev/health", {
     method: "OPTIONS",
     headers: {
       Origin: "https://aslanoglu83-cloud.github.io",
@@ -41,7 +41,7 @@ assert.equal(
 );
 assert.match(
   preflight.headers.get("access-control-allow-methods") || "",
-  /\\bGET\\b/i
+  /\bGET\b/i
 );
 assert.equal(preflight.headers.get("vary"), "Origin");
 
