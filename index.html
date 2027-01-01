@@ -2356,6 +2356,26 @@ function formatAdminNumber(value) {
   return new Intl.NumberFormat("tr-TR").format(Number(value || 0));
 }
 
+async function callAdminApi(action, payload = {}) {
+  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+  if (sessionError) throw sessionError;
+  const token = sessionData.session?.access_token;
+  if (!token) throw new Error("Oturum süresi dolmuş. Yeniden giriş yapın.");
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify({ action, ...payload })
+  });
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error("Yönetim servisi geçersiz yanıt verdi."); }
+  if (!response.ok) throw new Error(result?.error || "Yönetim isteği başarısız.");
+  return result?.data;
+}
+
 async function renderAdminDashboard() {
   if (currentUser?.app_metadata?.role !== "admin") {
     setStatus("Bu alan yalnızca yetkili yönetici hesabına açıktır.");
@@ -2369,17 +2389,24 @@ async function renderAdminDashboard() {
   panel.innerHTML = '<h3>Yönetim Paneli</h3><p>Üyeler, sohbetler ve kullanım özeti.</p><button class="secondary" id="adminRefresh">↻ Verileri yenile</button><div id="adminStats" class="admin-grid"></div><section class="admin-section"><h4>Kayıtlı üyeler</h4><div id="adminUsers" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Son konuşmalar</h4><div id="adminConversations" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Konuşma inceleme</h4><div id="adminConversationDetail" class="admin-detail">İncelemek için bir konuşma seçin. Her görüntüleme denetim kaydına yazılır.</div></section>';
 
   $("adminRefresh").addEventListener("click", renderAdminDashboard);
-  const [statsResult, usersResult, conversationsResult] = await Promise.all([
-    supabaseClient.rpc("admin_dashboard_stats"),
-    supabaseClient.rpc("admin_list_users", {p_limit:20,p_offset:0}),
-    supabaseClient.rpc("admin_list_conversations", {p_limit:20,p_offset:0})
-  ]);
-
+  let stats = {};
+  let users = [];
+  let conversations = [];
   const statsBox = $("adminStats");
-  if (statsResult.error) {
-    statsBox.textContent = "İstatistikler alınamadı: " + statsResult.error.message;
-  } else {
-    const stats = statsResult.data || {};
+  try {
+    [stats, users, conversations] = await Promise.all([
+      callAdminApi("admin.dashboard"),
+      callAdminApi("admin.users", {limit:20,offset:0}),
+      callAdminApi("admin.conversations", {limit:20,offset:0})
+    ]);
+  } catch (error) {
+    statsBox.textContent = "Yönetim verileri alınamadı: " + (error?.message || String(error));
+    $("adminUsers").textContent = "Yönetim servisi yanıt vermedi.";
+    $("adminConversations").textContent = "Yönetim servisi yanıt vermedi.";
+    return;
+  }
+  {
+    stats = stats || {};
     [
       ["Toplam üye", stats.total_users],
       ["Son 24 saatte aktif", stats.active_users_24h],
@@ -2399,12 +2426,10 @@ async function renderAdminDashboard() {
 
   const usersBox = $("adminUsers");
   usersBox.innerHTML = "";
-  if (usersResult.error) {
-    usersBox.textContent = "Üye listesi alınamadı: " + usersResult.error.message;
-  } else if (!Array.isArray(usersResult.data) || !usersResult.data.length) {
+  if (!Array.isArray(users) || !users.length) {
     usersBox.textContent = "Henüz kayıtlı üye bulunmuyor.";
   } else {
-    usersResult.data.forEach(user => {
+    users.forEach(user => {
       const row = document.createElement("div");
       row.className = "admin-row";
       const info = document.createElement("div");
@@ -2420,12 +2445,10 @@ async function renderAdminDashboard() {
 
   const conversationsBox = $("adminConversations");
   conversationsBox.innerHTML = "";
-  if (conversationsResult.error) {
-    conversationsBox.textContent = "Konuşmalar alınamadı: " + conversationsResult.error.message;
-  } else if (!Array.isArray(conversationsResult.data) || !conversationsResult.data.length) {
+  if (!Array.isArray(conversations) || !conversations.length) {
     conversationsBox.textContent = "Henüz kayıtlı konuşma bulunmuyor.";
   } else {
-    conversationsResult.data.forEach(conversation => {
+    conversations.forEach(conversation => {
       const row = document.createElement("div");
       row.className = "admin-row";
       const info = document.createElement("div");
@@ -2471,14 +2494,7 @@ async function loadAdminConversation(conversationId) {
   detail.textContent = "Konuşma yükleniyor…";
   detail.scrollIntoView({behavior:"smooth", block:"nearest"});
 
-  const {data,error} = await supabaseClient.rpc("admin_get_conversation", {p_conversation_id:conversationId});
-  if (error) {
-    detail.textContent = "Konuşma açılamadı: " + error.message;
-    detail.scrollIntoView({behavior:"smooth", block:"nearest"});
-    throw error;
-  }
-
-  const conversation = data || {};
+  const conversation = await callAdminApi("admin.conversation", {conversation_id:conversationId});
   const messages = Array.isArray(conversation.messages) ? conversation.messages : [];
   const lines = [
     "Üye: " + (conversation.user_email || "—"),
