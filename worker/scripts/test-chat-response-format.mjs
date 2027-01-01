@@ -29,6 +29,9 @@ const fixtures = [
   [{ output: [{ type: "message", content: [{ type: "output_text", text: "Responses API output dizisi" }] }] }, "Responses API output dizisi"],
   [{ choices: [{ message: { content: [{ type: "text", text: "Yapılandırılmış içerik" }] } }] }, "Yapılandırılmış içerik"],
   [{ result: { response: "İç içe sağlayıcı yanıtı" } }, "İç içe sağlayıcı yanıtı"],
+  [{ data: { choices: [{ message: { content: "İç içe data.choices yanıtı" } }] } }, "İç içe data.choices yanıtı"],
+  [{ result: { data: { response: "İç içe result.data yanıtı" } } }, "İç içe result.data yanıtı"],
+  [{ candidates: [{ content: { parts: [{ text: "İç içe candidates yanıtı" }] } }] }, "İç içe candidates yanıtı"],
   [{ choices: [{ message: { content: null, reasoning_content: "Gizli akıl yürütme" } }] }, ""],
   [null, ""],
   [{ choices: [{ message: { content: "" } }] }, ""]
