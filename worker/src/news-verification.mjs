@@ -90,11 +90,20 @@ export function extractArticleText(html) {
     ""
   ).replace(/<[^>]+>/g, " ").trim().slice(0, 300);
 
+  const metaContent = name => {
+    const tags = source.match(/<meta\\b[^>]*>/gi) || [];
+    for (const tag of tags) {
+      const key = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      const value = tag.match(/content=["']([^"']+)["']/i)?.[1];
+      if (key === name.toLowerCase() && value) return value;
+    }
+    return "";
+  };
   const dateCandidates = [
-    source.match(/<meta\b[^>]*(?:property|name)=["']article:published_time["'][^>]*content=["']([^"']+)/i)?.[1],
-    source.match(/<meta\b[^>]*(?:property|name)=["']datePublished["'][^>]*content=["']([^"']+)/i)?.[1],
-    source.match(/["']datePublished["']\s*:\s*["']([^"']+)["']/i)?.[1],
-    source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
+    metaContent("article:published_time"),
+    metaContent("datePublished"),
+    source.match(/["']datePublished["']\\s*:\\s*["']([^"']+)["']/i)?.[1],
+    source.match(/<time\\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
   ].filter(Boolean);
   const publishedDate = dateCandidates.map(normalizeIstanbulDateKey).find(Boolean) || "";
 
@@ -173,8 +182,7 @@ export async function fetchNewsArticle(value, fetchImpl = fetch) {
     }
     const html = await readBoundedBody(response, MAX_HTML_BYTES);
     const extracted = extractArticleText(html);
-    if (extracted.text.length < 350) return { ok: false, reason: "insufficient_article_text" };
-    const pageTitle = extracted.title.toLocaleLowerCase("tr-TR");
+    if (extracted.text.length < 350 || (extracted.paragraphCount < 2 && extracted.text.length < 900)) return { ok: false, reason: "insufficient_article_text" };
     const searchUrlHost = getPublisherDomain(value);
     const finalUrlHost = getPublisherDomain(url.toString());
     return {
@@ -185,7 +193,6 @@ export async function fetchNewsArticle(value, fetchImpl = fetch) {
       text: extracted.text,
       publishedDate: extracted.publishedDate,
       paragraphCount: extracted.paragraphCount,
-      titleMismatch: false,
       contentLength: extracted.text.length
     };
   } catch (error) {
