@@ -8,11 +8,14 @@ assert.equal(normalizeIstanbulDateKey("2027-01-01"), "2027-01-01");
 assert.equal(normalizeIstanbulDateKey("2026-12-31T22:30:00Z"), "2027-01-01");
 assert.equal(normalizeIstanbulDateKey("2026-12-31T20:59:59Z"), "2026-12-31");
 assert.equal(normalizeIstanbulDateKey("bad-date"), "");
+assert.equal(normalizeIstanbulDateKey("2027-01"), "");
+assert.equal(normalizeIstanbulDateKey("2027-02-30"), "");
 
 assert.equal(getSafeNewsUrl("https://news.example.org/story").hostname, "news.example.org");
 assert.equal(getSafeNewsUrl("http://news.example.org/story"), null);
 assert.equal(getSafeNewsUrl("https://127.0.0.1/story"), null);
 assert.equal(getSafeNewsUrl("https://localhost/story"), null);
+assert.equal(getSafeNewsUrl("https://localhost./story"), null);
 assert.equal(getSafeNewsUrl("https://user:pass@news.example.org/story"), null);
 assert.equal(getSafeNewsUrl("https://news.example.org:8443/story"), null);
 assert.equal(getPublisherDomain("https://www.bbc.co.uk/news/1"), "bbc.co.uk");
