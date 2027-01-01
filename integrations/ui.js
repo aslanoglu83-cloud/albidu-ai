@@ -103,7 +103,7 @@
     if (file.encoding !== "base64" || typeof file.content !== "string") {
       throw new Error("GitHub dosyası metin olarak okunamadı; desteklenmeyen içerik biçimi.");
     }
-    const binary = atob(file.content.replace(/\\s/g, ""));
+    const binary = atob(file.content.replace(/\s/g, ""));
     const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
     if (bytes.byteLength > 262144) throw new Error("GitHub dosyası 256 KB sınırını aşıyor.");
     const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
