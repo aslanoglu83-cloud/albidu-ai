@@ -139,6 +139,7 @@ export async function handleIyzicoInitialize({ body, env, user, request }) {
     return json({ error: "Ödeme e-posta adresi oturum hesabıyla eşleşmelidir.", code: "PAYMENT_EMAIL_MISMATCH" }, 400);
   }
 
+  let createdOrderId = null;
   try {
     const plans = await db(env,
       `payment_plan_catalog?select=plan_id,display_name,amount_minor,currency&plan_id=eq.${encodeURIComponent(planId)}&active=eq.true&limit=1`);
@@ -166,6 +167,7 @@ export async function handleIyzicoInitialize({ body, env, user, request }) {
     });
     const order = Array.isArray(inserted) ? inserted[0] : null;
     if (!order?.id) throw new Error("ORDER_CREATE_FAILED");
+    createdOrderId = order.id;
 
     const price = (Number(plan.amount_minor) / 100).toFixed(2);
     const clientIp = clean(request.headers.get("CF-Connecting-IP"), 64);
@@ -204,6 +206,14 @@ export async function handleIyzicoInitialize({ body, env, user, request }) {
     });
     return json({ checkout_url: checkoutUrl, order_id: order.id, reused: false });
   } catch (error) {
+    if (createdOrderId) {
+      try {
+        await db(env, `payment_orders?id=eq.${createdOrderId}`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "failed" })
+        });
+      } catch { console.error("IYZICO_ORDER_FAILURE_UPDATE_ERROR"); }
+    }
     console.error("IYZICO_INITIALIZE_FAILED", String(error?.message || "unknown").slice(0, 80));
     return json({ error: "Ödeme oturumu oluşturulamadı.", code: "PAYMENT_INITIALIZE_FAILED" }, 502);
   }
