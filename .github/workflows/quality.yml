@@ -48,4 +48,5 @@ jobs:
           node worker/scripts/test-chat-response-format.mjs
           node worker/scripts/test-persistent-memory-schema.mjs
           node worker/scripts/test-worker-log-privacy.mjs
+          node worker/scripts/test-daily-quota.mjs
           node --check integrations/ui.js
