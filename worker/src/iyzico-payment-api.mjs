@@ -168,6 +168,8 @@ export async function handleIyzicoInitialize({ body, env, user, request }) {
     if (!order?.id) throw new Error("ORDER_CREATE_FAILED");
 
     const price = (Number(plan.amount_minor) / 100).toFixed(2);
+    const clientIp = clean(request.headers.get("CF-Connecting-IP"), 64);
+    if (!clientIp) throw new Error("CLIENT_IP_UNAVAILABLE");
     const callbackUrl = new URL("/payments/iyzico/callback",
       clean(env.WORKER_PUBLIC_URL, 500) || "https://albidu-ai-api.aslanoglu83.workers.dev").toString();
     const address = {
@@ -176,11 +178,11 @@ export async function handleIyzicoInitialize({ body, env, user, request }) {
     };
     const init = await provider(env, INIT_PATH, {
       locale: "tr", conversationId: order.id, price, paidPrice: price,
-      currency: "TRY", basketId: order.id, paymentGroup: "SUBSCRIPTION",
+      currency: "TRY", basketId: order.id, paymentGroup: "PRODUCT",
       callbackUrl, enabledInstallments: [1],
       buyer: {
         id: user.id, ...buyer,
-        ip: clean(request.headers.get("CF-Connecting-IP"), 64) || "0.0.0.0"
+        ip: clientIp
       },
       shippingAddress: address, billingAddress: address,
       basketItems: [{
