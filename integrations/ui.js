@@ -138,13 +138,89 @@
             list.append(make("small", "", "Herkese açık depo bulunamadı."));
           } else {
             repositories.forEach(repository => {
+              const owner = String(repository.owner?.login || "");
+              const repoName = String(repository.name || "");
               const name = typeof repository.full_name === "string"
                 ? repository.full_name
-                : String(repository.name || "İsimsiz depo");
-              const stars = Number.isFinite(repository.stargazers_count)
-                ? repository.stargazers_count
-                : 0;
-              list.append(make("small", "", name + " · " + stars + " yıldız"));
+                : (owner && repoName ? owner + "/" + repoName : "İsimsiz depo");
+              const stars = Number.isFinite(repository.stargazers_count) ? repository.stargazers_count : 0;
+              const row = make("div", "integration-github-repository");
+              row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)";
+              row.append(make("small", "", name + " · " + stars + " yıldız"));
+              const browse = make("button", "", "Dosyaları görüntüle");
+              browse.type = "button";
+              browse.addEventListener("click", async () => {
+                browse.disabled = true;
+                try {
+                  const result = await api("integrations.invoke", {
+                    connectionId: connection.id, providerId: "github",
+                    toolName: "list_repository_contents", input: { owner, repo: repoName, path: "" }
+                  });
+                  const entries = Array.isArray(result.result) ? result.result : [];
+                  let explorer = row.querySelector(".integration-github-browser");
+                  if (explorer) explorer.remove();
+                  explorer = make("div", "integration-github-browser");
+                  explorer.style.cssText = "flex-basis:100%;padding:8px;background:var(--panel2);border-radius:8px;max-height:320px;overflow:auto";
+                  const breadcrumb = make("small", "", name + " /");
+                  explorer.append(breadcrumb);
+                  const renderDirectory = async (path) => {
+                    breadcrumb.textContent = name + (path ? " / " + path : " /");
+                    const response = await api("integrations.invoke", {
+                      connectionId: connection.id, providerId: "github",
+                      toolName: "list_repository_contents", input: { owner, repo: repoName, path }
+                    });
+                    const items = Array.isArray(response.result) ? response.result : [];
+                    const body = explorer.querySelector(".integration-github-entries") || make("div", "integration-github-entries");
+                    body.replaceChildren();
+                    explorer.append(body);
+                    if (path) {
+                      const up = make("button", "", "← Üst klasör");
+                      up.type = "button";
+                      up.addEventListener("click", () => renderDirectory(path.split("/").slice(0, -1).join("/")).catch(error => setStatus(error.message)));
+                      body.append(up);
+                    }
+                    if (!items.length) body.append(make("small", "", "Bu klasör boş."));
+                    items.forEach(item => {
+                      if (!item || typeof item.name !== "string" || typeof item.path !== "string") return;
+                      const entry = make("button", "", (item.type === "dir" ? "📁 " : "📄 ") + item.name);
+                      entry.type = "button";
+                      entry.style.cssText = "display:block;width:100%;text-align:left;margin-top:5px;white-space:normal";
+                      entry.addEventListener("click", async () => {
+                        entry.disabled = true;
+                        try {
+                          if (item.type === "dir") {
+                            await renderDirectory(item.path);
+                          } else if (item.type === "file") {
+                            const fileResult = await api("integrations.invoke", {
+                              connectionId: connection.id, providerId: "github",
+                              toolName: "get_repository_file", input: { owner, repo: repoName, path: item.path }
+                            });
+                            const file = fileResult.result || {};
+                            if (file.encoding !== "base64" || typeof file.content !== "string") throw new Error("Bu dosya metin olarak görüntülenemiyor veya GitHub yanıtı desteklenmiyor.");
+                            const binary = atob(file.content.replace(/\\s/g, ""));
+                            const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+                            if (bytes.byteLength > 262144) throw new Error("Dosya 256 KB görüntüleme sınırını aşıyor.");
+                            const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+                            const viewer = make("pre", "integration-github-file-viewer");
+                            viewer.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:11px";
+                            viewer.textContent = content;
+                            const previous = explorer.querySelector(".integration-github-file-viewer");
+                            if (previous) previous.remove();
+                            explorer.append(make("small", "", "Dosya: " + item.path), viewer);
+                          }
+                        } catch (error) { setStatus(error.message); }
+                        finally { entry.disabled = false; }
+                      });
+                      body.append(entry);
+                    });
+                  };
+                  row.append(explorer);
+                  await renderDirectory("");
+                } catch (error) { setStatus("GitHub klasörü okunamadı: " + error.message); }
+                finally { browse.disabled = false; }
+              });
+              row.append(browse);
+              list.append(row);
             });
           }
           copy.append(list);
