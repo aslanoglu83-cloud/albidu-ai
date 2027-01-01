@@ -3,8 +3,14 @@ import {readFileSync} from "node:fs";
 import {reserveDailyUsage,commitDailyUsage,releaseDailyUsage} from "../src/daily-quota.mjs";
 class FakeD1{
  constructor(){this.rows=new Map();this.schemaExecs=0;}
- async exec(sql){assert.match(sql,/CREATE TABLE IF NOT EXISTS usage_events/);assert.match(sql,/CREATE INDEX IF NOT EXISTS usage_events_user_day_type_idx/);this.schemaExecs++;return{count:2};}
- prepare(sql){return{bind:(...a)=>({
+ async batch(statements){
+  assert.equal(statements.length,2);
+  assert.match(statements[0].sql,/CREATE TABLE IF NOT EXISTS usage_events/);
+  assert.match(statements[1].sql,/CREATE INDEX IF NOT EXISTS usage_events_user_day_type_idx/);
+  this.schemaExecs++;
+  return [{success:true},{success:true}];
+ }
+ prepare(sql){return{sql,bind:(...a)=>({
   first:async()=>{
    if(sql.includes("INSERT INTO usage_events")){
     const[id,u,d,n,u2,d2,c,l]=a;
