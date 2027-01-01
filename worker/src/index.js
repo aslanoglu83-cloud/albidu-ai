@@ -1908,7 +1908,7 @@ HAFIZA KULLANIM KURALLARI:
           if (source.isAcademic === true) return false;
           if (source.type !== "İnternet arama sonucu") return false;
           const publishedDate = String(source.date || "").slice(0, 10);
-          return /^\\d{4}-\\d{2}-\\d{2}$/.test(publishedDate) &&
+          return /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
             publishedDate === runtimeDateKey;
         });
         relevanceStats.dateExcluded += beforeNewsGate - sources.length;
