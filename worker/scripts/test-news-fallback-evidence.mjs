@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
-import { buildNewsFallbackEvidence, extractArticleText } from "../src/news-verification.mjs";
+import { buildNewsFallbackEvidence, getNewsFallbackRejectionReason, extractArticleText } from "../src/news-verification.mjs";
 const day = "2027-01-01";
 const english = "Published: January 1, 2027\n" + "Substantial publisher article text describing the reported event and its context. ".repeat(12);
 const tr = "Yayın tarihi: 1 Ocak 2027\n" + "Bu haber metni yayıncı sayfasından alınmış kapsamlı içeriktir ve olayın ayrıntılarını açıklar. ".repeat(12);
 assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english},day)?.publishedDate,day);
+assert.equal(getNewsFallbackRejectionReason({url:"https://publisher.example.org/a",rawContent:"short"},day),"insufficient_raw_content");
+assert.equal(getNewsFallbackRejectionReason({url:"https://publisher.example.org/a",rawContent:"Substantial content ".repeat(50)},day),"publication_date_label_missing");
+assert.equal(getNewsFallbackRejectionReason({url:"https://publisher.example.org/a",rawContent:english.replace("January 1, 2027","not-a-date")},day),"publication_date_unparseable");
+assert.equal(getNewsFallbackRejectionReason({url:"https://publisher.example.org/a",rawContent:english.replace("January 1, 2027","December 31, 2026")},day),"publication_date_mismatch");
+assert.equal(getNewsFallbackRejectionReason({url:"http://publisher.example.org/a",rawContent:english},day),"unsafe_url");
 assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:tr},day)?.publishedDate,day);
 assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english.replace("January 1, 2027","December 31, 2026")},day),null);
 assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english.replace("Published:","Updated:")},day),null);
