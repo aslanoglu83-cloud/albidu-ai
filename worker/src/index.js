@@ -3,6 +3,7 @@ import { isAdminUser } from "./admin-auth.mjs";
 import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { runAIWithRetry } from "./ai-runtime.mjs";
+import { classifyAIWorkerError } from "./ai-error-diagnostics.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
@@ -3187,34 +3188,15 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       // Keep diagnostics useful without logging or returning raw exception
       // messages/stacks that may contain provider responses or user data.
       const rawError = String(error?.message || "");
-      const errorType = error?.name === "AbortError" || /timeout|timed out|zaman aşım/i.test(rawError)
-        ? "timeout"
-        : error?.name === "TypeError"
-          ? "network_or_runtime"
-          : "service_or_runtime";
-      // Log only a fixed, non-sensitive classification. Never log raw provider
-      // messages, URLs, request bodies, tokens, or user content.
-      const errorCode =
-        /AI binding|env\.AI|Workers AI/i.test(rawError) ||
-        failureStage === "research_final_inference" ||
-        failureStage === "normal_final_inference" ||
-        failureStage === "news_claim_verification"
-          ? "AI_SERVICE_ERROR"
-        : /Tavily/i.test(rawError) ? "SEARCH_SERVICE_ERROR"
-        : /Supabase|PostgREST|auth\/v1/i.test(rawError) ? "AUTH_OR_DATABASE_ERROR"
-        : /D1|SQLITE|database|no such table/i.test(rawError) ? "DATABASE_ERROR"
-        : /HTTP (401|403)/i.test(rawError) ? "UPSTREAM_AUTH_ERROR"
-        : /HTTP (429)/i.test(rawError) ? "UPSTREAM_RATE_LIMIT"
-        : /HTTP (5\d\d)/i.test(rawError) ? "UPSTREAM_SERVER_ERROR"
-        : errorType === "timeout" ? "UPSTREAM_TIMEOUT"
-        : errorType === "network_or_runtime" ? "NETWORK_OR_RUNTIME_ERROR"
-        : "UNCLASSIFIED_ERROR";
+      const diagnostics = classifyAIWorkerError(error, failureStage);
+      const { errorType, errorCode, providerStatus } = diagnostics;
       console.error(
         "ALBIDU_WORKER_ERROR",
         JSON.stringify({
           stage: failureStage,
           type: errorType,
           code: errorCode,
+          providerStatus,
           errorName: safeText(error?.name || "Error", 40),
           hasMessage: Boolean(error?.message),
           quotaReservationActive: Boolean(activeQuotaReservation)
