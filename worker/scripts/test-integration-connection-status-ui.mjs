@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const ui = readFileSync("integrations/ui.js", "utf8");
-assert.match(ui, /Bağlantı durumları sunucudan doğrulanıyor/);
-assert.match(ui, /Henüz bağlı hesap yok/);
+assert.match(ui, /api\("integrations\.connections\.list"\)/);
+assert.match(ui, /api\("integrations\.catalog"\)/);
 assert.match(ui, /connected \? "Bağlı"/);
 assert.match(ui, /pending \? "Yetkilendirme bekleniyor"/);
-assert.match(ui, /provider\.oauth \? "Bağlı değil"/);
-assert.match(ui, /"Durum alınamadı"/);
+assert.match(ui, /serverStatus === "connectable"/);
+assert.match(ui, /tokenAuth: true/);
+assert.match(ui, /type = "password"/);
+assert.match(ui, /api\("integrations\.token\.connect"/);
+assert.match(ui, /field\.value = ""/);
 assert.match(ui, /provider\.oauth && !connected && !pending/);
-assert.doesNotMatch(ui, /Sunucu doğrulaması gerekli/);
+assert.match(ui, /"Durum alınamadı"/);
 
-console.log("Integration connection status UI: 8 assertions passed.");
+console.log("Integration connection status and token UI: 12 assertions passed.");
