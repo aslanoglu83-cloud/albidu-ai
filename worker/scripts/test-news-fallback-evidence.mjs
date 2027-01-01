@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { buildNewsFallbackEvidence, extractArticleText } from "../src/news-verification.mjs";
+const day = "2027-01-01";
+const english = "Published: January 1, 2027\n" + "Substantial publisher article text describing the reported event and its context. ".repeat(12);
+const tr = "Yayın tarihi: 1 Ocak 2027\n" + "Bu haber metni yayıncı sayfasından alınmış kapsamlı içeriktir ve olayın ayrıntılarını açıklar. ".repeat(12);
+assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english},day)?.publishedDate,day);
+assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:tr},day)?.publishedDate,day);
+assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english.replace("January 1, 2027","December 31, 2026")},day),null);
+assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:english.replace("Published:","Updated:")},day),null);
+assert.equal(buildNewsFallbackEvidence({url:"https://publisher.example.org/a",rawContent:"Published: January 1, 2027\nshort"},day),null);
+assert.equal(buildNewsFallbackEvidence({url:"http://publisher.example.org/a",rawContent:english},day),null);
+const html='<html><head><meta content="2027-01-01T09:00:00+03:00" property="article:published_time"><title>Example</title></head><body><article><p>'+"A long paragraph about an event and context. ".repeat(8)+'</p><p>'+"A second paragraph with more verified details. ".repeat(8)+'</p></article></body></html>';
+assert.equal(extractArticleText(html).publishedDate,day,"meta attributes in reversed order are parsed");
+console.log("News fallback evidence tests passed");
