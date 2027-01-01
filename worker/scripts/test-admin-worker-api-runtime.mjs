@@ -17,7 +17,8 @@ async function invoke(action, payload = {}, options = {}) {
     SUPABASE_URL: "https://test-project.supabase.co",
     SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
     SUPABASE_SERVICE_ROLE_KEY: options.noServiceKey ? "" : "service-role-test-secret",
-    ADMIN_EMAIL: "admin@example.test"
+    ADMIN_EMAIL: "admin@example.test",
+    INTEGRATION_RATE_LIMITER: { limit: async () => ({ success: !options.rateLimited }) }
   };
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
@@ -104,6 +105,9 @@ try {
   response = await invoke("admin.dashboard", {}, { noServiceKey: true });
   assert.equal(response.status, 503);
   assert.equal((await response.json()).code, "ADMIN_SERVICE_UNAVAILABLE");
+
+  response = await invoke("admin.dashboard", {}, { rateLimited: true });
+  assert.equal(response.status, 429);
 
   console.log("Admin Worker API runtime authorization, data mapping, audit identity, and safe fallback tests passed");
 } finally {
