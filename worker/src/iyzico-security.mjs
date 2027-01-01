@@ -15,6 +15,11 @@ function validateUriPath(uriPath) {
   return uriPath;
 }
 
+function createSecureRandomKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function toHex(bytes) {
   return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -47,16 +52,18 @@ export async function createIyzicoAuthorization({
   if (typeof body !== "string" || body.length > 256_000) {
     throw new TypeError("Invalid request body");
   }
-  requiredString(randomKey, "randomKey", 256);
+  const requestRandomKey = randomKey === undefined
+    ? createSecureRandomKey()
+    : requiredString(randomKey, "randomKey", 256);
 
-  const signature = await hmacSha256Hex(secretKey, randomKey + uriPath + body);
+  const signature = await hmacSha256Hex(secretKey, requestRandomKey + uriPath + body);
   const authorizationPayload =
-    `apiKey:${apiKey}&randomKey:${randomKey}&signature:${signature}`;
+    `apiKey:${apiKey}&randomKey:${requestRandomKey}&signature:${signature}`;
   const encoded = btoa(unescape(encodeURIComponent(authorizationPayload)));
 
   return {
     authorization: `IYZWSv2 ${encoded}`,
-    randomKey,
+    randomKey: requestRandomKey,
     signature
   };
 }
