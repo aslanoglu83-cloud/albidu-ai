@@ -5,7 +5,7 @@ import { extractAIAnswer } from "./model-output.mjs";
 import { runAIWithRetry } from "./ai-runtime.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
-import { buildNewsFollowupQueries, buildNewsSearchQueries, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
+import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
 
 
@@ -1562,6 +1562,7 @@ HAFIZA KULLANIM KURALLARI:
                   topic: isNewsRequest ? "news" : "general",
                   ...(isNewsRequest ? { days: 2 } : {}),
                   max_results: isNewsRequest ? 10 : 20,
+                  ...(isNewsRequest ? { include_raw_content: "markdown" } : {}),
                   include_answer: false
                 })
               },
@@ -1607,7 +1608,8 @@ HAFIZA KULLANIM KURALLARI:
             title: x.title || "Başlıksız sayfa",
             url: x.url || "",
             date: x.published_date || "Belirtilmemiş",
-            content: String(x.content || "").slice(0, 1800)
+            content: String(x.content || "").slice(0, 1800),
+            rawContent: String(x.raw_content || "").slice(0, 9000)
           }));
         })());
 
@@ -1979,22 +1981,40 @@ HAFIZA KULLANIM KURALLARI:
         const newsCandidates = sources.slice(0, 12);
         const fetchedNewsSources = await mapWithConcurrency(newsCandidates, 3, async source => {
           const article = await fetchNewsArticle(source.url);
-          if (!article.ok) { relevanceStats.newsArticleFetchFailed++; return null; }
-          if (!article.publishedDate) { relevanceStats.newsPageDateMissing++; return null; }
-          if (article.publishedDate !== runtimeDateKey) {
-            relevanceStats.newsPageDateMismatch++; return null;
+          if (article.ok && article.publishedDate === runtimeDateKey) {
+            relevanceStats.newsDateIncluded++;
+            relevanceStats.newsContentVerified++;
+            return {
+              ...source, searchSnippet: source.content, content: article.text,
+              url: article.finalUrl || source.url,
+              publisherDomain: article.publisherDomain || getPublisherDomain(source.url),
+              pageTitle: article.title,
+              pagePublishedDate: article.publishedDate,
+              pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi",
+              contentVerified: true,
+              verification: "Yayıncı sayfası HTTPS üzerinden açıldı; içerik ve açık yayın tarihi kontrol edildi."
+            };
           }
+          if (article.ok && article.publishedDate && article.publishedDate !== runtimeDateKey) {
+            relevanceStats.newsPageDateMismatch++;
+            return null;
+          }
+          if (!article.ok) relevanceStats.newsArticleFetchFailed++;
+          else relevanceStats.newsPageDateMissing++;
+          // Fallback uses only Tavily's cleaned publisher-page content, never
+          // its short search snippet, and requires an explicit same-day date.
+          const fallback = buildNewsFallbackEvidence(source, runtimeDateKey);
+          if (!fallback) return null;
           relevanceStats.newsDateIncluded++;
           relevanceStats.newsContentVerified++;
           return {
-            ...source, searchSnippet: source.content, content: article.text,
-            url: article.finalUrl || source.url,
-            publisherDomain: article.publisherDomain || getPublisherDomain(source.url),
-            pageTitle: article.title,
-            pagePublishedDate: article.publishedDate || "Sayfada açık tarih meta verisi bulunamadı",
-            pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi",
+            ...source, searchSnippet: source.content, content: fallback.text,
+            publisherDomain: getPublisherDomain(source.url),
+            pageTitle: source.title,
+            pagePublishedDate: fallback.publishedDate,
+            pageDateEvidence: fallback.dateEvidence,
             contentVerified: true,
-            verification: "Haber sayfası HTTPS üzerinden açıldı, metni çıkarıldı ve yayıncının kendi açık yayın tarihi İstanbul yerel tarihiyle eşleşti."
+            verification: "Tavily'nin yayıncı URL'sinden çıkardığı içerikte açık yayın tarihi bulundu ve İstanbul tarihiyle eşleşti."
           };
         });
         sources = fetchedNewsSources.filter(Boolean);
@@ -2007,7 +2027,7 @@ HAFIZA KULLANIM KURALLARI:
             const followupResponses = await Promise.allSettled(followupQueries.map(query => fetchJson(
               "https://api.tavily.com/search",
               { method: "POST", headers: { Authorization: `Bearer ${env.TAVILY_API_KEY}`, "Content-Type": "application/json" },
-                body: JSON.stringify({ query, search_depth: "advanced", topic: "news", days: 2, max_results: 6, include_answer: false }) },
+                body: JSON.stringify({ query, search_depth: "advanced", topic: "news", days: 2, max_results: 6, include_raw_content: "markdown", include_answer: false }) },
               20000
             )));
             const existingUrls = new Set(sources.map(source => {
@@ -2023,7 +2043,7 @@ HAFIZA KULLANIM KURALLARI:
                 try { const url = new URL(String(item.url || "")); url.hash = ""; for (const key of [...url.searchParams.keys()]) if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref|ref_src)$/i.test(key)) url.searchParams.delete(key); canonical = url.toString().replace(/\/$/, ""); } catch { continue; }
                 if (!canonical || existingUrls.has(canonical)) continue;
                 existingUrls.add(canonical);
-                followupCandidates.push({ type: "İnternet arama sonucu", isAcademic: false, peerReviewVerified: false, verification: "Hedefli olay aramasında bulundu; yayıncı sayfası ayrıca kontrol ediliyor.", title: item.title || "Başlıksız sayfa", url: item.url || "", date: item.published_date || "Belirtilmemiş", content: String(item.content || "").slice(0, 1800) });
+                followupCandidates.push({ type: "İnternet arama sonucu", isAcademic: false, peerReviewVerified: false, verification: "Hedefli olay aramasında bulundu; yayıncı sayfası ayrıca kontrol ediliyor.", title: item.title || "Başlıksız sayfa", url: item.url || "", date: item.published_date || "Belirtilmemiş", content: String(item.content || "").slice(0, 1800), rawContent: String(item.raw_content || "").slice(0, 9000) });
               }
             }
             const verifiedFollowups = await mapWithConcurrency(followupCandidates.slice(0, 12), 3, async source => {
@@ -2031,11 +2051,16 @@ HAFIZA KULLANIM KURALLARI:
               if (!searchDate) relevanceStats.newsDateMissing++;
               else if (searchDate !== runtimeDateKey) relevanceStats.newsDateOutsideDay++;
               const article = await fetchNewsArticle(source.url);
-              if (!article.ok) { relevanceStats.newsArticleFetchFailed++; return null; }
-              if (!article.publishedDate) { relevanceStats.newsPageDateMissing++; return null; }
-              if (article.publishedDate !== runtimeDateKey) { relevanceStats.newsPageDateMismatch++; return null; }
-              relevanceStats.newsFollowupPagesVerified++; relevanceStats.newsDateIncluded++; relevanceStats.newsContentVerified++;
-              return { ...source, searchSnippet: source.content, content: article.text, url: article.finalUrl || source.url, publisherDomain: article.publisherDomain || getPublisherDomain(source.url), pageTitle: article.title, pagePublishedDate: article.publishedDate, pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi", contentVerified: true, verification: "Hedefli arama sonucu; HTTPS yayıncı sayfası açıldı, içerik çıkarıldı ve açık yayın tarihi İstanbul yerel tarihiyle eşleşti." };
+              if (article.ok && article.publishedDate === runtimeDateKey) {
+                relevanceStats.newsFollowupPagesVerified++; relevanceStats.newsDateIncluded++; relevanceStats.newsContentVerified++;
+                return { ...source, searchSnippet: source.content, content: article.text, url: article.finalUrl || source.url, publisherDomain: article.publisherDomain || getPublisherDomain(source.url), pageTitle: article.title, pagePublishedDate: article.publishedDate, pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi", contentVerified: true, verification: "Hedefli arama sonucu; HTTPS yayıncı sayfası açıldı, içerik ve yayın tarihi kontrol edildi." };
+              }
+              if (article.ok && article.publishedDate && article.publishedDate !== runtimeDateKey) { relevanceStats.newsPageDateMismatch++; return null; }
+              if (!article.ok) relevanceStats.newsArticleFetchFailed++; else relevanceStats.newsPageDateMissing++;
+              const fallback = buildNewsFallbackEvidence(source, runtimeDateKey);
+              if (!fallback) return null;
+              relevanceStats.newsDateIncluded++; relevanceStats.newsContentVerified++;
+              return { ...source, searchSnippet: source.content, content: fallback.text, publisherDomain: getPublisherDomain(source.url), pageTitle: source.title, pagePublishedDate: fallback.publishedDate, pageDateEvidence: fallback.dateEvidence, contentVerified: true, verification: "Tavily'nin yayıncı URL'sinden çıkardığı içerikte açık yayın tarihi bulundu ve İstanbul tarihiyle eşleşti." };
             });
             sources = sources.concat(verifiedFollowups.filter(Boolean));
           }
