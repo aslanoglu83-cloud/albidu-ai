@@ -202,7 +202,7 @@ export default {
     // Bu yardımcı aynı Worker kapsamındadır; tanımsız fonksiyon hatasını önler.
     const isBiomedicalQuery = value =>
       /\b(cancer|tumou?r|oncolog|clinical|patient|disease|diagnos|treatment|therapy|medicine|medical|health|biomedical|genom|protein|gene|cell|virus|bacteria|infection|vaccine|drug|pharmac|cardio|neurolog|diabetes|alzheimer|covid|pubmed|biyomed|kanser|tibbi|tıbbi|hastalik|hastalık|tedavi|ilac|ilaç|asi|aşı|gen|hucre|hücre)\b/i.test(normalize(value));
-      /\\b(cancer|tumou?r|oncolog|clinical|patient|disease|diagnos|treatment|therapy|medicine|medical|health|biomedical|genom|protein|gene|cell|virus|bacteria|infection|vaccine|drug|pharmac|cardio|neurolog|diabetes|alzheimer|covid|pubmed|biyomed|kanser|tibbi|tıbbi|hastalik|hastalık|tedavi|ilac|ilaç|asi|aşı|gen|hucre|hücre)\\b/i.test(normalize(value));
+
 
     const normalizeDoi = value =>
       String(value || "")
