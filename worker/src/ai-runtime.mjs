@@ -141,7 +141,8 @@ export async function runAIWithResearchFallback(ai, model, input, options = {}) 
         primaryError.researchFallback = {
           providerStatus: Number(fallbackError?.status || fallbackError?.statusCode || 0) || (statusMatch ? Number(statusMatch[1]) : null),
           providerInternalCode: fallbackInternalCode,
-          errorName: String(fallbackError?.name || fallbackError?.constructor?.name || "Error").slice(0, 40),\n          errorShape: safeErrorShape(fallbackError)
+          errorName: String(fallbackError?.name || fallbackError?.constructor?.name || "Error").slice(0, 40),
+          errorShape: safeErrorShape(fallbackError)
         };
       }
       throw primaryError;
