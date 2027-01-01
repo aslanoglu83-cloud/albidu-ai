@@ -1516,7 +1516,26 @@ HAFIZA KULLANIM KURALLARI:
         newsFallbackDateLabelMissing: 0,
         newsFallbackDateUnparseable: 0,
         newsFallbackDateMismatch: 0,
-        newsFallbackUnsafeUrl: 0
+        newsFallbackUnsafeUrl: 0,
+        newsFetchFailureReasons: {}
+      };
+
+      const recordNewsFetchFailure = reason => {
+        const value = String(reason || "unknown");
+        const category = /^http_\d{3}$/.test(value)
+          ? (value === "http_403" || value === "http_429" ? value : "http_other")
+          : ({
+              timeout: "timeout",
+              non_html_content: "non_html_content",
+              insufficient_article_text: "insufficient_article_text",
+              article_too_large: "article_too_large",
+              redirect_limit_or_missing_location: "redirect_failure",
+              unsafe_redirect: "unsafe_redirect",
+              unsafe_or_unsupported_url: "unsafe_or_unsupported_url",
+              fetch_or_parse_error: "network_or_parse_error"
+            })[value] || "other";
+        relevanceStats.newsFetchFailureReasons[category] =
+          (relevanceStats.newsFetchFailureReasons[category] || 0) + 1;
       };
 
       const buildSearchQuery = value => {
@@ -2003,9 +2022,9 @@ HAFIZA KULLANIM KURALLARI:
         relevanceStats.newsFallbackEligibleCandidates = prioritizedNewsCandidates.filter(
           source => !getNewsFallbackRejectionReason(source, runtimeDateKey)
         ).length;
-        const newsCandidates = prioritizedNewsCandidates.slice(0, 12);
+        const newsCandidates = prioritizedNewsCandidates.slice(0, 24);
         relevanceStats.newsCandidatesExamined = newsCandidates.length;
-        const fetchedNewsSources = await mapWithConcurrency(newsCandidates, 3, async source => {
+        const fetchedNewsSources = await mapWithConcurrency(newsCandidates, 6, async source => {
           const article = await fetchNewsArticle(source.url);
           if (article.ok && article.publishedDate === runtimeDateKey) {
             relevanceStats.newsDateIncluded++;
@@ -2025,8 +2044,10 @@ HAFIZA KULLANIM KURALLARI:
             relevanceStats.newsPageDateMismatch++;
             return null;
           }
-          if (!article.ok) relevanceStats.newsArticleFetchFailed++;
-          else relevanceStats.newsPageDateMissing++;
+          if (!article.ok) {
+            relevanceStats.newsArticleFetchFailed++;
+            recordNewsFetchFailure(article.reason);
+          } else relevanceStats.newsPageDateMissing++;
           // Fallback uses only Tavily's cleaned publisher-page content, never
           // its short search snippet, and requires an explicit same-day date.
           const fallbackReason = getNewsFallbackRejectionReason(source, runtimeDateKey);
@@ -2094,7 +2115,10 @@ HAFIZA KULLANIM KURALLARI:
                 return { ...source, searchSnippet: source.content, content: article.text, url: article.finalUrl || source.url, publisherDomain: article.publisherDomain || getPublisherDomain(source.url), pageTitle: article.title, pagePublishedDate: article.publishedDate, pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi", contentVerified: true, verification: "Hedefli arama sonucu; HTTPS yayıncı sayfası açıldı, içerik ve yayın tarihi kontrol edildi." };
               }
               if (article.ok && article.publishedDate && article.publishedDate !== runtimeDateKey) { relevanceStats.newsPageDateMismatch++; return null; }
-              if (!article.ok) relevanceStats.newsArticleFetchFailed++; else relevanceStats.newsPageDateMissing++;
+              if (!article.ok) {
+                relevanceStats.newsArticleFetchFailed++;
+                recordNewsFetchFailure(article.reason);
+              } else relevanceStats.newsPageDateMissing++;
               const fallbackReason = getNewsFallbackRejectionReason(source, runtimeDateKey);
               if (fallbackReason) {
                 const key = ({
@@ -2590,6 +2614,7 @@ Kurallar:
               `Arama sağlayıcısı tarihi bugünün İstanbul tarihinden farklı: ${relevanceStats.newsDateOutsideDay}`,
               `Haber tarihi referansı: ${runtimeDateKey} (Europe/Istanbul)`,
               `Haber sayfası açma başarısız: ${relevanceStats.newsArticleFetchFailed}`,
+              `Haber sayfası hata dağılımı: ${Object.entries(relevanceStats.newsFetchFailureReasons).map(([key, count]) => `${key}=${count}`).join(", ") || "Yok"}`,
               `Sayfa tarihi bugünün tarihiyle uyuşmayan: ${relevanceStats.newsPageDateMismatch}`,
               `Yayıncı sayfasında tarih meta verisi bulunmayan: ${relevanceStats.newsPageDateMissing}`,
               `İncelenen haber adayı: ${relevanceStats.newsCandidatesExamined}`,
