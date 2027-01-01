@@ -586,6 +586,153 @@ export default {
         "Content-Type": "application/json"
       };
 
+      // Yönetim API'si: yönetici kimliği kullanıcı JWT'sinden doğrulanır;
+      // ayrıcalıklı anahtar yalnızca sunucu tarafında ve bu dar kapsamlı yolda kullanılır.
+      if (String(body.action || "").startsWith("admin.")) {
+        if (!isAdmin) return json({ error: "Bu işlem yalnızca yönetici hesabına açıktır." }, 403);
+        const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!serviceKey) return json({ error: "Yönetim servisi henüz güvenli biçimde yapılandırılmadı.", code: "ADMIN_SERVICE_UNAVAILABLE" }, 503);
+        const adminHeaders = {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json"
+        };
+        const adminFetch = async (table, query, options = {}) => {
+          const url = new URL(`${env.SUPABASE_URL}/rest/v1/${table}`);
+          for (const [key, value] of Object.entries(query || {})) url.searchParams.set(key, String(value));
+          const response = await fetch(url, {
+            ...options,
+            headers: { ...adminHeaders, ...(options.headers || {}) },
+            signal: AbortSignal.timeout(15000)
+          });
+          const raw = await response.text();
+          if (!response.ok) {
+            console.error("ADMIN_DATA_REQUEST_FAILED", table, response.status);
+            throw new Error("Yönetim verisi alınamadı.");
+          }
+          let parsed = null;
+          try { parsed = raw ? JSON.parse(raw) : null; } catch { throw new Error("Yönetim servisi geçersiz yanıt verdi."); }
+          return { data: parsed, count: Number((response.headers.get("content-range") || "").split("/")[1]) || 0 };
+        };
+        const writeAdminAudit = async (action, targetId = null, metadata = {}) => {
+          const response = await fetch(`${env.SUPABASE_URL}/rest/v1/admin_audit_logs`, {
+            method: "POST",
+            headers: { ...adminHeaders, Prefer: "return=minimal" },
+            body: JSON.stringify({
+              admin_user_id: authenticatedUser.id,
+              action,
+              target_id: targetId,
+              metadata
+            }),
+            signal: AbortSignal.timeout(12000)
+          });
+          if (!response.ok) {
+            console.error("ADMIN_AUDIT_WRITE_FAILED", response.status);
+            throw new Error("Yönetici denetim kaydı yazılamadı; işlem tamamlanmadı.");
+          }
+        };
+        try {
+          const adminAction = String(body.action);
+          if (adminAction === "admin.dashboard") {
+            const [users, active, conversations] = await Promise.all([
+              adminFetch("profiles", { select: "id", limit: "1" }, { method: "HEAD", headers: { Prefer: "count=exact" } }),
+              adminFetch("profiles", { select: "id", last_sign_in_at: `gte.${new Date(Date.now() - 86400000).toISOString()}`, limit: "1" }, { method: "HEAD", headers: { Prefer: "count=exact" } }),
+              adminFetch("conversations", { select: "id", limit: "1" }, { method: "HEAD", headers: { Prefer: "count=exact" } })
+            ]);
+            let totalMessages = 0;
+            let offset = 0;
+            const pageSize = 500;
+            while (true) {
+              const page = await adminFetch("conversations", { select: "messages", order: "created_at.asc", limit: String(pageSize), offset: String(offset) });
+              const rows = Array.isArray(page.data) ? page.data : [];
+              totalMessages += rows.reduce((sum, row) => sum + (Array.isArray(row.messages) ? row.messages.length : 0), 0);
+              offset += rows.length;
+              if (rows.length < pageSize) break;
+              if (offset >= 100000) throw new Error("İstatistik taraması güvenli sınırı aştı.");
+            }
+            return json({ data: {
+              total_users: users.count,
+              active_users_24h: active.count,
+              total_conversations: conversations.count,
+              total_messages: totalMessages
+            }});
+          }
+          if (adminAction === "admin.users") {
+            const limit = Math.max(1, Math.min(100, Number(body.limit) || 20));
+            const offset = Math.max(0, Math.min(100000, Number(body.offset) || 0));
+            const users = await adminFetch("profiles", { select: "id,email,created_at,last_sign_in_at", order: "created_at.desc", limit: String(limit), offset: String(offset) });
+            const rows = Array.isArray(users.data) ? users.data : [];
+            if (!rows.length) return json({ data: [] });
+            const ids = rows.map(user => user.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
+            const convo = await adminFetch("conversations", { select: "user_id,messages", user_id: `in.(${ids.join(",")})`, limit: "10000" });
+            const counts = new Map(ids.map(id => [id, { conversations: 0, messages: 0 }]));
+            for (const item of Array.isArray(convo.data) ? convo.data : []) {
+              const count = counts.get(item.user_id);
+              if (count) {
+                count.conversations++;
+                count.messages += Array.isArray(item.messages) ? item.messages.length : 0;
+              }
+            }
+            return json({ data: rows.map(user => ({
+              user_id: user.id,
+              email: user.email,
+              registered_at: user.created_at,
+              last_sign_in_at: user.last_sign_in_at,
+              conversation_count: counts.get(user.id)?.conversations || 0,
+              message_count: counts.get(user.id)?.messages || 0
+            })) });
+          }
+          if (adminAction === "admin.conversations") {
+            const limit = Math.max(1, Math.min(100, Number(body.limit) || 20));
+            const offset = Math.max(0, Math.min(100000, Number(body.offset) || 0));
+            const result = await adminFetch("conversations", { select: "id,user_id,title,messages,created_at,updated_at", order: "updated_at.desc", limit: String(limit), offset: String(offset) });
+            const rows = Array.isArray(result.data) ? result.data : [];
+            const ids = [...new Set(rows.map(row => row.user_id).filter(id => /^[0-9a-f-]{36}$/i.test(id)))];
+            let profiles = [];
+            if (ids.length) {
+              const profileResult = await adminFetch("profiles", { select: "id,email", id: `in.(${ids.join(",")})`, limit: String(ids.length) });
+              profiles = Array.isArray(profileResult.data) ? profileResult.data : [];
+            }
+            const emails = new Map(profiles.map(profile => [profile.id, profile.email]));
+            await writeAdminAudit("list_conversations", null, { limit, offset });
+            return json({ data: rows.map(row => ({
+              conversation_id: row.id,
+              user_id: row.user_id,
+              user_email: emails.get(row.user_id) || null,
+              title: row.title,
+              message_count: Array.isArray(row.messages) ? row.messages.length : 0,
+              created_at: row.created_at,
+              updated_at: row.updated_at
+            })) });
+          }
+          if (adminAction === "admin.conversation") {
+            const conversationId = String(body.conversation_id || "");
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) {
+              return json({ error: "Geçersiz konuşma kimliği." }, 400);
+            }
+            const result = await adminFetch("conversations", { select: "id,user_id,title,messages,created_at,updated_at", id: `eq.${conversationId}`, limit: "1" });
+            const conversation = Array.isArray(result.data) ? result.data[0] : null;
+            if (!conversation) return json({ error: "Konuşma bulunamadı." }, 404);
+            const profile = await adminFetch("profiles", { select: "email", id: `eq.${conversation.user_id}`, limit: "1" });
+            const userEmail = Array.isArray(profile.data) ? profile.data[0]?.email || null : null;
+            await writeAdminAudit("view_conversation", conversationId, {});
+            return json({ data: {
+              id: conversation.id,
+              user_id: conversation.user_id,
+              user_email: userEmail,
+              title: conversation.title,
+              messages: conversation.messages,
+              created_at: conversation.created_at,
+              updated_at: conversation.updated_at
+            }});
+          }
+          return json({ error: "Bilinmeyen yönetim işlemi." }, 400);
+        } catch (error) {
+          console.error("ADMIN_API_ERROR", adminAction, error?.message || "unknown");
+          return json({ error: error?.message || "Yönetim işlemi tamamlanamadı." }, 500);
+        }
+      }
+
       if (body.action === "payments.iyzico.initialize") {
         return handleIyzicoInitialize({ body, env, user: authenticatedUser, request });
       }
