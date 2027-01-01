@@ -33,7 +33,7 @@ export default {
     const requestUrl = new URL(request.url);
     const cors = {
       "Access-Control-Allow-Origin": "https://aslanoglu83-cloud.github.io",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin"
@@ -492,7 +492,17 @@ export default {
 
     // Public, non-sensitive health probe for uptime monitoring.
     if (requestUrl.pathname === "/health") {
-      if (request.method !== "GET") return json({ error: "GET yöntemi gerekli." }, 405);
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ error: "GET yöntemi gerekli." }), {
+          status: 405,
+          headers: {
+            ...cors,
+            "Allow": "GET",
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
       return json({ ok: true, service: "albidu-ai-api", status: "healthy" });
     }
 
