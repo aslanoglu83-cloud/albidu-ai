@@ -221,6 +221,25 @@ function safeFailureReason(error) {
   return ["article_too_large"].includes(message) ? message : "fetch_or_parse_error";
 }
 
+function articleTokenSet(value) {
+  return new Set(String(value || "")
+    .toLocaleLowerCase("en-US")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(/\s+/)
+    .filter(token => token.length > 2));
+}
+
+function isNearDuplicateArticle(left, right) {
+  const a = articleTokenSet(left);
+  const b = articleTokenSet(right);
+  if (a.size < 45 || b.size < 45) return false;
+  let intersection = 0;
+  for (const token of a) if (b.has(token)) intersection++;
+  const union = a.size + b.size - intersection;
+  return union > 0 && intersection / union >= 0.88;
+}
+
 export function validateNewsAnswer(answer, sources) {
   const lines = String(answer || "").split(/\r?\n/);
   const starts = [];
@@ -239,13 +258,19 @@ export function validateNewsAnswer(answer, sources) {
     const citationIds = [...new Set([...block.matchAll(/\[(\d+)\]/g)].map(match => Number(match[1])))];
     const citedSources = citationIds.map(id => ({ id, source: sources[id - 1] }))
       .filter(entry => entry.source?.contentVerified === true && entry.source?.publisherDomain);
-    const domains = [...new Set(citedSources.map(entry => entry.source.publisherDomain))];
+    const independentSources = [];
+    for (const entry of citedSources) {
+      const duplicateDomain = independentSources.some(existing => existing.source.publisherDomain === entry.source.publisherDomain);
+      const syndicatedCopy = independentSources.some(existing => isNearDuplicateArticle(existing.source.content, entry.source.content));
+      if (!duplicateDomain && !syndicatedCopy) independentSources.push(entry);
+    }
+    const domains = [...new Set(independentSources.map(entry => entry.source.publisherDomain))];
     const item = {
       id: index + 1,
       text: block.slice(0, 1200),
       citationIds,
       publishers: domains,
-      evidence: citedSources.map(entry => ({
+      evidence: independentSources.map(entry => ({
         id: entry.id,
         publisherDomain: entry.source.publisherDomain,
         title: String(entry.source.title || "").slice(0, 250),
