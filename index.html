@@ -387,6 +387,8 @@ button{cursor:pointer;color:inherit}
   background:#08162d;color:white;border:1px solid #30496d;
   border-radius:9px;padding:9px
 }
+.settings-upgrade-btn{border:1px solid #b8a7ff;border-radius:10px;padding:10px 14px;background:linear-gradient(120deg,#7669ed,#459be5);color:#fff;font-weight:750;white-space:nowrap}
+.settings-upgrade-btn:hover{filter:brightness(1.1)}
 .settings-savebar{
   padding:12px 22px;border-top:1px solid var(--line);
   display:flex;justify-content:space-between;align-items:center;
@@ -655,6 +657,10 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
       <div class="setting-row">
         <div class="setting-copy"><strong>Hesap e-postası</strong></div>
         <div class="setting-control" id="accountEmail">—</div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><strong>AlBiDu Prime</strong><small>Daha fazla özellik ve kullanım için üyelik planlarını incele.</small></div>
+        <div class="setting-control"><button class="settings-upgrade-btn" type="button" data-action="upgrade">★ Planını yükselt</button></div>
       </div>
     </div>
     <footer class="settings-savebar">
