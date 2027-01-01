@@ -2372,7 +2372,24 @@ async function callAdminApi(action, payload = {}) {
   let result;
   try { result = await response.json(); }
   catch { throw new Error("Yönetim servisi geçersiz yanıt verdi."); }
-  if (!response.ok) throw new Error(result?.error || "Yönetim isteği başarısız.");
+  if (!response.ok) {
+    // Service-role secret yapılandırılana kadar mevcut paneli çalışır tut.
+    // Bu geçici geri dönüş kaldırılmadan authenticated RPC izinleri kapatılmaz.
+    if (result?.code === "ADMIN_SERVICE_UNAVAILABLE") {
+      const legacy = {
+        "admin.dashboard": () => supabaseClient.rpc("admin_dashboard_stats"),
+        "admin.users": () => supabaseClient.rpc("admin_list_users", {p_limit:payload.limit || 20,p_offset:payload.offset || 0}),
+        "admin.conversations": () => supabaseClient.rpc("admin_list_conversations", {p_limit:payload.limit || 20,p_offset:payload.offset || 0}),
+        "admin.conversation": () => supabaseClient.rpc("admin_get_conversation", {p_conversation_id:payload.conversation_id})
+      }[action];
+      if (legacy) {
+        const {data,error} = await legacy();
+        if (error) throw new Error(error.message || "Yönetim verisi alınamadı.");
+        return data;
+      }
+    }
+    throw new Error(result?.error || "Yönetim isteği başarısız.");
+  }
   return result?.data;
 }
 
