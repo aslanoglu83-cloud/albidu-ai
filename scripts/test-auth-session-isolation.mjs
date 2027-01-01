@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
-const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 assert.match(html, /let authSessionGeneration = 0;/, "session generation guard must exist");
 assert.match(html, /if \(identityChanged\) \{[\s\S]*?authSessionGeneration \+= 1;[\s\S]*?clearTimeout\(conversationSaveTimer\)/, "identity changes must invalidate pending conversation timers");
