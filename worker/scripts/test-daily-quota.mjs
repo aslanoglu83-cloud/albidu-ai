@@ -13,11 +13,11 @@ class FakeD1{
  prepare(sql){return{sql,bind:(...a)=>({
   first:async()=>{
    if(sql.includes("INSERT INTO usage_events")){
-    const[id,u,d,n,u2,d2,c,l]=a;
-    const used=[...this.rows.values()].filter(x=>x.userId===u2&&x.date===d2&&(x.status==="charged"||(x.status==="reserved"&&x.createdAt>=c))).length;
-    if(used>=l)return null;this.rows.set(id,{id,userId:u,date:d,status:"reserved",createdAt:n});return{id};
+    const[id,u,d,type,n,u2,d2,type2,c,l]=a;
+    const used=[...this.rows.values()].filter(x=>x.userId===u2&&x.date===d2&&x.usageType===type2&&(x.status==="charged"||(x.status==="reserved"&&x.createdAt>=c))).length;
+    if(used>=l)return null;this.rows.set(id,{id,userId:u,date:d,usageType:type,status:"reserved",createdAt:n});return{id};
    }
-   if(sql.includes("SELECT COUNT(*) AS used")){const[u,d,c]=a;return{used:[...this.rows.values()].filter(x=>x.userId===u&&x.date===d&&(x.status==="charged"||(x.status==="reserved"&&x.createdAt>=c))).length};}
+   if(sql.includes("SELECT COUNT(*) AS used")){const[u,d,type,c]=a;return{used:[...this.rows.values()].filter(x=>x.userId===u&&x.date===d&&x.usageType===type&&(x.status==="charged"||(x.status==="reserved"&&x.createdAt>=c))).length};}
    throw Error("Unexpected query");
   },
   run:async()=>{
@@ -38,6 +38,10 @@ const d=await reserveDailyUsage(db,{...base,reservationId:"d"});assert.equal(d.a
 const other=await reserveDailyUsage(db,{...base,userId:"u2",reservationId:"other"});assert.equal(other.allowed,true);
 const tomorrow=await reserveDailyUsage(db,{...base,now:Date.UTC(2027,0,2,12),reservationId:"tomorrow"});assert.equal(tomorrow.allowed,true);
 await assert.rejects(()=>reserveDailyUsage(db,{...base,timeZone:"Not/A_Timezone",reservationId:"bad"}));
+const imageA=await reserveDailyUsage(db,{...base,usageType:"image",limit:1,reservationId:"image-a"});assert.equal(imageA.allowed,true);assert.equal(imageA.used,1);
+const imageB=await reserveDailyUsage(db,{...base,usageType:"image",limit:1,reservationId:"image-b"});assert.equal(imageB.allowed,false);assert.equal(imageB.used,1);
+const chatAfterImage=await reserveDailyUsage(db,{...base,usageType:"chat",limit:3,reservationId:"chat-after-image"});assert.equal(chatAfterImage.allowed,true);
+await assert.rejects(()=>reserveDailyUsage(db,{...base,usageType:"video",reservationId:"bad-type"}));
 const src=readFileSync(new URL("../src/daily-quota.mjs",import.meta.url),"utf8");
 assert.match(src,/INSERT INTO usage_events[\s\S]*?RETURNING id/);assert.match(src,/created_at >= \?/);
-console.log("Daily free quota and lazy D1 schema: 14 assertions passed.");
+console.log("Daily chat/image quota reservations and lazy D1 schema: assertions passed.");
