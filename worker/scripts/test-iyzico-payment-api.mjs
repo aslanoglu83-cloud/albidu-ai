@@ -212,4 +212,5 @@ try {
 } finally {
   globalThis.fetch = originalWebhookFetch;
 }
-\nconsole.log("iyzico payment API guard, callback and webhook tests passed");
+
+console.log("iyzico payment API guard, callback and webhook tests passed");
