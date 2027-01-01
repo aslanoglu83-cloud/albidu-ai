@@ -2490,7 +2490,7 @@ Kurallar:
             `Belirsiz kaynak (tüm servis havuzu): ${relevanceStats.uncertain}`,
             `Tarih filtresi nedeniyle elenen: ${relevanceStats.dateExcluded}`,
             ...(isNewsRequest ? [
-              `Çalıştırılan haber arama sorgusu: ${relevanceStats.newsSearchQueries}`,
+              `Çalıştırılan haber arama sorgusu: ${relevanceStats.newsSearchQueries}`,\n              `Hedefli olay arama sorgusu: ${relevanceStats.newsFollowupQueries}`,\n              `Hedefli arama ham sonucu: ${relevanceStats.newsFollowupResults}`,\n              `Hedefli aramadan doğrulanan yayıncı sayfası: ${relevanceStats.newsFollowupPagesVerified}`,
               `Arama sağlayıcısından alınan ham sonuç: ${relevanceStats.newsSearchResults}`,
               `Tekilleştirilmiş haber adayı: ${relevanceStats.newsUniqueCandidates}`,
               `Bugünün tarihiyle eşleşen haber sonucu: ${relevanceStats.newsDateIncluded}`,
