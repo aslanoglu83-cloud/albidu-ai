@@ -17,7 +17,7 @@ const recovered = await runAIWithResearchFallback({
   }
 }, "@cf/openai/gpt-oss-20b", {
   messages, max_tokens: 4000, reasoning_effort: "low", stream: false
-}, { primaryAttempts: 1, fallbackAttempts: 1, sleep: async () => {} });
+}, { primaryAttempts: 2, fallbackAttempts: 1, sleep: async () => {} });
 
 assert.equal(recovered.response, "verified answer");
 assert.equal(calls.length, 3);
