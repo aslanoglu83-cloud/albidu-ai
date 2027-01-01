@@ -1,6 +1,7 @@
 import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
 import { isAdminUser } from "./admin-auth.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
+import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 
 
 // ============================================================
@@ -479,6 +480,9 @@ export default {
       return json({ error: "POST yöntemi gerekli." }, 405);
     }
 
+    let activeQuotaReservation = null;
+    let quotaUserId = null;
+
     try {
       // --------------------------------------------------------
       // 1. SUPABASE KİMLİK DOĞRULAMA
@@ -562,6 +566,49 @@ export default {
         });
       }
 
+      const reserveQuestionQuota = async () => {
+        if (isAdmin) return null;
+        if (!env.DB || typeof env.DB.prepare !== "function") {
+          return json({ error: "Kullanım kotası doğrulanamadı. Lütfen daha sonra tekrar deneyin.", code: "QUOTA_SERVICE_UNAVAILABLE" }, 503);
+        }
+        let reservation;
+        try {
+          reservation = await reserveDailyUsage(env.DB, {
+            userId: authenticatedUser.id,
+            timeZone: safeText(body.timezone || "Europe/Istanbul", 80),
+            limit: 10
+          });
+        } catch {
+          console.error("DAILY_QUOTA_RESERVATION_ERROR");
+          return json({ error: "Günlük kullanım kotası şu anda doğrulanamıyor. İsteğiniz güvenlik nedeniyle işleme alınmadı.", code: "QUOTA_SERVICE_UNAVAILABLE" }, 503);
+        }
+        if (!reservation.allowed) {
+          return json({
+            error: "Günlük ücretsiz 10 soru hakkınız doldu. Yeni hak, yerel takvim gününüz yenilendiğinde açılacak.",
+            code: "DAILY_QUOTA_REACHED",
+            used: reservation.used,
+            limit: reservation.limit,
+            date: reservation.date
+          }, 429);
+        }
+        activeQuotaReservation = reservation.id;
+        quotaUserId = authenticatedUser.id;
+        return null;
+      };
+      const commitQuestionQuota = async () => {
+        if (!activeQuotaReservation) return;
+        await commitDailyUsage(env.DB, { id: activeQuotaReservation, userId: quotaUserId });
+        activeQuotaReservation = null;
+        quotaUserId = null;
+      };
+      const releaseQuestionQuota = async () => {
+        if (!activeQuotaReservation || !env.DB) return;
+        const id = activeQuotaReservation, userId = quotaUserId;
+        activeQuotaReservation = null; quotaUserId = null;
+        try { await releaseDailyUsage(env.DB, { id, userId }); }
+        catch { console.error("DAILY_QUOTA_RELEASE_ERROR"); }
+      };
+
       // --------------------------------------------------------
       // 3. GÖREV / HATIRLATMA DOĞAL DİL API
       // --------------------------------------------------------
@@ -585,6 +632,8 @@ export default {
         if (!rawIntent) {
           return json({ error: "Hatırlatma veya görev metni boş." }, 400);
         }
+        const quotaError = await reserveQuestionQuota();
+        if (quotaError) return quotaError;
 
         const now = new Date();
         const extractionPrompt = `
@@ -640,13 +689,15 @@ Kurallar:
           });
           parsed = parseModelJson(extractAIAnswer(modelResult));
         } catch (error) {
+          await releaseQuestionQuota();
           console.error("TASK_INTENT_PARSE_ERROR", String(error?.message || error));
           return json({ error: "Görev tarihi güvenilir biçimde çözümlenemedi. Lütfen tarihi açıkça yaz." }, 502);
         }
-
         if (!parsed || typeof parsed !== "object") {
+          await releaseQuestionQuota();
           return json({ error: "Görev ayrıştırma yanıtı okunamadı. Tarihi açıkça yazar mısın?" }, 422);
         }
+        await commitQuestionQuota();
 
         if (parsed.needs_clarification === true) {
           return json({
@@ -978,6 +1029,8 @@ Kurallar:
           error: "Mesaj boş veya çok uzun."
         }, 400);
       }
+      const quotaError = await reserveQuestionQuota();
+      if (quotaError) return quotaError;
 
       // Araştırma ve hafıza çıkarımı yalnızca kullanıcının asıl
       // mesajına dayanır; eklenen dosya/metin bağlamı niyet sayılmaz.
@@ -2392,6 +2445,9 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
             "AI_EMPTY_RESPONSE",
             JSON.stringify(describeAIResultShape(result))
           );
+          await releaseQuestionQuota();
+        } else {
+          await commitQuestionQuota();
         }
 
         const invalidCitations = [];
@@ -2550,12 +2606,18 @@ Türkçe, açık ve teknik yaz. Aynı sorunu birden fazla bulgu olarak tekrar et
       const answer = extractAIAnswer(modelResult);
       if (!answer) {
         console.error("AI_EMPTY_RESPONSE", JSON.stringify(describeAIResultShape(modelResult)));
+        await releaseQuestionQuota();
         return sse("AlBiDu AI yanıt üretemedi. Lütfen tekrar deneyin.");
       }
-
+      await commitQuestionQuota();
       return sse(answer);
 
     } catch (error) {
+      if (activeQuotaReservation && env.DB) {
+        try {
+          await releaseDailyUsage(env.DB, { id: activeQuotaReservation, userId: quotaUserId });
+        } catch { console.error("DAILY_QUOTA_RELEASE_ERROR"); }
+      }
       // Keep diagnostics useful without logging or returning raw exception
       // messages/stacks that may contain provider responses or user data.
       const errorType = error?.name === "AbortError"
