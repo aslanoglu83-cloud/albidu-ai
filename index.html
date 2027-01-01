@@ -1696,7 +1696,7 @@ async function sendMessage() {
         body:JSON.stringify({
           action:"task.create_from_text",
           text:prompt,
-          timezone:"Europe/Istanbul"
+          timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul"
         })
       });
 
@@ -1763,7 +1763,8 @@ async function sendMessage() {
         taskType:chatTaskType,
         sourceContext,
         history:previousHistory,
-        memory:personalContext
+        memory:personalContext,
+          timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Istanbul"
       })
     });
 

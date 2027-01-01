@@ -7,6 +7,7 @@ on:
       - "worker/**"
       - "integrations/**"
       - "wrangler.toml"
+      - "migrations/**"
       - ".github/workflows/deploy-worker.yml"
       - ".github/workflows/quality.yml"
   workflow_dispatch:
@@ -38,7 +39,9 @@ jobs:
         run: test -f worker/src/index.js
 
       - name: Check Worker JavaScript syntax
-        run: node --check worker/src/index.js
+        run: |
+          node --check worker/src/index.js
+          node --check worker/src/daily-quota.mjs
 
       - name: Run integration regression tests
         run: |
@@ -46,6 +49,7 @@ jobs:
           node worker/scripts/test-integration-connection-status-ui.mjs
           node worker/scripts/test-integration-token-connect.mjs
           node worker/scripts/test-no-redirect-fetch.mjs
+          node worker/scripts/test-daily-quota.mjs
 
   deploy:
     name: Deploy validated commit to Production
@@ -69,6 +73,11 @@ jobs:
             exit 1
           fi
           echo "Cloudflare deployment credential is present."
+
+      - name: Apply D1 migrations to production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 d1 migrations apply albidu-ai-db --remote --config wrangler.toml
 
       - name: Deploy to Cloudflare Workers
         env:

@@ -23,6 +23,7 @@ binding = "AI"
 
 [[d1_databases]]
 binding = "DB"
+migrations_dir = "migrations"
 database_name = "albidu-ai-db"
 database_id = "a27e1a16-294f-4206-9470-0a83c6cc71e4"
 
