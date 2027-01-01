@@ -45,6 +45,76 @@
     return payload;
   }
 
+  // Expose a narrowly scoped, read-only GitHub bridge for chat requests.
+  // All provider calls still pass through the authenticated Worker gateway.
+  window.albiduReadGitHubFileForChat = async function (promptText) {
+    const prompt = String(promptText || "");
+    const pathMatch = prompt.match(/(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.(?:mjs|cjs|js|ts|tsx|jsx|json|md|yml|yaml|html|css|sql|py|go|rs)\b/i);
+    if (!pathMatch) return null;
+    const filePath = pathMatch[0].replace(/^\/+|\/+$/g, "");
+    if (filePath.split("/").some(part => !part || part === "." || part === "..")) {
+      throw new Error("GitHub dosya yolu güvenlik kontrolünden geçemedi.");
+    }
+
+    const connectionResult = await api("integrations.connections.list");
+    const connections = Array.isArray(connectionResult.connections) ? connectionResult.connections : [];
+    const connection = connections.find(item =>
+      item.provider_id === "github" && item.status === "connected"
+    );
+    if (!connection) throw new Error("Bağlı bir GitHub hesabı bulunamadı. Önce Eklentiler bölümünden GitHub'ı bağlayın.");
+
+    const repoResult = await api("integrations.invoke", {
+      connectionId: connection.id,
+      providerId: "github",
+      toolName: "list_public_repositories",
+      input: { limit: 100 }
+    });
+    const repositories = Array.isArray(repoResult.result) ? repoResult.result : [];
+    const explicitRepo = prompt.match(/(?:github\.com\/)?([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/i)?.[1];
+    let repository = explicitRepo
+      ? repositories.find(item => String(item.full_name || "").toLowerCase() === explicitRepo.toLowerCase())
+      : repositories.length === 1 ? repositories[0] : null;
+    if (!repository && !explicitRepo && repositories.length > 1) {
+      const mentioned = repositories.filter(item =>
+        prompt.toLowerCase().includes(String(item.name || "").toLowerCase()) &&
+        String(item.name || "").length > 1
+      );
+      if (mentioned.length === 1) repository = mentioned[0];
+    }
+    if (!repository?.owner?.login || !repository?.name) {
+      throw new Error(repositories.length > 1
+        ? "Birden fazla GitHub deponuz var. İstekte depo adını owner/repo biçiminde belirtin."
+        : "İstenen dosyanın bulunduğu herkese açık GitHub deposu belirlenemedi.");
+    }
+
+    const fileResult = await api("integrations.invoke", {
+      connectionId: connection.id,
+      providerId: "github",
+      toolName: "get_repository_file",
+      input: {
+        owner: repository.owner.login,
+        repo: repository.name,
+        path: filePath,
+        ...(repository.default_branch ? { ref: repository.default_branch } : {})
+      }
+    });
+    const file = fileResult.result || {};
+    if (file.type && file.type !== "file") throw new Error("GitHub yolu bir dosyaya işaret etmiyor.");
+    if (file.encoding !== "base64" || typeof file.content !== "string") {
+      throw new Error("GitHub dosyası metin olarak okunamadı; desteklenmeyen içerik biçimi.");
+    }
+    const binary = atob(file.content.replace(/\\s/g, ""));
+    const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+    if (bytes.byteLength > 262144) throw new Error("GitHub dosyası 256 KB sınırını aşıyor.");
+    const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return {
+      repository: repository.full_name || repository.owner.login + "/" + repository.name,
+      path: filePath,
+      content,
+      truncated: content.length > 12000
+    };
+  };
+
   function addStyles() {
     if ($("#integrationUiStyles")) return;
     const style = make("style");
