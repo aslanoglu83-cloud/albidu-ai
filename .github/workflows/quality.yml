@@ -44,3 +44,5 @@ jobs:
           node worker/scripts/test-integration-token-connect.mjs
           node worker/scripts/test-no-redirect-fetch.mjs
           node worker/scripts/test-github-readonly-tools.mjs
+          node worker/scripts/test-chat-github-context-bridge.mjs
+          node --check integrations/ui.js
