@@ -13,6 +13,8 @@ const catchBlock = worker.slice(catchStart, worker.indexOf("},\n\n  // Cloudflar
 assert.doesNotMatch(catchBlock, /error\?\.stack|error\?\.message\s*\|\|\s*error/);
 assert.match(catchBlock, /type: errorType/);
 assert.match(catchBlock, /hasMessage: Boolean\(error\?\.message\)/);
-assert.match(catchBlock, /Lütfen tekrar deneyin\."/);
+assert.match(catchBlock, /Tanı kodu: \$\{errorCode\}; aşama: \$\{failureStage\}/);
+assert.match(catchBlock, /Lütfen yeniden deneyin/);
+assert.doesNotMatch(catchBlock, /rawError|String\(error\?\.message/);
 
 console.log("Worker diagnostic privacy: 6 assertions passed.");
