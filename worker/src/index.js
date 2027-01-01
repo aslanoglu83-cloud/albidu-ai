@@ -2491,7 +2491,10 @@ SOHBET GEÇMİŞİ KULLANIMI:
 - Kullanıcının aynı sohbette verdiği isim, tercih ve bilgileri gerektiğinde kullan.
 `;
 
-      const stream = await env.AI.run(MODEL, {
+      // Normalize provider output to AlBiDu's documented SSE envelope.
+      // Cloudflare model streams may emit provider-specific event payloads that
+      // the browser cannot reliably interpret as assistant text.
+      const modelResult = await env.AI.run(MODEL, {
         messages: [
           {
             role: "system",
@@ -2503,7 +2506,7 @@ SOHBET GEÇMİŞİ KULLANIMI:
             content: message
           }
         ],
-        stream: true,
+        stream: false,
         max_tokens: 1200,
         temperature: 0.6
       });
@@ -2519,26 +2522,17 @@ SOHBET GEÇMİŞİ KULLANIMI:
         })
       );
 
-      if (!(stream instanceof ReadableStream)) {
-        const answer = extractAIAnswer(stream);
-
-        if (!answer) {
-          return sse(
-            "AlBiDu AI yanıt üretemedi. Lütfen tekrar deneyin."
-          );
-        }
-
-        return sse(answer);
+      const answer = extractAIAnswer(modelResult);
+      if (!answer) {
+        console.error("AI_EMPTY_RESPONSE", JSON.stringify({
+          resultKeys: Object.keys(modelResult || {}),
+          choiceKeys: Object.keys(modelResult?.choices?.[0] || {}),
+          finishReason: modelResult?.choices?.[0]?.finish_reason || null
+        }));
+        return sse("AlBiDu AI yanıt üretemedi. Lütfen tekrar deneyin.");
       }
 
-      return new Response(stream, {
-        headers: {
-          ...cors,
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          "Connection": "keep-alive"
-        }
-      });
+      return sse(answer);
 
     } catch (error) {
       console.error(
