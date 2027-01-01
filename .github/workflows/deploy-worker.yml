@@ -51,6 +51,7 @@ jobs:
           node worker/scripts/test-integration-token-connect.mjs
           node worker/scripts/test-no-redirect-fetch.mjs
           node worker/scripts/test-daily-quota.mjs
+          node worker/scripts/test-research-intent.mjs
           node worker/scripts/test-memory-safety.mjs
 
   deploy:
