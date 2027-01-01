@@ -27,12 +27,12 @@ await assert.rejects(
   exchangeOAuthCode({
     providerId: "github",
     code: "authorization-code",
-    expectedState: "state-value",
-    receivedState: "state-value",
+    expectedState: "state-value-state-value-state-value-123456",
+    receivedState: "state-value-state-value-state-value-123456",
     transaction: {
       providerId: "github",
       redirectUri: "https://albidu.example/integrations/oauth/callback",
-      codeVerifier: "test-verifier",
+      codeVerifier: "012345678901234567890123456789012345678901234567",
       expiresAt: Date.now() + 60_000
     },
     clientId: "test-client",
