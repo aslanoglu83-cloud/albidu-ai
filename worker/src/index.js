@@ -2776,14 +2776,18 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
       // --------------------------------------------------------
 
       if (needsResearch) {
+        // Keep the initial model call isolated from later answer formatting so
+        // production diagnostics identify the exact failing substage.
         failureStage = "research_final_inference";
         const result = await runAIWithRetry(env.AI, MODEL, {
           messages,
           stream: false,
+          reasoning_effort: "low",
           max_tokens: 4000,
           temperature: 0.2
         });
 
+        failureStage = "research_answer_processing";
         const answer = extractAIAnswer(result);
 
         if (!answer) {
@@ -2818,6 +2822,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           : "";
 
         if (isNewsRequest) {
+          failureStage = "news_evidence_validation";
           // If the general answer model declines to format a news list despite
           // having two or more verified independent publisher pages, make one
           // constrained synthesis attempt. The normal evidence and claim-audit
@@ -2902,6 +2907,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           let claimVerificationReason = "Bağımsız kaynak sayısı veya madde biçimi koşulu sağlanmadı.";
 
           if (newsEvidenceValidation.ok) {
+            failureStage = "news_claim_verification";
             relevanceStats.newsClaimChecks = newsEvidenceValidation.items.length;
             const claimSchema = {
               type: "object",
@@ -2985,6 +2991,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           }
         }
 
+        failureStage = "research_response_assembly";
         console.log(
           "RESEARCH_SUMMARY",
           JSON.stringify({
@@ -3188,7 +3195,11 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       // Log only a fixed, non-sensitive classification. Never log raw provider
       // messages, URLs, request bodies, tokens, or user content.
       const errorCode =
-        /AI binding|env\.AI|Workers AI/i.test(rawError) ? "AI_SERVICE_ERROR"
+        /AI binding|env\.AI|Workers AI/i.test(rawError) ||
+        failureStage === "research_final_inference" ||
+        failureStage === "normal_final_inference" ||
+        failureStage === "news_claim_verification"
+          ? "AI_SERVICE_ERROR"
         : /Tavily/i.test(rawError) ? "SEARCH_SERVICE_ERROR"
         : /Supabase|PostgREST|auth\/v1/i.test(rawError) ? "AUTH_OR_DATABASE_ERROR"
         : /D1|SQLITE|database|no such table/i.test(rawError) ? "DATABASE_ERROR"
