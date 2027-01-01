@@ -1,5 +1,6 @@
 import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
 import { isAdminUser } from "./admin-auth.mjs";
+import { extractAIAnswer } from "./model-output.mjs";
 
 
 // ============================================================
@@ -239,55 +240,6 @@ export default {
 
       return types[value] ||
         `Crossref bibliyografik kaydı (yayın türü: ${value || "belirtilmemiş"}; hakemlilik doğrulanmadı)`;
-    };
-
-    // ----------------------------------------------------------
-    // MODEL ÇIKTISI NORMALİZASYONU
-    // ----------------------------------------------------------
-
-    const extractModelText = value => {
-      if (typeof value === "string") return value;
-
-      if (Array.isArray(value)) {
-        return value
-          .map(extractModelText)
-          .filter(Boolean)
-          .join("\n");
-      }
-
-      if (value && typeof value === "object") {
-        if (typeof value.text === "string") return value.text;
-        if (typeof value.output_text === "string") return value.output_text;
-        if (typeof value.content === "string") return value.content;
-
-        if (Array.isArray(value.content)) {
-          return extractModelText(value.content);
-        }
-
-        if (Array.isArray(value.parts)) {
-          return extractModelText(value.parts);
-        }
-      }
-
-      return "";
-    };
-
-    const extractAIAnswer = result => {
-      const candidates = [
-        result?.choices?.[0]?.message?.content,
-        result?.choices?.[0]?.text,
-        result?.response,
-        result?.output_text,
-        result?.content,
-        result?.message?.content
-      ];
-
-      for (const candidate of candidates) {
-        const text = extractModelText(candidate).trim();
-        if (text) return text;
-      }
-
-      return "";
     };
 
     const parseModelJson = raw => {
