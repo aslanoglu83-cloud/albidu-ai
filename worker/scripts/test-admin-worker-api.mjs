@@ -19,7 +19,7 @@ assert.match(worker, /AbortSignal\.timeout\(15000\)/);
 assert.match(html, /async function callAdminApi\(action, payload = \{\}\)/);
 assert.match(html, /callAdminApi\("admin\.dashboard"\)/);
 assert.match(html, /callAdminApi\("admin\.conversation"/);
-assert.match(html, /result\?\.code === "ADMIN_SERVICE_UNAVAILABLE"/);
+assert.doesNotMatch(html, /supabaseClient\.rpc\("admin_(dashboard_stats|list_users|list_conversations|get_conversation)"/);
 assert.doesNotMatch(html, /SUPABASE_SERVICE_ROLE_KEY/);
 
 assert.ok(worker.includes('adminRpc("admin_dashboard_stats_service")'));
