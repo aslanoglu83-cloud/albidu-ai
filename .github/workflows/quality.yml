@@ -36,6 +36,7 @@ jobs:
         run: |
           if [ -f worker/src/index.js ]; then
             node --check worker/src/index.js
+            node --check worker/src/memory-safety.mjs
           else
             echo "Worker source not present; skipping Worker syntax check."
           fi
