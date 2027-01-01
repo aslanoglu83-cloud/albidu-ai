@@ -259,7 +259,7 @@ export async function handleIyzicoWebhook(request, env) {
   let raw = "";
   try {
     const type = request.headers.get("content-type") || "";
-    if (!/application\/json/i.test(type)) return json({ error: "JSON required" }, 415);
+    if (type.toLowerCase().split(";")[0].trim() !== "application/json") return json({ error: "JSON required" }, 415);
     raw = await request.text();
     if (!raw || raw.length > 16000) return json({ error: "Invalid payload size" }, 413);
   } catch {
