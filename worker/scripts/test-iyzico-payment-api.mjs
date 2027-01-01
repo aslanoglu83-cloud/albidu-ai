@@ -209,6 +209,30 @@ try {
   assert.equal(webhook.status, 200);
   assert.deepEqual(await webhook.json(), { received: true, applied: true });
   assert.equal(webhookFetchCalls, 6);
+
+  const payloadDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(webhookRaw));
+  const payloadHash = [...new Uint8Array(payloadDigest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  let duplicateFetchCalls = 0;
+  globalThis.fetch = async url => {
+    duplicateFetchCalls++;
+    assert.ok(String(url).includes("/rest/v1/payment_webhook_events?select="));
+    return new Response(JSON.stringify([{
+      provider_event_id: "event_test_123",
+      payload_sha256: payloadHash,
+      status: "applied"
+    }]), { status: 200 });
+  };
+  const duplicateWebhook = await handleIyzicoWebhook(
+    new Request("https://worker.example/payments/iyzico/webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-IYZ-SIGNATURE-V3": webhookSignature },
+      body: webhookRaw
+    }),
+    webhookEnv
+  );
+  assert.equal(duplicateWebhook.status, 200);
+  assert.deepEqual(await duplicateWebhook.json(), { received: true, duplicate: true });
+  assert.equal(duplicateFetchCalls, 1);
 } finally {
   globalThis.fetch = originalWebhookFetch;
 }
