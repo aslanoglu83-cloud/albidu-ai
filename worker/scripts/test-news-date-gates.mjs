@@ -55,7 +55,7 @@ assert.equal(buildNewsFollowupQueries([{ title: "A valid headline for followup s
 
 
 import { validateNewsAnswer } from "../src/news-verification.mjs";
-const baseText = Array.from({ length: 60 }, (_, i) => "distinctiveword" + i).join(" ");
+const baseText = Array.from({ length: 60 }, (_, i) => { let n = i; let suffix = ""; do { suffix = String.fromCharCode(97 + (n % 26)) + suffix; n = Math.floor(n / 26) - 1; } while (n >= 0); return "unique" + suffix; }).join(" ");
 const duplicateSources = [
   { contentVerified: true, publisherDomain: "publisher-one.example", content: baseText },
   { contentVerified: true, publisherDomain: "publisher-two.example", content: baseText }
