@@ -211,10 +211,10 @@ function safeFailureReason(error) {
 }
 
 export function validateNewsAnswer(answer, sources) {
-  const lines = String(answer || "").split(/\\r?\\n/);
+  const lines = String(answer || "").split(/\r?\n/);
   const starts = [];
   for (let i = 0; i < lines.length; i++) {
-    if (/^\\s*(?:[-*•]|\\d+[.)])\\s+/.test(lines[i])) starts.push(i);
+    if (/^\s*(?:[-*•]|\d+[.)])\s+/.test(lines[i])) starts.push(i);
   }
   if (!starts.length) return {
     ok: false, reason: "numbered_or_bulleted_items_missing", checkedItems: 0, failures: [], items: []
@@ -224,8 +224,8 @@ export function validateNewsAnswer(answer, sources) {
   for (let index = 0; index < starts.length; index++) {
     const start = starts[index];
     const end = starts[index + 1] ?? lines.length;
-    const block = lines.slice(start, end).join("\\n");
-    const citationIds = [...new Set([...block.matchAll(/\\[(\\d+)\\]/g)].map(match => Number(match[1])))];
+    const block = lines.slice(start, end).join("\n");
+    const citationIds = [...new Set([...block.matchAll(/\[(\d+)\]/g)].map(match => Number(match[1])))];
     const citedSources = citationIds.map(id => ({ id, source: sources[id - 1] }))
       .filter(entry => entry.source?.contentVerified === true && entry.source?.publisherDomain);
     const domains = [...new Set(citedSources.map(entry => entry.source.publisherDomain))];
