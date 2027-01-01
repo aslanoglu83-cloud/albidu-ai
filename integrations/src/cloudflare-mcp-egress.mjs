@@ -40,8 +40,8 @@ function validateRequest(init = {}) {
   if (String(init.method || "GET").toUpperCase() !== "POST") {
     throw new Error("MCP egress permits POST requests only.");
   }
-  if (init.redirect !== undefined && init.redirect !== "error") {
-    throw new Error("MCP redirects must be rejected.");
+  if (init.redirect !== undefined && init.redirect !== "manual") {
+    throw new Error("MCP requests must use manual redirect handling.");
   }
   const headers = new Headers(init.headers || {});
   for (const [name] of headers) {
@@ -91,14 +91,19 @@ export function createCloudflareMcpGuardedFetch({
     const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
     // Cloudflare's deployed global fetch enforces public-IP destination protections
     // after DNS resolution. redirect:error prevents an approved host redirecting elsewhere.
-    return fetchImpl(url.toString(), {
+    const response = await fetchImpl(url.toString(), {
       method: "POST",
       headers,
       body: init.body,
-      redirect: "error",
+      redirect: "manual",
       credentials: "omit",
       cache: "no-store",
       signal
     });
+    if (response.status >= 300 && response.status < 400) {
+      try { await response.body?.cancel?.(); } catch {}
+      throw new Error("MCP egress rejected an HTTP redirect response.");
+    }
+    return response;
   };
 }
