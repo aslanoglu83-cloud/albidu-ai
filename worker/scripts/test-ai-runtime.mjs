@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { runAIWithRetry } from "../src/ai-runtime.mjs";
+import { runAIWithRetry, runAIWithResearchFallback } from "../src/ai-runtime.mjs";
 
 let calls = 0;
 const recovered = await runAIWithRetry({ run: async () => {
@@ -26,3 +26,27 @@ assert.equal(calls, 3, "unknown runtime failures use the bounded retry budget");
 
 await assert.rejects(() => runAIWithRetry(null, "test-model", {}), /binding is unavailable/);
 console.log("AI runtime resilience tests passed");
+
+let capacityCalls = 0;
+await assert.rejects(() => runAIWithRetry({ run: async () => {
+  capacityCalls++;
+  throw new Error("3040: Capacity temporarily exceeded");
+}}, "test-model", {}, { attempts: 3, delayMs: 0, sleep: async () => {} }));
+assert.equal(capacityCalls, 3, "Workers AI capacity code 3040 is retried");
+
+let accountLimitCalls = 0;
+await assert.rejects(() => runAIWithRetry({ run: async () => {
+  accountLimitCalls++;
+  throw new Error("3036: daily allocation exhausted");
+}}, "test-model", {}, { attempts: 3, delayMs: 0, sleep: async () => {} }));
+assert.equal(accountLimitCalls, 1, "Workers AI account quota code 3036 is not retried");
+
+let invalidModelCalls = 0;
+await assert.rejects(() => runAIWithResearchFallback({ run: async () => {
+  invalidModelCalls++;
+  throw new Error("5007: No such model");
+}}, "test-model", { messages: [{ role: "user", content: "test" }] }, {
+  primaryAttempts: 1, fallbackAttempts: 1, sleep: async () => {}
+}));
+assert.equal(invalidModelCalls, 1, "invalid model code 5007 does not trigger fallback");
+console.log("Workers AI internal-code retry tests passed");

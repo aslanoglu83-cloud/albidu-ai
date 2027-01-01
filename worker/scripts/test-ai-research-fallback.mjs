@@ -86,5 +86,6 @@ assert.equal(statusCalls, 2);
 assert.equal(fallbackStatusError.message, "HTTP 503 temporary capacity issue");
 assert.deepEqual(fallbackStatusError.researchFallback, {
   providerStatus: 400,
+  providerInternalCode: null,
   errorName: "Error"
 });

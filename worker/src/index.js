@@ -3221,7 +3221,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       // messages/stacks that may contain provider responses or user data.
       const rawError = String(error?.message || "");
       const diagnostics = classifyAIWorkerError(error, failureStage);
-      const { errorType, errorCode, providerStatus, fallbackProviderStatus } = diagnostics;
+      const { errorType, errorCode, providerStatus, providerInternalCode, fallbackProviderStatus, fallbackInternalCode } = diagnostics;
       console.error(
         "ALBIDU_WORKER_ERROR",
         JSON.stringify({
@@ -3229,7 +3229,9 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
           type: errorType,
           code: errorCode,
           providerStatus,
+          providerInternalCode,
           fallbackProviderStatus,
+          fallbackInternalCode,
           fallbackErrorName: safeText(error?.researchFallback?.errorName || "", 40),
           errorName: safeText(error?.name || "Error", 40),
           hasMessage: Boolean(error?.message),
@@ -3237,8 +3239,8 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
         })
       );
 
-      const providerStatusText = providerStatus || fallbackProviderStatus
-        ? ` Sağlayıcı HTTP durumu: ilk=${providerStatus || "bilinmiyor"}, yedek=${fallbackProviderStatus || "bilinmiyor"}.`
+      const providerStatusText = providerStatus || fallbackProviderStatus || providerInternalCode || fallbackInternalCode
+        ? " Sağlayıcı tanısı: ilk HTTP=" + (providerStatus || "bilinmiyor") + ", ilk kod=" + (providerInternalCode || "bilinmiyor") + ", yedek HTTP=" + (fallbackProviderStatus || "bilinmiyor") + ", yedek kod=" + (fallbackInternalCode || "bilinmiyor") + "."
         : "";
       return sse(
         `AlBiDu AI isteği tamamlayamadı. Tanı kodu: ${errorCode}; aşama: ${failureStage}.${providerStatusText} Lütfen yeniden deneyin. Bu hata nedeniyle kullanım kotası düşürülmemiştir.`
