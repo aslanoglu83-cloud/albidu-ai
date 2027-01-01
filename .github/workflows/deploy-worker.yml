@@ -102,6 +102,26 @@ jobs:
           fi
           echo "Cloudflare deployment credential is present."
 
+      - name: Check server-side Supabase secret availability (name only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if npx --yes wrangler@4 secret list --config wrangler.toml > /tmp/albidu-worker-secrets.json 2>/tmp/albidu-wrangler-secret-list-error.log; then
+            node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const secrets = JSON.parse(readFileSync("/tmp/albidu-worker-secrets.json", "utf8"));
+              const present = Array.isArray(secrets) && secrets.some(item => item.name === "SUPABASE_SERVICE_ROLE_KEY");
+              if (present) {
+                console.log("SUPABASE_SERVICE_ROLE_KEY is configured; its value was not read or displayed.");
+              } else {
+                console.log("::warning::SUPABASE_SERVICE_ROLE_KEY is not listed. Admin API will safely use its temporary legacy fallback.");
+              }
+            '
+          else
+            echo "::warning::Could not inspect Worker secret names; no secret values were requested or displayed."
+            cat /tmp/albidu-wrangler-secret-list-error.log
+          fi
+
       - name: Deploy to Cloudflare Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
