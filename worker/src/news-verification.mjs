@@ -91,7 +91,7 @@ export function extractArticleText(html) {
   ).replace(/<[^>]+>/g, " ").trim().slice(0, 300);
 
   const metaContent = name => {
-    const tags = source.match(/<meta\\b[^>]*>/gi) || [];
+    const tags = source.match(/<meta\b[^>]*>/gi) || [];
     for (const tag of tags) {
       const key = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
       const value = tag.match(/content=["']([^"']+)["']/i)?.[1];
@@ -102,8 +102,8 @@ export function extractArticleText(html) {
   const dateCandidates = [
     metaContent("article:published_time"),
     metaContent("datePublished"),
-    source.match(/["']datePublished["']\\s*:\\s*["']([^"']+)["']/i)?.[1],
-    source.match(/<time\\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
+    source.match(/["']datePublished["']\s*:\s*["']([^"']+)["']/i)?.[1],
+    source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
   ].filter(Boolean);
   const publishedDate = dateCandidates.map(normalizeIstanbulDateKey).find(Boolean) || "";
 
