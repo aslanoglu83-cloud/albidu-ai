@@ -26,17 +26,17 @@ async function ensureDailyUsageSchema(db) {
 
 const RESERVE_SQL = `
 INSERT INTO usage_events (id, user_id, usage_date, usage_type, status, created_at)
-SELECT ?, ?, ?, 'chat', 'reserved', ?
+SELECT ?, ?, ?, ?, 'reserved', ?
 WHERE (
  SELECT COUNT(*) FROM usage_events
- WHERE user_id = ? AND usage_date = ? AND usage_type = 'chat'
+ WHERE user_id = ? AND usage_date = ? AND usage_type = ?
  AND (status = 'charged' OR (status = 'reserved' AND created_at >= ?))
 ) < ?
 RETURNING id
 `;
 const COUNT_SQL = `
 SELECT COUNT(*) AS used FROM usage_events
-WHERE user_id = ? AND usage_date = ? AND usage_type = 'chat'
+WHERE user_id = ? AND usage_date = ? AND usage_type = ?
 AND (status = 'charged' OR (status = 'reserved' AND created_at >= ?))
 `;
 function localDateKey(timeZone, now) {
@@ -48,15 +48,16 @@ function localDateKey(timeZone, now) {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(key))throw new TypeError("Invalid local date");
  return key;
 }
-export async function reserveDailyUsage(db,{userId,timeZone="UTC",limit=10,now=Date.now(),reservationId=crypto.randomUUID()}){
+export async function reserveDailyUsage(db,{userId,usageType="chat",timeZone="UTC",limit=10,now=Date.now(),reservationId=crypto.randomUUID()}){
  if(!db||typeof db.prepare!=="function")throw new TypeError("D1 unavailable");
  if(typeof userId!=="string"||!userId.trim())throw new TypeError("User ID required");
+ if(usageType!=="chat"&&usageType!=="image")throw new TypeError("Invalid usage type");
  if(!Number.isInteger(limit)||limit<1||limit>1000)throw new RangeError("Invalid quota limit");
  await ensureDailyUsageSchema(db);
  const date=localDateKey(timeZone,now), seconds=Math.floor(now/1000), cutoff=seconds-600;
- const inserted=await db.prepare(RESERVE_SQL).bind(reservationId,userId,date,seconds,userId,date,cutoff,limit).first();
+ const inserted=await db.prepare(RESERVE_SQL).bind(reservationId,userId,date,usageType,seconds,userId,date,usageType,cutoff,limit).first();
  let countRow;
- try { countRow=await db.prepare(COUNT_SQL).bind(userId,date,cutoff).first(); }
+ try { countRow=await db.prepare(COUNT_SQL).bind(userId,date,usageType,cutoff).first(); }
  catch(error){
   if(inserted?.id)try{await db.prepare("DELETE FROM usage_events WHERE id = ? AND user_id = ? AND status = 'reserved'").bind(reservationId,userId).run();}catch{}
   throw error;
