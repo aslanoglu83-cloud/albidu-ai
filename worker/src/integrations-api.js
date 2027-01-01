@@ -493,8 +493,25 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
           console.warn("INTEGRATION_TOKEN_ACCOUNT_LIST_FAILED", providerId, accountsResponse.status);
           return json({ error: "Token etkin ancak hesapları okuma izni doğrulanamadı. Account Read izni ver." }, 403, cors);
         }
-        displayName = "Cloudflare (" + accounts.result.length + " hesap erişimi)";
-        grantedPermissions = ["accounts.read", "workers.read"];
+        let workersReadable = false;
+        for (const account of accounts.result.slice(0, 10)) {
+          const accountId = String(account?.id || "");
+          if (!/^[a-f0-9]{32}$/.test(accountId)) continue;
+          const workerCheck = await fetch("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/workers/scripts", {
+            headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+            redirect: "error",
+            signal: AbortSignal.timeout(12000)
+          });
+          const workerRaw = await readBoundedResponseText(workerCheck, 256 * 1024);
+          let workerPayload;
+          try { workerPayload = workerRaw ? JSON.parse(workerRaw) : {}; } catch { continue; }
+          if (workerCheck.ok && workerPayload?.success === true && Array.isArray(workerPayload?.result)) {
+            workersReadable = true;
+            break;
+          }
+        }
+        displayName = "Cloudflare (" + accounts.result.length + " hesap erişimi" + (workersReadable ? ", Worker listesi açık" : ", yalnızca hesap bilgileri") + ")";
+        grantedPermissions = workersReadable ? ["accounts.read", "workers.read"] : ["accounts.read"];
       }
 
       const existing = await dbRequest(env,
