@@ -38,14 +38,17 @@ jobs:
       - name: Test Word DOCX export safety
         run: node scripts/test-word-export.mjs
 
-      - name: Validate Worker JavaScript syntax when present
+      - name: Validate all Worker JavaScript modules
         run: |
           if [ -f worker/src/index.js ]; then
+            for file in worker/src/*.mjs; do node --check "$file"; done
             node --check worker/src/index.js
-            node --check worker/src/memory-safety.mjs
           else
             echo "Worker source not present; skipping Worker syntax check."
           fi
+      - name: Build Worker bundle with Wrangler (dry run)
+        if: hashFiles('wrangler.toml') != ''
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.toml
       - name: Run integration regression tests
         run: |
           node worker/scripts/test-integration-api-dispatch.mjs
