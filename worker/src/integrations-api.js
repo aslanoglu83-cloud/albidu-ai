@@ -435,6 +435,132 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
       }
       return json({ success: true, authorizationUrl, expiresInSeconds: 600 }, 200, cors);
     }
+    if (action === "integrations.token.connect") {
+      const providerId = String(body.providerId || "");
+      if (!["supabase", "cloudflare"].includes(providerId)) {
+        return json({ error: "Bu servis için API token bağlantısı desteklenmiyor." }, 400, cors);
+      }
+      const token = typeof body.token === "string" ? body.token.trim() : "";
+      if (token.length < 20 || token.length > 4096 || /[\\r\\n\\0]/.test(token)) {
+        return json({ error: "API anahtarı biçimi geçersiz. Anahtarı boşluk veya satır sonu olmadan gir." }, 400, cors);
+      }
+      const limiter = env.INTEGRATION_RATE_LIMITER;
+      if (!limiter || typeof limiter.limit !== "function") {
+        return json({ error: "Bağlantı güvenlik sınırı yapılandırılmadı." }, 503, cors);
+      }
+      const limited = await limiter.limit({ key: "token-connect:" + user.id + ":" + providerId });
+      if (limited?.success !== true) return json({ error: "Çok fazla bağlantı denemesi yapıldı. Daha sonra tekrar dene." }, 429, cors);
+
+      let displayName = "";
+      let grantedPermissions = [];
+      if (providerId === "supabase") {
+        const response = await fetch("https://api.supabase.com/v1/projects", {
+          headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+          redirect: "error",
+          signal: AbortSignal.timeout(12000)
+        });
+        const raw = await readBoundedResponseText(response, 512 * 1024);
+        let projects;
+        try { projects = raw ? JSON.parse(raw) : []; } catch { throw new Error("Supabase doğrulaması geçerli JSON döndürmedi."); }
+        if (!response.ok || !Array.isArray(projects)) {
+          console.warn("INTEGRATION_TOKEN_VERIFY_FAILED", providerId, response.status);
+          return json({ error: "Supabase anahtarı doğrulanamadı. Yönetim API erişimi olan bir Personal Access Token kullan." }, 401, cors);
+        }
+        displayName = "Supabase (" + projects.length + " proje erişimi)";
+        grantedPermissions = ["projects.read"];
+      } else {
+        const response = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
+          headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+          redirect: "error",
+          signal: AbortSignal.timeout(12000)
+        });
+        const raw = await readBoundedResponseText(response, 256 * 1024);
+        let verification;
+        try { verification = raw ? JSON.parse(raw) : {}; } catch { throw new Error("Cloudflare doğrulaması geçerli JSON döndürmedi."); }
+        if (!response.ok || verification?.success !== true || verification?.result?.status !== "active") {
+          console.warn("INTEGRATION_TOKEN_VERIFY_FAILED", providerId, response.status);
+          return json({ error: "Cloudflare token doğrulanamadı veya etkin değil." }, 401, cors);
+        }
+        const accountsResponse = await fetch("https://api.cloudflare.com/client/v4/accounts?per_page=50", {
+          headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+          redirect: "error",
+          signal: AbortSignal.timeout(12000)
+        });
+        const accountsRaw = await readBoundedResponseText(accountsResponse, 512 * 1024);
+        let accounts;
+        try { accounts = accountsRaw ? JSON.parse(accountsRaw) : {}; } catch { throw new Error("Cloudflare hesap listesi geçerli JSON döndürmedi."); }
+        if (!accountsResponse.ok || accounts?.success !== true || !Array.isArray(accounts?.result)) {
+          console.warn("INTEGRATION_TOKEN_ACCOUNT_LIST_FAILED", providerId, accountsResponse.status);
+          return json({ error: "Token etkin ancak hesapları okuma izni doğrulanamadı. Account Read izni ver." }, 403, cors);
+        }
+        displayName = "Cloudflare (" + accounts.result.length + " hesap erişimi)";
+        grantedPermissions = ["accounts.read", "workers.read"];
+      }
+
+      const existing = await dbRequest(env,
+        "integration_connections?select=id&id=not.is.null&user_id=eq." + encodeURIComponent(user.id) +
+        "&provider_id=eq." + encodeURIComponent(providerId) + "&status=eq.connected"
+      );
+      if (Array.isArray(existing) && existing.length) {
+        return json({ error: "Bu servis hesabına zaten bağlı. Önce mevcut bağlantıyı kaldır." }, 409, cors);
+      }
+      const connectionId = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const inserted = await dbRequest(env, "integration_connections?select=id,provider_id,display_name,status,granted_permissions,connected_at", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          id: connectionId,
+          user_id: user.id,
+          provider_id: providerId,
+          display_name: displayName,
+          status: "connected",
+          granted_permissions: grantedPermissions,
+          provider_scopes: grantedPermissions,
+          provider_account_ref: null,
+          connected_at: now,
+          updated_at: now
+        })
+      });
+      if (!Array.isArray(inserted) || !inserted[0]?.id) {
+        throw new Error("Bağlantı kaydı doğrulanamadı.");
+      }
+      try {
+        const { keyBase64, keyVersion } = activeEncryptionKey(env);
+        const encrypted = await encryptCredential({
+          plaintext: token,
+          keyBase64,
+          keyVersion,
+          userId: user.id,
+          connectionId,
+          providerId,
+          tokenKind: "access"
+        });
+        await dbRequest(env, "integration_credentials", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({
+            connection_id: connectionId,
+            access_token_ciphertext: encrypted.ciphertext,
+            access_token_iv: encrypted.iv,
+            encryption_key_version: keyVersion,
+            updated_at: now
+          })
+        });
+        await recordAudit(env, {
+          user_id: user.id,
+          connection_id: connectionId,
+          provider_id: providerId,
+          action: "token.connect",
+          outcome: "success",
+          safe_metadata: { permissions: grantedPermissions }
+        });
+      } catch (saveError) {
+        await dbRequest(env, "integration_connections?id=eq." + encodeURIComponent(connectionId) + "&user_id=eq." + encodeURIComponent(user.id), { method: "DELETE" });
+        throw saveError;
+      }
+      return json({ success: true, connected: true, connection: inserted[0] }, 200, cors);
+    }
     if (action === "integrations.connections.disconnect") {
       const connectionId = String(body.connectionId || "");
       if (!/^[0-9a-f-]{36}$/i.test(connectionId)) return json({ error: "Bağlantı kimliği geçersiz." }, 400, cors);
