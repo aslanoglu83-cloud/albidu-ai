@@ -55,6 +55,7 @@ jobs:
           node worker/scripts/test-github-readonly-tools.mjs
           node worker/scripts/test-chat-github-context-bridge.mjs
           node worker/scripts/test-chat-response-format.mjs
+          node worker/scripts/test-model-output.mjs
           node worker/scripts/test-persistent-memory-schema.mjs
           node worker/scripts/test-memory-safety.mjs
           node worker/scripts/test-worker-log-privacy.mjs
