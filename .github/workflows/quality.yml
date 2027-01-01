@@ -78,6 +78,7 @@ jobs:
           node worker/scripts/test-iyzico-security.mjs
           node worker/scripts/test-atomic-prime-payment-activation.mjs
           node worker/scripts/test-payment-verification.mjs
+          node worker/scripts/test-iyzico-payment-api.mjs
           node --check worker/src/payment-verification.mjs
           node --check worker/src/prime-entitlements.mjs
           node --check integrations/ui.js
