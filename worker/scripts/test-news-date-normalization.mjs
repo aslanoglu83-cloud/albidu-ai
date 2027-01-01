@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const worker = readFileSync("worker/src/index.js", "utf8");
 assert.match(worker, /const getIstanbulDateKey = value =>/);
-assert.match(worker, /timeZone: "Europe\\/Istanbul"/);
+assert.match(worker, /timeZone: "Europe\/Istanbul"/);
 assert.match(worker, /\.\.\.\(isNewsRequest \? \{ days: 2 \} : \{\}\)/);
 assert.match(worker, /relevanceStats\.newsDateMissing\+\+/);
 assert.match(worker, /relevanceStats\.newsDateOutsideDay\+\+/);
