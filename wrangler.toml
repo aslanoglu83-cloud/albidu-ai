@@ -1,11 +1,12 @@
 name = "albidu-ai-api"
 main = "worker/src/index.js"
 account_id = "481122db2a9dbf02f62b1b7ce9391097"
-compatibility_date = "2026-12-26"
+compatibility_date = "2026-12-21"
 workers_dev = true
+preview_urls = false
 
 [vars]
-ADMIN_EMAIL = "aslanoglu@gmail.com"
+ADMIN_EMAIL = "aslanoglu83@gmail.com"
 SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN"
 INTEGRATION_ENV = "production"
@@ -31,3 +32,9 @@ namespace_id = "2027010101"
 [ratelimits.simple]
 limit = 30
 period = 60
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
