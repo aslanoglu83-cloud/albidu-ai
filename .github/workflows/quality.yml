@@ -57,6 +57,7 @@ jobs:
           node worker/scripts/test-chat-response-format.mjs
           node worker/scripts/test-model-output.mjs
           node worker/scripts/test-ai-runtime.mjs
+          node worker/scripts/test-ai-research-fallback.mjs
           node worker/scripts/test-ai-error-diagnostics.mjs
           node worker/scripts/test-assistant-prompt-policy.mjs
           node worker/scripts/test-news-date-gates.mjs
