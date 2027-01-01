@@ -2,7 +2,7 @@ import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integra
 import { isAdminUser } from "./admin-auth.mjs";
 import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
-import { runAIWithRetry } from "./ai-runtime.mjs";
+import { runAIWithRetry, runAIWithResearchFallback } from "./ai-runtime.mjs";
 import { classifyAIWorkerError } from "./ai-error-diagnostics.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
@@ -2780,7 +2780,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
         // Keep the initial model call isolated from later answer formatting so
         // production diagnostics identify the exact failing substage.
         failureStage = "research_final_inference";
-        const result = await runAIWithRetry(env.AI, MODEL, {
+        const result = await runAIWithResearchFallback(env.AI, MODEL, {
           messages,
           stream: false,
           reasoning_effort: "low",

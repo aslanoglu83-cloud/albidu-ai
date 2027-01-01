@@ -27,3 +27,63 @@ export async function runAIWithRetry(ai, model, input, options = {}) {
   }
   throw lastError || new Error("Workers AI inference failed.");
 }
+
+
+const NON_RECOVERABLE_RESEARCH_FAILURE = /(?:HTTP\s*)?(?:401|403|404)\b|unauthorized|forbidden|model (?:was )?not found|Workers AI binding is unavailable/i;
+
+/**
+ * Research synthesis fallback:
+ * 1) Try the full conversation with bounded transient retries.
+ * 2) If it still fails, retry with only system + latest user messages,
+ *    preserving the complete research evidence embedded in the system prompt.
+ * 3) Lower output budget on fallback to reduce capacity pressure.
+ */
+export async function runAIWithResearchFallback(ai, model, input, options = {}) {
+  const messages = Array.isArray(input?.messages) ? input.messages : [];
+  if (!messages.length) {
+    return runAIWithRetry(ai, model, input, options);
+  }
+
+  try {
+    return await runAIWithRetry(ai, model, input, {
+      ...options,
+      attempts: options.primaryAttempts ?? 2,
+      delayMs: options.primaryDelayMs ?? 700
+    });
+  } catch (primaryError) {
+    const primaryMessage = String(primaryError?.message || primaryError || "");
+    if (NON_RECOVERABLE_RESEARCH_FAILURE.test(primaryMessage)) {
+      throw primaryError;
+    }
+
+    const systemMessage = messages.find(message => message?.role === "system");
+    const latestUserMessage = [...messages].reverse().find(message => message?.role === "user");
+    const compactMessages = [
+      ...(systemMessage ? [systemMessage] : []),
+      ...(latestUserMessage && latestUserMessage !== systemMessage ? [latestUserMessage] : [])
+    ];
+    if (!compactMessages.length) throw primaryError;
+
+    const fallbackInput = {
+      ...input,
+      messages: compactMessages,
+      max_tokens: Math.min(
+        2800,
+        Math.max(1200, Number(input.max_tokens) || 2800)
+      ),
+      reasoning_effort: "low",
+      stream: false
+    };
+
+    try {
+      return await runAIWithRetry(ai, model, fallbackInput, {
+        ...options,
+        attempts: options.fallbackAttempts ?? 2,
+        delayMs: options.fallbackDelayMs ?? 900
+      });
+    } catch {
+      // Keep the primary failure as the root diagnostic; do not expose provider text.
+      throw primaryError;
+    }
+  }
+}
