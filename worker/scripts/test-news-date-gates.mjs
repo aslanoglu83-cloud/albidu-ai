@@ -8,7 +8,7 @@ assert.match(worker, /Promise\.allSettled\(queries\.map/);
 assert.match(worker, /max_results: isNewsRequest \? 10 : 20/);
 assert.match(worker, /relevanceStats\.newsUniqueCandidates = results\.length/);
 assert.match(worker, /\.\.\.\(isNewsRequest \? \{ days: 2 \} : \{\}\)/);
-assert.match(worker, /\$\{runtimeDateKey\} latest news/);
+assert.match(worker, /buildNewsSearchQueries\(baseSearchQuery, runtimeDateKey\)/);
 assert.match(worker, /source\.type !== "İnternet arama sonucu"/);
 assert.match(worker, /if \(!article\.publishedDate\) \{ relevanceStats\.newsPageDateMissing\+\+; return null; \}/);
 assert.match(worker, /if \(article\.publishedDate !== runtimeDateKey\)/);
