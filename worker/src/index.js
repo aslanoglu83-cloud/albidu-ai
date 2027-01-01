@@ -1541,7 +1541,7 @@ HAFIZA KULLANIM KURALLARI:
                 search_depth: "advanced",
                 topic: isNewsRequest ? "news" : "general",
                 ...(isNewsRequest ? { days: 2 } : {}),
-                max_results: 8,
+                max_results: 20,
                 include_answer: false
               })
             },
