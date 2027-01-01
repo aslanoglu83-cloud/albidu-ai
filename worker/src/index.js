@@ -1450,6 +1450,23 @@ HAFIZA KULLANIM KURALLARI:
       // 8. ARAŞTIRMA TESPİTİ
       // --------------------------------------------------------
 
+      const runtimeDateParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Istanbul",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(new Date());
+      const runtimeDateKey = [
+        runtimeDateParts.find(part => part.type === "year")?.value,
+        runtimeDateParts.find(part => part.type === "month")?.value,
+        runtimeDateParts.find(part => part.type === "day")?.value
+      ].join("-");
+
+      const isNewsRequest =
+        /haber|gündem|son dakika|güncel gelişme|önemli gelişme|news|headlines|current events/i.test(
+          userIntentMessage || message
+        );
+
       const researchPattern =
         /internet|web'de|webde|araştır|araştırma|kaynak|akademik|bilimsel|tarihsel|güncel|bugün|dün|son dakika|haber|fiyat|karşılaştır|incele|listele|2026|2027/i;
 
@@ -1482,7 +1499,10 @@ HAFIZA KULLANIM KURALLARI:
         return (cleaned.split(/[.!?\n]/)[0] || cleaned).slice(0, 300);
       };
 
-      const searchQuery = buildSearchQuery(userIntentMessage || message);
+      const baseSearchQuery = buildSearchQuery(userIntentMessage || message);
+      const searchQuery = isNewsRequest
+        ? `${baseSearchQuery} ${runtimeDateKey} latest news`
+        : baseSearchQuery;
 
       // --------------------------------------------------------
       // 9. ARAŞTIRMA SERVİSLERİ
@@ -1508,7 +1528,8 @@ HAFIZA KULLANIM KURALLARI:
               body: JSON.stringify({
                 query: searchQuery,
                 search_depth: "advanced",
-                topic: "general",
+                topic: isNewsRequest ? "news" : "general",
+                ...(isNewsRequest ? { days: 1 } : {}),
                 max_results: 8,
                 include_answer: false
               })
@@ -1529,8 +1550,9 @@ HAFIZA KULLANIM KURALLARI:
           }));
         })());
 
-        // WIKIPEDIA
+        // WIKIPEDIA: not a primary source for same-day news verification.
         tasks.push((async () => {
+          if (isNewsRequest) return [];
           const searchWikipedia = async language => {
             const url = new URL(
               `https://${language}.wikipedia.org/w/api.php`
@@ -1598,8 +1620,9 @@ HAFIZA KULLANIM KURALLARI:
           }));
         })());
 
-        // CROSSREF
+        // CROSSREF: bibliographic metadata is not a daily-news source.
         tasks.push((async () => {
+          if (isNewsRequest) return [];
           const url = new URL("https://api.crossref.org/works");
 
           url.search = new URLSearchParams({
@@ -1876,6 +1899,20 @@ HAFIZA KULLANIM KURALLARI:
       };
 
       const requestedDateRange = getRequestedDateRange(message);
+
+      if (isNewsRequest) {
+        // Daily-news requests must not be contaminated by encyclopedia or
+        // academic metadata. Only dated news search results are eligible.
+        const beforeNewsGate = sources.length;
+        sources = sources.filter(source => {
+          if (source.isAcademic === true) return false;
+          if (source.type !== "İnternet arama sonucu") return false;
+          const publishedDate = String(source.date || "").slice(0, 10);
+          return /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
+            publishedDate === runtimeDateKey;
+        });
+        relevanceStats.dateExcluded += beforeNewsGate - sources.length;
+      }
 
       let candidatesForSemanticReview =
         sources.map((source, index) => ({
