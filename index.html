@@ -682,6 +682,7 @@ const $ = id => document.getElementById(id);
 
 let supabaseClient = null;
 let currentUser = null;
+let authSessionGeneration = 0;
 let taskNotificationTimer = null;
 let authMode = "login";
 let conversations = [];
@@ -999,6 +1000,7 @@ async function saveConversation() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const conversationId = activeConversationId;
 
   const messagesSnapshot = currentMessages.map(message => ({
@@ -1025,7 +1027,7 @@ async function saveConversation() {
   renderHistory();
 
   const task = async () => {
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     const { error } = await supabaseClient
       .from("conversations")
@@ -1055,8 +1057,11 @@ async function saveConversation() {
 
 function scheduleConversationSave() {
   if (conversationSaveTimer) clearTimeout(conversationSaveTimer);
+  const ownerId = currentUser?.id || null;
+  const sessionGeneration = authSessionGeneration;
   conversationSaveTimer = setTimeout(() => {
     conversationSaveTimer = null;
+    if (!ownerId || currentUser?.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
     saveConversation().catch(error => {
       console.error("SCHEDULED_CONVERSATION_SAVE_ERROR", error);
     });
@@ -1071,6 +1076,7 @@ async function loadConversations() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
 
   try {
     const { data, error } = await supabaseClient
@@ -1081,7 +1087,7 @@ async function loadConversations() {
       .limit(50);
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     conversations = Array.isArray(data) ? data : [];
     restoreActiveConversation();
@@ -1136,6 +1142,21 @@ function newConversation() {
 
 async function updateUser(user) {
   const previousUserId = currentUser?.id || null;
+  const nextUserId = user?.id || null;
+  const identityChanged = previousUserId !== nextUserId;
+
+  if (identityChanged) {
+    authSessionGeneration += 1;
+    if (conversationSaveTimer) clearTimeout(conversationSaveTimer);
+    conversationSaveTimer = null;
+    stopTaskNotificationPolling();
+    isSending = false;
+    $("sendBtn").disabled = false;
+    pendingAttachments = [];
+    renderAttachments();
+  }
+
+  const sessionGeneration = authSessionGeneration;
   currentUser = user || null;
 
   if (!user) {
@@ -1170,7 +1191,7 @@ async function updateUser(user) {
 
   hideAuth();
 
-  if (previousUserId !== user.id) {
+  if (identityChanged) {
     conversations = [];
     currentMessages = [];
     activeConversationId = null;
@@ -1189,7 +1210,9 @@ async function updateUser(user) {
     renderHistory();
 
     await loadConversations();
+    if (authSessionGeneration !== sessionGeneration || currentUser?.id !== user.id) return;
     await loadUserSettings();
+    if (authSessionGeneration !== sessionGeneration || currentUser?.id !== user.id) return;
     startTaskNotificationPolling();
   }
 }
@@ -1608,6 +1631,11 @@ async function sendMessage() {
     return;
   }
 
+  const requestUserId = currentUser.id;
+  const requestSessionGeneration = authSessionGeneration;
+  const isCurrentRequestSession = () =>
+    currentUser?.id === requestUserId && authSessionGeneration === requestSessionGeneration;
+
   isSending = true;
   $("sendBtn").disabled = true;
   input.value = "";
@@ -1652,10 +1680,12 @@ async function sendMessage() {
   setStatus("AlBiDu AI yanıt hazırlıyor…");
 
   // Yanıt beklenirken sayfa kapansa/yenilense bile kullanıcı mesajı kayıtta olsun.
-  await saveConversation();
-
   try {
+    await saveConversation();
+    if (!isCurrentRequestSession()) return;
+
     const { data, error } = await supabaseClient.auth.getSession();
+    if (!isCurrentRequestSession()) return;
     if (error) throw error;
 
     const token = data.session?.access_token;
@@ -1671,6 +1701,7 @@ async function sendMessage() {
       }
       setStatus("GitHub dosyası güvenli bağlantı üzerinden okunuyor…");
       const sourceFile = await window.albiduReadGitHubFileForChat(prompt);
+      if (!isCurrentRequestSession()) return;
       if (!sourceFile) throw new Error("İstekte geçerli bir GitHub dosya yolu bulunamadı.");
       sourceContext = {
         repository: sourceFile.repository,
@@ -1703,6 +1734,7 @@ async function sendMessage() {
       let taskResult = {};
       try { taskResult = await taskResponse.json(); }
       catch { throw new Error("Hatırlatma servisi okunabilir JSON yanıtı vermedi."); }
+      if (!isCurrentRequestSession()) return;
 
       if (!taskResponse.ok) {
         throw new Error(taskResult.error || "Hatırlatma kaydedilemedi.");
@@ -1743,6 +1775,7 @@ async function sendMessage() {
       pendingAttachments = [];
       renderAttachments();
       await saveConversation();
+      if (!isCurrentRequestSession()) return;
       setStatus("");
       if ($("workspacePanel") && !$("workspacePanel").classList.contains("hidden")) {
         const heading = $("panelTitle")?.textContent || "";
@@ -1778,6 +1811,7 @@ async function sendMessage() {
     }
 
     const answer = await readAssistantResponse(response, text => {
+      if (!isCurrentRequestSession()) return;
       answerBubble.textContent = text;
       const lastMessage = currentMessages[currentMessages.length - 1];
       if (lastMessage?.role === "assistant") lastMessage.content = text;
@@ -1785,16 +1819,19 @@ async function sendMessage() {
       $("chat").scrollTop = $("chat").scrollHeight;
     });
 
+    if (!isCurrentRequestSession()) return;
     const lastMessage = currentMessages[currentMessages.length - 1];
     if (lastMessage?.role === "assistant") lastMessage.content = answer;
     addAssistantExportAction(answerBubble, answer);
     pendingAttachments = [];
     renderAttachments();
     await saveConversation();
+    if (!isCurrentRequestSession()) return;
 
     setStatus("");
 
   } catch (error) {
+    if (!isCurrentRequestSession()) return;
     console.error("SEND_MESSAGE_ERROR", error);
 
     const message = "Bir hata oluştu: " + (error.message || "Bilinmeyen hata");
@@ -1807,9 +1844,11 @@ async function sendMessage() {
     setStatus(message);
 
   } finally {
-    isSending = false;
-    $("sendBtn").disabled = false;
-    input.focus();
+    if (isCurrentRequestSession()) {
+      isSending = false;
+      $("sendBtn").disabled = false;
+      input.focus();
+    }
   }
 }
 
@@ -1818,6 +1857,7 @@ async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
 
   try {
     const { data, error } = await supabaseClient
@@ -1827,7 +1867,7 @@ async function loadUserSettings() {
       .maybeSingle();
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     const settings = data?.settings || {};
 
@@ -1859,6 +1899,7 @@ async function saveUserSettings() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const settingsSnapshot = {
     theme:$("settingTheme").value,
     instructions:$("settingInstructions").value,
@@ -1879,14 +1920,14 @@ async function saveUserSettings() {
       }, {onConflict:"user_id"});
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     document.documentElement.dataset.theme = settingsSnapshot.theme;
     $("settingsSaveStatus").textContent = "Ayarlar hesabınıza kaydedildi.";
 
   } catch (error) {
     console.error("SETTINGS_SAVE_ERROR", error);
-    if (currentUser?.id === ownerId) {
+    if (currentUser?.id === ownerId && authSessionGeneration === sessionGeneration) {
       $("settingsSaveStatus").textContent = "Kaydetme başarısız: " + error.message;
     }
   }
@@ -2085,12 +2126,15 @@ async function loadAdminConversation(conversationId) {
 
 async function refreshTaskNotificationBadge() {
   if (!currentUser || !supabaseClient) return;
+  const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const badge = $("taskNotificationBadge");
   if (!badge) return;
   const {count,error} = await supabaseClient.from("user_notifications")
     .select("id",{count:"exact",head:true})
-    .eq("user_id",currentUser.id)
+    .eq("user_id",ownerId)
     .is("read_at",null);
+  if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
   if (error) {
     console.warn("TASK_NOTIFICATION_COUNT_ERROR",error.message);
     return;
@@ -2143,6 +2187,7 @@ async function renderTaskWorkspace() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const [taskResult, notificationResult] = await Promise.all([
     supabaseClient.from("user_tasks")
       .select("id,kind,title,details,due_at,remind_at,next_fire_at,timezone,recurrence,lead_days,status,created_at")
@@ -2156,6 +2201,8 @@ async function renderTaskWorkspace() {
       .order("created_at", {ascending:false})
       .limit(30)
   ]);
+
+  if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
   const quotaBox = $("taskQuota");
   const activeTaskCount = Array.isArray(taskResult.data) ? taskResult.data.length : null;
