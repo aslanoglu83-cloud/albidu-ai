@@ -255,6 +255,17 @@ export default {
       messageContentType: Array.isArray(result?.choices?.[0]?.message?.content)
         ? "array"
         : typeof result?.choices?.[0]?.message?.content,
+      messageContentKeys: (() => {
+        const content = result?.choices?.[0]?.message?.content;
+        const sample = Array.isArray(content) ? content[0] : content;
+        return sample && typeof sample === "object" ? Object.keys(sample).slice(0, 12) : [];
+      })(),
+      completionTokens: Number.isFinite(result?.usage?.completion_tokens)
+        ? result.usage.completion_tokens
+        : null,
+      reasoningTokens: Number.isFinite(result?.usage?.completion_tokens_details?.reasoning_tokens)
+        ? result.usage.completion_tokens_details.reasoning_tokens
+        : null,
       responseType: Array.isArray(result?.response) ? "array" : typeof result?.response,
       outputType: Array.isArray(result?.output) ? "array" : typeof result?.output,
       outputItemTypes: Array.isArray(result?.output)
@@ -2599,7 +2610,10 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       const modelResult = await env.AI.run(MODEL, {
         messages: inferenceMessages,
         stream: false,
-        max_tokens: isCodeTask ? 4000 : 1200,
+        // GPT-OSS defaults to medium reasoning; reasoning tokens share the
+        // completion budget and can otherwise consume the entire short reply.
+        reasoning_effort: "low",
+        max_tokens: isCodeTask ? 6144 : 4096,
         temperature: isCodeTask ? 0.2 : 0.6
       });
 
