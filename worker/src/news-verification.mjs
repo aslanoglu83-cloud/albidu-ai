@@ -211,31 +211,47 @@ function safeFailureReason(error) {
 }
 
 export function validateNewsAnswer(answer, sources) {
-  const lines = String(answer || "").split(/\r?\n/);
+  const lines = String(answer || "").split(/\\r?\\n/);
   const starts = [];
   for (let i = 0; i < lines.length; i++) {
-    if (/^\s*(?:[-*•]|\d+[.)])\s+/.test(lines[i])) starts.push(i);
+    if (/^\\s*(?:[-*•]|\\d+[.)])\\s+/.test(lines[i])) starts.push(i);
   }
-  if (!starts.length) return { ok: false, reason: "numbered_or_bulleted_items_missing", checkedItems: 0 };
+  if (!starts.length) return {
+    ok: false, reason: "numbered_or_bulleted_items_missing", checkedItems: 0, failures: [], items: []
+  };
   const failures = [];
+  const items = [];
   for (let index = 0; index < starts.length; index++) {
     const start = starts[index];
     const end = starts[index + 1] ?? lines.length;
-    const block = lines.slice(start, end).join("\n");
-    const citations = [...block.matchAll(/\[(\d+)\]/g)].map(match => Number(match[1]));
-    const domains = new Set();
-    for (const citation of citations) {
-      const source = sources[citation - 1];
-      if (source?.contentVerified === true && source?.publisherDomain) {
-        domains.add(source.publisherDomain);
-      }
-    }
-    if (domains.size < 2) failures.push({ item: index + 1, independentPublishers: domains.size });
+    const block = lines.slice(start, end).join("\\n");
+    const citationIds = [...new Set([...block.matchAll(/\\[(\\d+)\\]/g)].map(match => Number(match[1])))];
+    const citedSources = citationIds.map(id => ({ id, source: sources[id - 1] }))
+      .filter(entry => entry.source?.contentVerified === true && entry.source?.publisherDomain);
+    const domains = [...new Set(citedSources.map(entry => entry.source.publisherDomain))];
+    const item = {
+      id: index + 1,
+      text: block.slice(0, 1200),
+      citationIds,
+      publishers: domains,
+      evidence: citedSources.map(entry => ({
+        id: entry.id,
+        publisherDomain: entry.source.publisherDomain,
+        title: String(entry.source.title || "").slice(0, 250),
+        content: String(entry.source.content || "").slice(0, 3200)
+      }))
+    };
+    items.push(item);
+    if (domains.length < 2) failures.push({
+      item: index + 1,
+      independentPublishers: domains.length
+    });
   }
   return {
     ok: failures.length === 0,
     reason: failures.length ? "insufficient_independent_publishers_per_item" : "",
     checkedItems: starts.length,
-    failures
+    failures,
+    items
   };
 }
