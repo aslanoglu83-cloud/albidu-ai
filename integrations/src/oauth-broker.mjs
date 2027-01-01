@@ -27,7 +27,7 @@ export async function exchangeOAuthCode({
   const response=await fetchImpl(provider.tokenEndpoint,{
    method:"POST",
    headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},
-   body:form.toString(),redirect:"error",signal:controller.signal
+   body:form.toString(),redirect: "manual",signal:controller.signal
   });
   const raw=await readBoundedResponseText(response,256*1024);
   try{payload=raw?JSON.parse(raw):{};}catch{throw new Error("OAuth provider returned an invalid response.");}
