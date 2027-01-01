@@ -29,3 +29,5 @@ for (const [name, prompt] of [["research", researchPrompt], ["normal chat", norm
 }
 
 console.log("Assistant identity, Turkish quality, and live-date prompt policy tests passed.");
+
+assert.ok(worker.includes("maxTokens: isCodeTask ? 6144 : 4096"), "Diagnostics must report the actual configured token budget");
