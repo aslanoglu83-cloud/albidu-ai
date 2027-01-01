@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const html = readFileSync("index.html", "utf8");
 
 assert.match(html, /answer-word-export-btn/, "Assistant responses must expose Word export");
-assert.match(html, /wordButton\.textContent = "↓ Word olarak indir \.docx"/, "Word export action must identify DOCX format");
+assert.match(html, /wordButton\.textContent = "↓ Word olarak indir \\(\\.docx\\)"/, "Word export action must identify DOCX format");
 assert.match(html, /async function loadDocxLibrary\(\)/, "DOCX library loader must exist");
 assert.ok(html.includes("https://unpkg.com/docx@9.24.0/dist/index.iife.js"), "Use a pinned browser DOCX build");
 assert.match(html, /async function exportTextDocx\(content\)/, "DOCX export function must exist");
