@@ -5,8 +5,8 @@
     { id: "google-workspace", name: "Google Workspace", detail: "Gmail, Drive ve Takvim için salt okunur erişim.", group: "Üretkenlik", oauth: true },
     { id: "github", name: "GitHub", detail: "İlk aşamada herkese açık depolar ve Actions verileri. Özel depolar için ayrıca salt okunur GitHub App kurulumu gerekir.", group: "Geliştirme", oauth: true },
     { id: "slack", name: "Slack", detail: "Çalışma alanı kimliği, herkese açık kanal listesi ve yetkili kanal geçmişi; mesaj gönderme kapalı.", group: "İletişim", oauth: true },
-    { id: "supabase", name: "Supabase", detail: "Proje bilgileri. SQL ve veritabanı yazma işlemleri kapalı.", group: "Geliştirme", statusLabel: "Hesap bağlantısı geliştiriliyor", actionLabel: "Kurulum bekliyor" },
-    { id: "cloudflare", name: "Cloudflare", detail: "Hesap ve Worker envanteri. Dağıtım ve DNS yazma kapalı.", group: "Geliştirme", statusLabel: "Hesap bağlantısı geliştiriliyor", actionLabel: "Kurulum bekliyor" },
+    { id: "supabase", name: "Supabase", detail: "Yalnızca proje metaverisi. SQL ve veritabanı yazma işlemleri kapalı.", group: "Geliştirme", tokenAuth: true, statusLabel: "API anahtarıyla güvenli bağlantı", actionLabel: "API anahtarıyla bağla" },
+    { id: "cloudflare", name: "Cloudflare", detail: "Hesap ve Worker envanteri. Dağıtım ve DNS yazma kapalı.", group: "Geliştirme", tokenAuth: true, statusLabel: "API token ile güvenli bağlantı", actionLabel: "API token ile bağla" },
     { id: "firecrawl", name: "Firecrawl", detail: "Devre dışı: SSRF, DNS ve yönlendirme güvenlik kontrolleri tamamlanana kadar sayfa çıkarımı yapılmaz.", group: "Araştırma", statusLabel: "Güvenlik incelemesi", actionLabel: "Güvenlik nedeniyle kapalı" },
     { id: "dropbox", name: "Dropbox", detail: "Hesap ve dosya/klasör metaverisi; dosya içeriği okuma, yükleme ve paylaşım kapalı. OAuth staging migration ve istemci ayarı bekleniyor.", group: "Dosyalar", oauth: false, statusLabel: "OAuth yapılandırması bekleniyor", actionLabel: "OAuth kurulumu bekliyor" },
     { id: "pubmed", name: "PubMed", detail: "NCBI üzerinden herkese açık biyomedikal literatür araması.", group: "Araştırma", public: true },
@@ -590,9 +590,53 @@
         top.append(make("span", "integration-status" + (connected ? " connected" : ""), status));
         card.append(top);
         card.append(make("p", "", provider.detail));
-        const button = make("button", "", provider.public || serverStatus === "available" ? "Kullanılabilir" : connected ? "Bağlandı" : pending ? "Yetkilendirme bekleniyor" : provider.oauth && serverStatus === "connectable" ? "Hesabı bağla" : (provider.actionLabel || "Hazırlanıyor"));
+        const button = make("button", "", provider.public || serverStatus === "available" ? "Kullanılabilir" : connected ? "Bağlandı" : pending ? "Yetkilendirme bekleniyor" : provider.oauth && serverStatus === "connectable" ? "Hesabı bağla" : provider.tokenAuth && serverStatus === "connectable" ? provider.actionLabel : (provider.actionLabel || "Hazırlanıyor"));
         button.type = "button";
-        button.disabled = provider.public || serverStatus === "available" || connected || !provider.oauth || serverStatus !== "connectable";
+        button.disabled = provider.public || serverStatus === "available" || connected || (!provider.oauth && !provider.tokenAuth) || serverStatus !== "connectable";
+        if (provider.tokenAuth && !connected && !pending && serverStatus === "connectable") {
+          button.addEventListener("click", () => {
+            const existingForm = card.querySelector(".integration-token-form");
+            if (existingForm) { existingForm.remove(); return; }
+            const form = make("form", "integration-token-form");
+            const field = make("input");
+            field.type = "password";
+            field.autocomplete = "off";
+            field.spellcheck = false;
+            field.required = true;
+            field.maxLength = 4096;
+            field.placeholder = provider.id === "supabase" ? "Supabase Personal Access Token" : "Cloudflare API Token";
+            field.setAttribute("aria-label", field.placeholder);
+            field.style.cssText = "width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);margin:8px 0";
+            const submit = make("button", "", "Doğrula ve güvenli kaydet");
+            submit.type = "submit";
+            const cancel = make("button", "", "Vazgeç");
+            cancel.type = "button";
+            cancel.addEventListener("click", () => { field.value = ""; form.remove(); });
+            form.append(field, submit, cancel);
+            form.addEventListener("submit", async event => {
+              event.preventDefault();
+              const token = field.value.trim();
+              if (!token) return;
+              submit.disabled = true;
+              field.disabled = true;
+              submit.textContent = "Doğrulanıyor…";
+              try {
+                await api("integrations.token.connect", { providerId: provider.id, token });
+                field.value = "";
+                setStatus(provider.name + " bağlantısı doğrulandı ve şifreli olarak kaydedildi.");
+                await renderIntegrationWorkspace();
+              } catch (error) {
+                field.value = "";
+                field.disabled = false;
+                submit.disabled = false;
+                submit.textContent = "Tekrar dene";
+                setStatus(error.message);
+              }
+            });
+            card.append(form);
+            field.focus();
+          });
+        }
         if (provider.oauth && !connected && !pending) {
           button.addEventListener("click", async () => {
             const approved = confirm(
