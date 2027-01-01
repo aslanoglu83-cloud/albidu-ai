@@ -4,6 +4,7 @@ import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
+import { fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 
 
 // ============================================================
@@ -1467,18 +1468,6 @@ HAFIZA KULLANIM KURALLARI:
           userIntentMessage || message
         );
 
-      const getIstanbulDateKey = value => {
-        const raw = String(value || "").trim();
-        if (!raw) return "";
-        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-        const timestamp = Date.parse(raw);
-        if (!Number.isFinite(timestamp)) return "";
-        const parts = new Intl.DateTimeFormat("en-CA", {
-          timeZone: "Europe/Istanbul",
-          year: "numeric", month: "2-digit", day: "2-digit"
-        }).formatToParts(new Date(timestamp));
-        return [parts.find(x => x.type === "year")?.value, parts.find(x => x.type === "month")?.value, parts.find(x => x.type === "day")?.value].join("-");
-      };
       const researchPattern =
         /internet|web'de|webde|araştır|araştırma|kaynak|akademik|bilimsel|tarihsel|güncel|bugün|dün|son dakika|haber|fiyat|karşılaştır|incele|listele|2026|2027/i;
 
@@ -1498,7 +1487,10 @@ HAFIZA KULLANIM KURALLARI:
         dateExcluded: 0,
         newsDateMissing: 0,
         newsDateOutsideDay: 0,
-        newsDateIncluded: 0
+        newsDateIncluded: 0,
+        newsArticleFetchFailed: 0,
+        newsPageDateMismatch: 0,
+        newsContentVerified: 0
       };
 
       const buildSearchQuery = value => {
@@ -1929,6 +1921,30 @@ HAFIZA KULLANIM KURALLARI:
           return true;
         });
         relevanceStats.dateExcluded += beforeNewsGate - sources.length;
+
+        const datedNewsSources = sources;
+        const fetchedNewsSources = await mapWithConcurrency(datedNewsSources, 3, async source => {
+          const article = await fetchNewsArticle(source.url);
+          if (!article.ok) { relevanceStats.newsArticleFetchFailed++; return null; }
+          if (article.publishedDate && article.publishedDate !== runtimeDateKey) {
+            relevanceStats.newsPageDateMismatch++; return null;
+          }
+          const searchDate = normalizeIstanbulDateKey(source.date);
+          if (!searchDate || searchDate !== runtimeDateKey) {
+            relevanceStats.newsPageDateMismatch++; return null;
+          }
+          relevanceStats.newsContentVerified++;
+          return {
+            ...source, searchSnippet: source.content, content: article.text,
+            url: article.finalUrl || source.url,
+            publisherDomain: article.publisherDomain || getPublisherDomain(source.url),
+            pageTitle: article.title,
+            pagePublishedDate: article.publishedDate || "Sayfada açık tarih meta verisi bulunamadı",
+            contentVerified: true,
+            verification: "Haber sayfası HTTPS üzerinden açıldı; sayfa metni çıkarıldı ve tarih kontrolü yapıldı."
+          };
+        });
+        sources = fetchedNewsSources.filter(Boolean);
       }
 
       let candidatesForSemanticReview =
@@ -2305,7 +2321,12 @@ Kurallar:
           `URL: ${x.url}`,
           `DOI: ${x.doi || "Belirtilmemiş"}`,
           `Tarih: ${x.date}`,
-          `İçerik: ${(x.content || "").slice(0, 1800)}`
+          ...(isNewsRequest ? [
+            `Yayıncı alan adı: ${x.publisherDomain || "Belirlenemedi"}`,
+            `Sayfa tarihi: ${x.pagePublishedDate || "Belirtilmedi"}`,
+            `Sayfa içeriği açılarak kontrol edildi: ${x.contentVerified === true ? "Evet" : "Hayır"}`
+          ] : []),
+          `İçerik: ${(x.content || "").slice(0, 5000)}`
         ].join("\n")
       ).join("\n\n");
 
@@ -2350,6 +2371,11 @@ Kurallar:
                 "Hakemlilik: Bu sistem tarafından doğrulanmadı",
                 `Doğrulama: ${x.verification}`,
                 `Tarih: ${x.date}`,
+                ...(isNewsRequest ? [
+                  `Yayıncı alan adı: ${x.publisherDomain || "Belirlenemedi"}`,
+                  `Sayfa içeriği açıldı: ${x.contentVerified === true ? "Evet" : "Hayır"}`,
+                  `Sayfa tarihi: ${x.pagePublishedDate || "Belirtilmedi"}`
+                ] : []),
                 `Bağlantı: ${x.url}`,
                 x.doi
                   ? `DOI: https://doi.org/${normalizeDoi(x.doi)}`
@@ -2383,7 +2409,11 @@ Kurallar:
               `Bugünün tarihiyle eşleşen haber sonucu: ${relevanceStats.newsDateIncluded}`,
               `Yayın tarihi eksik/okunamayan haber sonucu: ${relevanceStats.newsDateMissing}`,
               `İstanbul yerel tarihinin dışında kalan haber sonucu: ${relevanceStats.newsDateOutsideDay}`,
-              `Haber tarihi referansı: ${runtimeDateKey} (Europe/Istanbul)`
+              `Haber tarihi referansı: ${runtimeDateKey} (Europe/Istanbul)`,
+              `Haber sayfası açma başarısız: ${relevanceStats.newsArticleFetchFailed}`,
+              `Sayfa tarihi bugünün tarihiyle uyuşmayan: ${relevanceStats.newsPageDateMismatch}`,
+              `İçeriği açılarak kontrol edilen haber: ${relevanceStats.newsContentVerified}`,
+              `Farklı yayıncı alan adı sayısı: ${new Set(sources.map(x => x.publisherDomain).filter(Boolean)).size}`
             ] : []),
             `Kullanılan tarih aralığı: ${requestedDateRange?.label || "Belirtilmedi"}`,
             `Doğrudan ilgili akademik kaynak: ${directAcademicCount}`,
@@ -2492,6 +2522,15 @@ KAYNAK KURALLARI:
 10. Çelişen bulguları açıkla.
 11. Hakemlilik ayrıca doğrulanmadıkça hakemli yayın olarak sunma.
 
+${isNewsRequest ? `HABER İÇİN ZORUNLU DOĞRULAMA:
+- Yalnızca sayfa içeriği açılarak kontrol edildi: Evet olan haber kaynaklarını kullan.
+- Her haber maddesini numaralı liste olarak yaz.
+- Her maddeyi aynı iddiayı gerçekten destekleyen en az iki kaynak numarasıyla destekle.
+- Bu kaynakların yayıncı alan adları farklı olmalıdır; aynı yayın grubunun alt alan adları bağımsız değildir.
+- Aynı ajans metninin kopyası veya sendikasyonu bağımsız teyit sayılmaz.
+- Yeterli kanıt yoksa madde üretme; doğrulanabilen madde sayısı 10’dan az olabilir.
+` : ""}
+
 ARAŞTIRMA KANIT EŞİĞİ:
 ${
   evidenceGate
@@ -2543,7 +2582,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
 
         const invalidCitations = [];
 
-        const checkedAnswer = answer.replace(
+        let checkedAnswer = answer.replace(
           /\[(\d+)\]/g,
           (match, number) => {
             const index = Number(number);
@@ -2557,10 +2596,21 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           }
         );
 
-        const citationWarning = invalidCitations.length
+        let citationWarning = invalidCitations.length
           ? "\n\nKAYNAK KONTROL UYARISI: Geçersiz kaynak numaraları: " +
             [...new Set(invalidCitations)].join(", ")
           : "";
+
+        if (isNewsRequest) {
+          const newsEvidenceValidation = validateNewsAnswer(checkedAnswer, sources);
+          if (!newsEvidenceValidation.ok) {
+            checkedAnswer = "Bugünün haberleri için yeterli bağımsız içerik kanıtı sağlanamadı. " +
+              "Her haber maddesini destekleyen, içeriği açılarak kontrol edilmiş en az iki farklı yayıncı bulunmadığından doğrulanmış haber listesi sunmuyorum.";
+            citationWarning = "\n\nHABER KANIT EŞİĞİ: Yanıt madde başına en az iki farklı yayıncı koşulunu geçemedi. " +
+              "Kontrol edilen madde: " + newsEvidenceValidation.checkedItems +
+              "; koşulu geçemeyen madde: " + newsEvidenceValidation.failures.length + ".";
+          }
+        }
 
         console.log(
           "RESEARCH_SUMMARY",
