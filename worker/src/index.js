@@ -2,6 +2,7 @@ import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integra
 import { isAdminUser } from "./admin-auth.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
+import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 
 
 // ============================================================
@@ -1174,18 +1175,8 @@ Kurallar:
           : [];
       };
 
-      // Hassas kişisel verilerin kalıcı hafızaya yazılmasını engelleyen
-      // savunma katmanı. Bu filtre kusursuz sınıflandırma garantisi vermez.
-      const containsSensitivePersonalData = value => {
-        const text = normalize(value);
-        const patterns = [
-          /\b(diagnoz|teshis|hastalik|tedavi|ilac|ameliyat|kanser|diyabet|depresyon|anksiyete|bipolar|hiv|hamilelik|gebelik)\b/,
-          /\b(dinim|mezhebim|inancim|muslumanim|hristiyan|yahudiyim|ateistim)\b/,
-          /\b(siyasi gorus|parti uyeligi|oy verdim|oy verecegim|ideolojim)\b/,
-          /\b(etnik koken|irkim|milliyetim|cinsel yonelim|cinsel hayat|cinsel iliski)\b/
-        ];
-        return patterns.some(pattern => pattern.test(text));
-      };
+      // Multi-language privacy filter; keep sensitive attributes out of persistent memory.
+      const containsSensitivePersonalData = isSensitiveMemoryValue;
 
       const savePersistentMemories = async items => {
         if (!Array.isArray(items) || !items.length) return;
