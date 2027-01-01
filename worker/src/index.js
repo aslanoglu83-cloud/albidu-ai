@@ -575,7 +575,7 @@ export default {
         try {
           reservation = await reserveDailyUsage(env.DB, {
             userId: authenticatedUser.id,
-            timeZone: safeText(body.timezone || "Europe/Istanbul", 80),
+            timeZone: "UTC",
             limit: 10
           });
         } catch {
@@ -584,7 +584,7 @@ export default {
         }
         if (!reservation.allowed) {
           return json({
-            error: "Günlük ücretsiz 10 soru hakkınız doldu. Yeni hak, yerel takvim gününüz yenilendiğinde açılacak.",
+            error: "Günlük ücretsiz 10 soru hakkınız doldu. Yeni hak, UTC takvim günü yenilendiğinde açılacak.",
             code: "DAILY_QUOTA_REACHED",
             used: reservation.used,
             limit: reservation.limit,
