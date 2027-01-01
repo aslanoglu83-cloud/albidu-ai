@@ -14,6 +14,15 @@ assert.ok(
   "Europe PMC must use the shared biomedical query predicate."
 );
 
+assert.ok(
+  source.includes(String.raw\`/\b(cancer|tumou?r)\`),
+  "Biomedical keyword matching must use real RegExp word boundaries."
+);
+assert.ok(
+  !source.includes(String.raw\`/\\b(cancer|tumou?r)\`),
+  "Biomedical keyword matching must not search for a literal backslash-b sequence."
+);
+
 const europePmcBlock = source.slice(source.indexOf("// EUROPE PMC"));
 assert.ok(europePmcBlock.includes("if (!isBiomedicalQuery(searchQuery)) return [];"));
 assert.ok(
