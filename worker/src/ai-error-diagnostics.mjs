@@ -18,6 +18,54 @@ function findSafeErrorDetails(error) {
   }
   return { providerStatus: null, providerInternalCode: null };
 }
+function safeMessageClass(message) {
+  const value = String(message || "").slice(0, 1200);
+  if (/\\b3006\\b|too large|request size|payload size/i.test(value)) return "request_too_large";
+  if (/\\b3036\\b|daily allocation|quota exhausted|account limited/i.test(value)) return "account_quota";
+  if (/\\b3040\\b|capacity|overloaded|at capacity/i.test(value)) return "capacity";
+  if (/\\b3007\\b|\\b3008\\b|timeout|timed out|deadline/i.test(value)) return "timeout";
+  if (/\\b429\\b|rate.?limit|too many requests/i.test(value)) return "rate_limited";
+  if (/\\b401\\b|\\b403\\b|unauthorized|forbidden|authentication/i.test(value)) return "authorization";
+  if (/\\b404\\b|model.*not found|no such model/i.test(value)) return "model_not_found";
+  if (/\\b400\\b|invalid|unsupported|schema|validation/i.test(value)) return "invalid_request";
+  if (/\\b5\\d\\d\\b|internal server|service unavailable|internal error/i.test(value)) return "upstream_server";
+  if (/workers ai|cloudflare|\\bai\\b/i.test(value)) return "provider_error";
+  if (/fetch failed|network|socket|connection/i.test(value)) return "network";
+  return value ? "unclassified" : "empty";
+}
+
+// Only property names, primitive metadata and allowlisted message categories are emitted.
+// Never serialize raw exception messages, request/response bodies, headers or prompt data.
+function safeErrorShape(error) {
+  if (!error || (typeof error !== "object" && typeof error !== "function")) {
+    return { valueType: typeof error, chain: [] };
+  }
+  const chain = [];
+  let current = error;
+  for (let depth = 0; current && depth < 3; depth++) {
+    const keys = (() => {
+      try { return Object.keys(current).slice(0, 20); } catch { return []; }
+    })();
+    const message = String(current?.message || "");
+    const response = current?.response;
+    chain.push({
+      name: String(current?.name || current?.constructor?.name || "Error").slice(0, 40),
+      ownKeys: keys,
+      messageLength: message.length,
+      messageClass: safeMessageClass(message),
+      status: Number.isInteger(current?.status) ? current.status : null,
+      statusCode: Number.isInteger(current?.statusCode) ? current.statusCode : null,
+      httpStatus: Number.isInteger(current?.httpStatus) ? current.httpStatus : null,
+      code: Number.isInteger(current?.code) ? current.code : null,
+      responseStatus: Number.isInteger(response?.status) ? response.status : null,
+      hasResponse: Boolean(response),
+      hasCause: Boolean(current?.cause)
+    });
+    current = current?.cause;
+  }
+  return { valueType: typeof error, chain };
+}
+
 export function classifyAIWorkerError(error, stage = "") {
   const message = String(error?.message || "");
   const details = findSafeErrorDetails(error);
@@ -41,5 +89,5 @@ export function classifyAIWorkerError(error, stage = "") {
     : /Tavily/i.test(message) ? "SEARCH_SERVICE_ERROR"
     : /Supabase|PostgREST|auth\/v1/i.test(message) ? "AUTH_OR_DATABASE_ERROR"
     : /D1|SQLITE|database|no such table/i.test(message) ? "DATABASE_ERROR" : "UNCLASSIFIED_ERROR";
-  return { errorType, errorCode, providerStatus, providerInternalCode, fallbackProviderStatus, fallbackInternalCode };
+  return { errorType, errorCode, providerStatus, providerInternalCode, fallbackProviderStatus, fallbackInternalCode, errorShape: safeErrorShape(error), fallbackErrorShape: error?.researchFallback?.errorShape || null };
 }
