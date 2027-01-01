@@ -2019,8 +2019,13 @@ HAFIZA KULLANIM KURALLARI:
               }
             }
             const verifiedFollowups = await mapWithConcurrency(followupCandidates, 3, async source => {
+              const searchDate = normalizeIstanbulDateKey(source.date);
+              if (!searchDate) relevanceStats.newsDateMissing++;
+              else if (searchDate !== runtimeDateKey) relevanceStats.newsDateOutsideDay++;
               const article = await fetchNewsArticle(source.url);
-              if (!article.ok || !article.publishedDate || article.publishedDate !== runtimeDateKey) return null;
+              if (!article.ok) { relevanceStats.newsArticleFetchFailed++; return null; }
+              if (!article.publishedDate) { relevanceStats.newsPageDateMissing++; return null; }
+              if (article.publishedDate !== runtimeDateKey) { relevanceStats.newsPageDateMismatch++; return null; }
               relevanceStats.newsFollowupPagesVerified++; relevanceStats.newsDateIncluded++; relevanceStats.newsContentVerified++;
               return { ...source, searchSnippet: source.content, content: article.text, url: article.finalUrl || source.url, publisherDomain: article.publisherDomain || getPublisherDomain(source.url), pageTitle: article.title, pagePublishedDate: article.publishedDate, pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi", contentVerified: true, verification: "Hedefli arama sonucu; HTTPS yayıncı sayfası açıldı, içerik çıkarıldı ve açık yayın tarihi İstanbul yerel tarihiyle eşleşti." };
             });
