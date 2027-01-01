@@ -1,3 +1,24 @@
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS usage_events (
+ id TEXT PRIMARY KEY NOT NULL,
+ user_id TEXT NOT NULL,
+ usage_date TEXT NOT NULL,
+ usage_type TEXT NOT NULL CHECK (usage_type IN ('chat','image')),
+ status TEXT NOT NULL CHECK (status IN ('reserved','charged')),
+ created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS usage_events_user_day_type_idx
+ ON usage_events (user_id,usage_date,usage_type,status,created_at);
+`;
+const initializedDatabases = new WeakSet();
+
+async function ensureDailyUsageSchema(db) {
+ if (initializedDatabases.has(db)) return;
+ if (!db || typeof db.exec !== "function") throw new TypeError("D1 schema initialization unavailable");
+ await db.exec(SCHEMA_SQL);
+ initializedDatabases.add(db);
+}
+
 const RESERVE_SQL = `
 INSERT INTO usage_events (id, user_id, usage_date, usage_type, status, created_at)
 SELECT ?, ?, ?, 'chat', 'reserved', ?
@@ -26,6 +47,7 @@ export async function reserveDailyUsage(db,{userId,timeZone="UTC",limit=10,now=D
  if(!db||typeof db.prepare!=="function")throw new TypeError("D1 unavailable");
  if(typeof userId!=="string"||!userId.trim())throw new TypeError("User ID required");
  if(!Number.isInteger(limit)||limit<1||limit>1000)throw new RangeError("Invalid quota limit");
+ await ensureDailyUsageSchema(db);
  const date=localDateKey(timeZone,now), seconds=Math.floor(now/1000), cutoff=seconds-600;
  const inserted=await db.prepare(RESERVE_SQL).bind(reservationId,userId,date,seconds,userId,date,cutoff,limit).first();
  let countRow;
