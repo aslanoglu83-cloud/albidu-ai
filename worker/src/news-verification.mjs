@@ -101,20 +101,26 @@ export function extractArticleText(html) {
     ""
   ).replace(/<[^>]+>/g, " ").trim().slice(0, 300);
 
+  const metaTags = source.match(/<meta\b[^>]*>/gi) || [];
+  const readAttributes = tag => {
+    const attrs = {};
+    for (const match of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
+    return attrs;
+  };
   const metaContent = name => {
-    const tags = source.match(/<meta\b[^>]*>/gi) || [];
-    for (const tag of tags) {
-      const key = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1]?.toLowerCase();
-      const value = tag.match(/content=["']([^"']+)["']/i)?.[1];
-      if (key === name.toLowerCase() && value) return value;
+    for (const tag of metaTags) {
+      const attrs = readAttributes(tag);
+      if ([attrs.property, attrs.name, attrs.itemprop].some(value => String(value || "").toLowerCase() === name.toLowerCase()) && attrs.content) return attrs.content;
     }
     return "";
   };
   const dateCandidates = [
     metaContent("article:published_time"),
     metaContent("datePublished"),
-    source.match(/["']datePublished["']\s*:\s*["']([^"']+)["']/i)?.[1],
-    source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
+    metaContent("pubdate"),
+    metaContent("publish-date"),
+    ...[...source.matchAll(/["']datePublished["']\s*:\s*["']([^"']+)["']/gi)].map(match => match[1]),
+    ...[...source.matchAll(/<time\b[^>]*datetime=["']([^"']+)["'][^>]*>/gi)].map(match => match[1])
   ].filter(Boolean);
   const publishedDate = dateCandidates.map(normalizeIstanbulDateKey).find(Boolean) || "";
 
@@ -238,6 +244,42 @@ function isNearDuplicateArticle(left, right) {
   for (const token of a) if (b.has(token)) intersection++;
   const union = a.size + b.size - intersection;
   return union > 0 && intersection / union >= 0.88;
+}
+
+const TURKISH_MONTHS = { ocak:1, şubat:2, subat:2, mart:3, nisan:4, mayıs:5, mayis:5, haziran:6, temmuz:7, ağustos:8, agustos:8, eylül:9, eylul:9, ekim:10, kasım:11, kasim:11, aralık:12, aralik:12 };
+const ENGLISH_MONTHS = { january:1, jan:1, february:2, feb:2, march:3, mar:3, april:4, apr:4, may:5, june:6, jun:6, july:7, jul:7, august:8, aug:8, september:9, sep:9, sept:9, october:10, oct:10, november:11, nov:11, december:12, dec:12 };
+
+function normalizeExplicitHumanDate(value) {
+  const raw = String(value || "").trim().replace(/[.,;]+$/, "");
+  const iso = raw.match(/\b\d{4}-\d{2}-\d{2}\b/);
+  if (iso) return normalizeIstanbulDateKey(iso[0]);
+  let match = raw.match(/\b(\d{1,2})\s+([\p{L}]+)\s+(\d{4})\b/u);
+  if (match) {
+    const month = TURKISH_MONTHS[match[2].toLocaleLowerCase("tr-TR")] || ENGLISH_MONTHS[match[2].toLowerCase()];
+    if (month) return normalizeIstanbulDateKey(match[3] + "-" + String(month).padStart(2,"0") + "-" + match[1].padStart(2,"0"));
+  }
+  match = raw.match(/\b([\p{L}]+)\s+(\d{1,2}),?\s+(\d{4})\b/u);
+  if (match) {
+    const month = ENGLISH_MONTHS[match[1].toLowerCase()];
+    if (month) return normalizeIstanbulDateKey(match[3] + "-" + String(month).padStart(2,"0") + "-" + match[2].padStart(2,"0"));
+  }
+  return "";
+}
+
+/**
+ * Accept only Tavily's cleaned publisher-page raw content, with substantial
+ * text and an explicit publication-date label matching the requested day.
+ * Search snippets, updated dates, and undated extracts never qualify.
+ */
+export function buildNewsFallbackEvidence(source, expectedDate) {
+  const text = String(source?.rawContent || "").trim();
+  if (text.length < 600 || !getSafeNewsUrl(source?.url)) return null;
+  const dateLabel = /(?:^|[\n|])\s*(?:\*{0,2})?(?:published(?:\s+on|\s+date)?|publication\s+date|date\s+published|yayın\s+tarihi|yayımlanma\s+tarihi|yayinlanma\s+tarihi)(?:\*{0,2})\s*[:：\-–]\s*([^\n|]{4,60})/im;
+  const match = text.match(dateLabel);
+  if (!match) return null;
+  const publishedDate = normalizeExplicitHumanDate(match[1]);
+  if (!publishedDate || publishedDate !== expectedDate) return null;
+  return { text: text.slice(0, MAX_ARTICLE_CHARS), publishedDate, dateEvidence: "Tavily'nin yayıncı URL'sinden çıkardığı içerikte açık yayın tarihi ibaresi" };
 }
 
 export function validateNewsAnswer(answer, sources) {
