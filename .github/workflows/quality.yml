@@ -33,6 +33,8 @@ jobs:
         run: node scripts/test-auth-session-isolation.mjs
       - name: Test signup password security
         run: node worker/scripts/test-password-policy.mjs
+      - name: Test Cloudflare Turnstile authentication
+        run: node scripts/test-turnstile-auth.mjs
       - name: Test admin Worker API security
         run: |
           node worker/scripts/test-admin-worker-api.mjs
