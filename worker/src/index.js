@@ -341,8 +341,7 @@ export default {
               return typeof part?.text === "string" ? part.text : "";
             })
             .filter(Boolean)
-            .join("
-");
+            .join("\\n");
         }
 
         content = content.trim();
