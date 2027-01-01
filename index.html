@@ -840,6 +840,21 @@ function addAssistantExportAction(bubble, content) {
   button.addEventListener("click", function() { exportTextPdf(content); });
   row.appendChild(button);
 
+  const excelButton = document.createElement("button");
+  excelButton.type = "button";
+  excelButton.className = "cv-export-btn answer-excel-export-btn";
+  excelButton.textContent = "↓ Excel olarak indir";
+  excelButton.addEventListener("click", async function() {
+    try {
+      await exportTextXlsx(content);
+      setStatus("Excel dosyası hazırlandı ve indirildi.");
+    } catch (error) {
+      console.error("EXCEL_EXPORT_ERROR", error);
+      setStatus("Excel dışa aktarma başarısız: " + (error.message || "Bilinmeyen hata"));
+    }
+  });
+  row.appendChild(excelButton);
+
   const data = extractCvObject(content);
   if (data && !row.querySelector(".cv-export-btn:not(.answer-export-btn)")) {
     const cvButton = document.createElement("button");
@@ -1580,6 +1595,60 @@ async function extractSpreadsheetText(file) {
     sections.push("[Excel güvenlik sınırı: en fazla 8 sayfa, sayfa başına 200 satır ve 40 sütun işlendi.]");
   }
   return sections.join("\n\n");
+}
+
+function splitMarkdownTableRow(line) {
+  return String(line || "")
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map(cell => cell.trim().replace(/\\\|/g, "|"));
+}
+
+function exportTextXlsx(content) {
+  return loadXlsxLibrary().then(XLSX => {
+    const lines = String(content || "").replace(/\r/g, "").split("\n");
+    const separator = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+    let tableRows = [];
+
+    for (let i = 0; i < lines.length - 1; i++) {
+      if (!lines[i].includes("|") || !separator.test(lines[i + 1])) continue;
+      const candidate = [splitMarkdownTableRow(lines[i])];
+      for (let j = i + 2; j < lines.length && lines[j].includes("|") && candidate.length < 5000; j++) {
+        candidate.push(splitMarkdownTableRow(lines[j]));
+      }
+      if (candidate[0].length > 1) {
+        tableRows = candidate;
+        break;
+      }
+    }
+
+    const workbook = XLSX.utils.book_new();
+    let rows;
+    let sheetName;
+
+    if (tableRows.length) {
+      rows = tableRows.map(row => row.slice(0, 40).map(cell => String(cell).slice(0, 300)));
+      sheetName = "Veri";
+    } else {
+      rows = lines.slice(0, 5000).map(line => [String(line).slice(0, 300)]);
+      sheetName = "Metin";
+    }
+
+    if (!rows.length) rows = [["AlBiDu AI çıktısı"]];
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+
+    if (lines.length > 5000 || tableRows.some(row => row.length > 40 || row.some(cell => String(cell).length > 300))) {
+      const note = XLSX.utils.aoa_to_sheet([[
+        "Güvenlik sınırı nedeniyle dışa aktarma 5.000 satır, 40 sütun ve hücre başına 300 karakter ile sınırlandırıldı."
+      ]]);
+      XLSX.utils.book_append_sheet(workbook, note, "Bilgi");
+    }
+
+    XLSX.writeFile(workbook, "AlBiDu-AI-cikti.xlsx", {compression:true});
+  });
 }
 
 async function extractPdfText(file) {

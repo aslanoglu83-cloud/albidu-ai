@@ -33,6 +33,8 @@ jobs:
         run: node scripts/test-auth-session-isolation.mjs
       - name: Test spreadsheet import safety
         run: node scripts/test-spreadsheet-import.mjs
+      - name: Test spreadsheet export safety
+        run: node scripts/test-spreadsheet-export.mjs
 
       - name: Validate Worker JavaScript syntax when present
         run: |
