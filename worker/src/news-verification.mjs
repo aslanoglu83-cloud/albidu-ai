@@ -5,6 +5,17 @@ const MAX_ARTICLE_CHARS = 9000;
 export function normalizeIstanbulDateKey(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
+  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[Tt ]\d{2}:\d{2})/);
+  if (!iso) return "";
+  const year = Number(iso[1]);
+  const month = Number(iso[2]);
+  const day = Number(iso[3]);
+  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    calendarDate.getUTCFullYear() !== year ||
+    calendarDate.getUTCMonth() !== month - 1 ||
+    calendarDate.getUTCDate() !== day
+  ) return "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const timestamp = Date.parse(raw);
   if (!Number.isFinite(timestamp)) return "";
@@ -24,7 +35,7 @@ export function normalizeIstanbulDateKey(value) {
 export function getSafeNewsUrl(value) {
   let url;
   try { url = new URL(String(value || "")); } catch { return null; }
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   const blockedSuffixes = [
     ".localhost", ".local", ".internal", ".test", ".example", ".invalid", ".onion"
   ];
