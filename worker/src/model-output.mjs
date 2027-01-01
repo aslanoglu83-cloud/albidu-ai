@@ -34,7 +34,12 @@ export function extractAIAnswer(result) {
     result?.response,
     result?.content,
     result?.message?.content,
-    result?.result
+    result?.result,
+    result?.data,
+    result?.candidates,
+    result?.candidate,
+    result?.generation,
+    result?.generations
   ];
 
   for (const candidate of candidates) {
