@@ -1467,6 +1467,18 @@ HAFIZA KULLANIM KURALLARI:
           userIntentMessage || message
         );
 
+      const getIstanbulDateKey = value => {
+        const raw = String(value || "").trim();
+        if (!raw) return "";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+        const timestamp = Date.parse(raw);
+        if (!Number.isFinite(timestamp)) return "";
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Europe/Istanbul",
+          year: "numeric", month: "2-digit", day: "2-digit"
+        }).formatToParts(new Date(timestamp));
+        return [parts.find(x => x.type === "year")?.value, parts.find(x => x.type === "month")?.value, parts.find(x => x.type === "day")?.value].join("-");
+      };
       const researchPattern =
         /internet|web'de|webde|araştır|araştırma|kaynak|akademik|bilimsel|tarihsel|güncel|bugün|dün|son dakika|haber|fiyat|karşılaştır|incele|listele|2026|2027/i;
 
@@ -1483,7 +1495,10 @@ HAFIZA KULLANIM KURALLARI:
         indirect: 0,
         irrelevant: 0,
         uncertain: 0,
-        dateExcluded: 0
+        dateExcluded: 0,
+        newsDateMissing: 0,
+        newsDateOutsideDay: 0,
+        newsDateIncluded: 0
       };
 
       const buildSearchQuery = value => {
@@ -1529,7 +1544,7 @@ HAFIZA KULLANIM KURALLARI:
                 query: searchQuery,
                 search_depth: "advanced",
                 topic: isNewsRequest ? "news" : "general",
-                ...(isNewsRequest ? { days: 1 } : {}),
+                ...(isNewsRequest ? { days: 2 } : {}),
                 max_results: 8,
                 include_answer: false
               })
@@ -1907,9 +1922,11 @@ HAFIZA KULLANIM KURALLARI:
         sources = sources.filter(source => {
           if (source.isAcademic === true) return false;
           if (source.type !== "İnternet arama sonucu") return false;
-          const publishedDate = String(source.date || "").slice(0, 10);
-          return /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
-            publishedDate === runtimeDateKey;
+          const publishedDate = getIstanbulDateKey(source.date);
+          if (!publishedDate) { relevanceStats.newsDateMissing++; return false; }
+          if (publishedDate !== runtimeDateKey) { relevanceStats.newsDateOutsideDay++; return false; }
+          relevanceStats.newsDateIncluded++;
+          return true;
         });
         relevanceStats.dateExcluded += beforeNewsGate - sources.length;
       }
@@ -2362,6 +2379,12 @@ Kurallar:
             `İlgisiz kaynak (tüm servis havuzu): ${relevanceStats.irrelevant}`,
             `Belirsiz kaynak (tüm servis havuzu): ${relevanceStats.uncertain}`,
             `Tarih filtresi nedeniyle elenen: ${relevanceStats.dateExcluded}`,
+            ...(isNewsRequest ? [
+              `Bugünün tarihiyle eşleşen haber sonucu: ${relevanceStats.newsDateIncluded}`,
+              `Yayın tarihi eksik/okunamayan haber sonucu: ${relevanceStats.newsDateMissing}`,
+              `İstanbul yerel tarihinin dışında kalan haber sonucu: ${relevanceStats.newsDateOutsideDay}`,
+              `Haber tarihi referansı: ${runtimeDateKey} (Europe/Istanbul)`
+            ] : []),
             `Kullanılan tarih aralığı: ${requestedDateRange?.label || "Belirtilmedi"}`,
             `Doğrudan ilgili akademik kaynak: ${directAcademicCount}`,
             `Kaynakçada bulunan doğrulanmış DOI: ${

@@ -5,10 +5,11 @@ const worker = readFileSync("worker/src/index.js", "utf8");
 
 assert.match(worker, /const isNewsRequest =\s*\/[\s\S]*?haber[\s\S]*?current events/i);
 assert.match(worker, /topic: isNewsRequest \? "news" : "general"/);
-assert.match(worker, /\.\.\.\(isNewsRequest \? \{ days: 1 \} : \{\}\)/);
+assert.match(worker, /\.\.\.\(isNewsRequest \? \{ days: 2 \} : \{\}\)/);
 assert.match(worker, /\$\{runtimeDateKey\} latest news/);
 assert.match(worker, /source\.type !== "İnternet arama sonucu"/);
-assert.match(worker, /publishedDate === runtimeDateKey/);
+assert.match(worker, /publishedDate !== runtimeDateKey/);
+assert.match(worker, /getIstanbulDateKey\(source\.date\)/);
 assert.match(worker, /if \(source\.isAcademic === true\) return false/);
 
 const sampleNews = [
