@@ -2423,9 +2423,7 @@ Kurallar:
               `Yayıncı sayfasında tarih meta verisi bulunmayan: ${relevanceStats.newsPageDateMissing}`,
               `İçeriği açılarak kontrol edilen haber: ${relevanceStats.newsContentVerified}`,
               `Farklı yayıncı alan adı sayısı: ${new Set(sources.map(x => x.publisherDomain).filter(Boolean)).size}`,
-              `İddia/içerik çapraz kontrolüne alınan haber maddesi: ${relevanceStats.newsClaimChecks}`,
-              `İki kaynak tarafından desteklendiği doğrulanan haber maddesi: ${relevanceStats.newsClaimChecksPassed}`,
-              `İçerik karşılaştırmasını geçemeyen haber maddesi: ${relevanceStats.newsClaimChecksFailed}`
+
             ] : []),
             `Kullanılan tarih aralığı: ${requestedDateRange?.label || "Belirtilmedi"}`,
             `Doğrudan ilgili akademik kaynak: ${directAcademicCount}`,
@@ -2729,11 +2727,26 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           checkedAnswer ||
           "Araştırma yanıtı modelden alınamadı. Kaynaklardan sonuç çıkarılmadı; lütfen isteği yeniden deneyin.";
 
+        const newsClaimVerificationText = isNewsRequest
+          ? [
+              "",
+              "",
+              "━━━━━━━━━━━━━━━━━━━━",
+              "HABER İDDİA / İÇERİK ÇAPRAZ KONTROLÜ",
+              "━━━━━━━━━━━━━━━━━━━━",
+              `Kontrole alınan haber maddesi: ${relevanceStats.newsClaimChecks}`,
+              `İki kaynak tarafından desteklendiği doğrulanan madde: ${relevanceStats.newsClaimChecksPassed}`,
+              `İçerik karşılaştırmasını geçemeyen madde: ${relevanceStats.newsClaimChecksFailed}`,
+              "Not: Bu, model destekli kaynak metni karşılaştırmasıdır; insan editör incelemesi veya bağımsız üçüncü taraf doğrulaması değildir."
+            ].join("\n")
+          : "";
+
         return sse(
           safeAnswer +
           citationWarning +
           sourceListText +
-          verificationText
+          verificationText +
+          newsClaimVerificationText
         );
       }
 
