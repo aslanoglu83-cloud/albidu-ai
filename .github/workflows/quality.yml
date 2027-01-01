@@ -59,4 +59,6 @@ jobs:
           node worker/scripts/test-memory-safety.mjs
           node worker/scripts/test-worker-log-privacy.mjs
           node worker/scripts/test-daily-quota.mjs
+          node worker/scripts/test-prime-entitlements.mjs
+          node --check worker/src/prime-entitlements.mjs
           node --check integrations/ui.js
