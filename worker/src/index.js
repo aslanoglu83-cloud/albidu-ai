@@ -1063,9 +1063,6 @@ Kurallar:
         }, 403);
       }
 
-      const quotaError = await reserveQuestionQuota();
-      if (quotaError) return quotaError;
-
       // Araştırma ve hafıza çıkarımı yalnızca kullanıcının asıl
       // mesajına dayanır; eklenen dosya/metin bağlamı niyet sayılmaz.
       const userIntentMessage =
@@ -1098,6 +1095,11 @@ Kurallar:
           truncated: rawSource.truncated === true
         };
       }
+
+      // Validate all caller-supplied source metadata before reserving quota.
+      // Invalid source context must not leave a temporary reservation behind.
+      const quotaError = await reserveQuestionQuota();
+      if (quotaError) return quotaError;
 
       const history = normalizeHistory(body.history);
 
