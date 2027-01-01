@@ -242,6 +242,22 @@ export default {
         `Crossref bibliyografik kaydı (yayın türü: ${value || "belirtilmemiş"}; hakemlilik doğrulanmadı)`;
     };
 
+    // Log only response-envelope metadata when no user-facing text can be extracted.
+    // Never log model content, prompts, personal data, or reasoning fields.
+    const describeAIResultShape = result => ({
+      resultKeys: Object.keys(result || {}).slice(0, 20),
+      choiceKeys: Object.keys(result?.choices?.[0] || {}).slice(0, 20),
+      messageContentType: Array.isArray(result?.choices?.[0]?.message?.content)
+        ? "array"
+        : typeof result?.choices?.[0]?.message?.content,
+      responseType: Array.isArray(result?.response) ? "array" : typeof result?.response,
+      outputType: Array.isArray(result?.output) ? "array" : typeof result?.output,
+      outputItemTypes: Array.isArray(result?.output)
+        ? result.output.slice(0, 5).map(item => safeText(item?.type || typeof item, 40))
+        : [],
+      finishReason: result?.choices?.[0]?.finish_reason || null
+    });
+
     const parseModelJson = raw => {
       const cleaned = String(raw || "")
         .replace(/^```(?:json)?\s*/i, "")
@@ -2347,12 +2363,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
         if (!answer) {
           console.error(
             "AI_EMPTY_RESPONSE",
-            JSON.stringify({
-              resultKeys: Object.keys(result || {}),
-              choiceKeys: Object.keys(result?.choices?.[0] || {}),
-              finishReason:
-                result?.choices?.[0]?.finish_reason || null
-            })
+            JSON.stringify(describeAIResultShape(result))
           );
         }
 
@@ -2476,11 +2487,7 @@ SOHBET GEÇMİŞİ KULLANIMI:
 
       const answer = extractAIAnswer(modelResult);
       if (!answer) {
-        console.error("AI_EMPTY_RESPONSE", JSON.stringify({
-          resultKeys: Object.keys(modelResult || {}),
-          choiceKeys: Object.keys(modelResult?.choices?.[0] || {}),
-          finishReason: modelResult?.choices?.[0]?.finish_reason || null
-        }));
+        console.error("AI_EMPTY_RESPONSE", JSON.stringify(describeAIResultShape(modelResult)));
         return sse("AlBiDu AI yanıt üretemedi. Lütfen tekrar deneyin.");
       }
 
