@@ -1,4 +1,4 @@
-import { createIyzicoAuthorization } from "./iyzico-security.mjs";
+import { createIyzicoAuthorization, verifyIyzicoHppWebhookV3 } from "./iyzico-security.mjs";
 import { buildVerifiedPrimeActivation } from "./payment-verification.mjs";
 
 const INIT_PATH = "/payment/iyzipos/checkoutform/initialize/auth/ecom";
@@ -220,5 +220,177 @@ export async function handleIyzicoInitialize({ body, env, user, request }) {
     }
     console.error("IYZICO_INITIALIZE_FAILED", String(error?.message || "unknown").slice(0, 80));
     return json({ error: "Ödeme oturumu oluşturulamadı.", code: "PAYMENT_INITIALIZE_FAILED" }, 502);
+  }
+}
+
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function setWebhookEventStatus(env, eventId, status, failureCode = null) {
+  await db(env, `payment_webhook_events?provider=eq.iyzico&provider_event_id=eq.${encodeURIComponent(eventId)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      status,
+      processed_at: status === "applied" || status === "ignored" ? new Date().toISOString() : null,
+      failure_code: failureCode
+    })
+  });
+}
+
+/**
+ * Authenticates iyzico HPP V3 notifications, then independently retrieves
+ * the payment from iyzico before granting Prime. The database RPC is the
+ * final atomic/idempotent activation boundary.
+ */
+export async function handleIyzicoWebhook(request, env) {
+  if (request.method !== "POST") return json({ error: "POST required" }, 405);
+  if (env.IYZICO_ENABLED !== "true" || env.IYZICO_WEBHOOK_V3_ENABLED !== "true") {
+    return json({ error: "Webhook is not enabled" }, 503);
+  }
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY ||
+      !env.IYZICO_API_KEY || !env.IYZICO_SECRET_KEY || !env.IYZICO_BASE_URL) {
+    return json({ error: "Webhook configuration is incomplete" }, 503);
+  }
+
+  let raw = "";
+  try {
+    const type = request.headers.get("content-type") || "";
+    if (!/application\\/json/i.test(type)) return json({ error: "JSON required" }, 415);
+    raw = await request.text();
+    if (!raw || raw.length > 16000) return json({ error: "Invalid payload size" }, 413);
+  } catch {
+    return json({ error: "Payload could not be read" }, 400);
+  }
+
+  let event;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+  if (!event || typeof event !== "object" || Array.isArray(event)) {
+    return json({ error: "Invalid event" }, 400);
+  }
+
+  const eventType = clean(event.iyziEventType, 120);
+  const paymentId = clean(String(event.iyziPaymentId ?? ""), 200);
+  const token = clean(event.token, 512, /^[A-Za-z0-9_-]+$/);
+  const conversationId = clean(event.paymentConversationId, 200);
+  const status = clean(event.status, 40).toUpperCase();
+  const signature = request.headers.get("X-IYZ-SIGNATURE-V3") || "";
+  if (!eventType || !paymentId || !token || !conversationId || !status || !signature) {
+    return json({ error: "Required webhook fields are missing" }, 400);
+  }
+
+  let validSignature = false;
+  try {
+    validSignature = await verifyIyzicoHppWebhookV3({
+      secretKey: env.IYZICO_SECRET_KEY,
+      signatureHeader: signature,
+      eventType,
+      iyziPaymentId: paymentId,
+      token,
+      paymentConversationId: conversationId,
+      status
+    });
+  } catch {
+    validSignature = false;
+  }
+  if (!validSignature) return json({ error: "Invalid webhook signature" }, 401);
+
+  const payloadHash = await sha256Hex(raw);
+  const eventId = clean(event.iyziReferenceCode, 200) || payloadHash;
+  let eventRecorded = false;
+
+  try {
+    const existingRows = await db(env,
+      `payment_webhook_events?select=provider_event_id,payload_sha256,status&provider=eq.iyzico&provider_event_id=eq.${encodeURIComponent(eventId)}&limit=1`);
+    const existing = Array.isArray(existingRows) ? existingRows[0] : null;
+    if (existing && existing.payload_sha256 !== payloadHash) {
+      return json({ error: "Webhook event identifier collision" }, 409);
+    }
+    if (existing && ["applied", "ignored"].includes(existing.status)) {
+      return json({ received: true, duplicate: true });
+    }
+
+    if (!existing) {
+      await db(env, "payment_webhook_events", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          provider: "iyzico",
+          provider_event_id: eventId,
+          event_type: eventType,
+          payload_sha256: payloadHash,
+          status: "processing"
+        })
+      });
+    } else {
+      await setWebhookEventStatus(env, eventId, "processing");
+    }
+    eventRecorded = true;
+
+    if (eventType !== "CHECKOUT_FORM_AUTH") {
+      await setWebhookEventStatus(env, eventId, "ignored", "UNSUPPORTED_EVENT_TYPE");
+      return json({ received: true, ignored: true });
+    }
+
+    const orders = await db(env,
+      `payment_orders?select=id,provider,provider_token,amount_minor,currency,status&provider=eq.iyzico&provider_token=eq.${encodeURIComponent(token)}&limit=1`);
+    const order = Array.isArray(orders) ? orders[0] : null;
+    if (!order || order.id !== conversationId) {
+      await setWebhookEventStatus(env, eventId, "ignored", "ORDER_NOT_MATCHED");
+      return json({ received: true, ignored: true });
+    }
+
+    if (order.status === "paid") {
+      await setWebhookEventStatus(env, eventId, "applied");
+      return json({ received: true, duplicate: true });
+    }
+    if (!["created", "pending"].includes(order.status)) {
+      await setWebhookEventStatus(env, eventId, "ignored", "ORDER_NOT_PAYABLE");
+      return json({ received: true, ignored: true });
+    }
+
+    if (status === "FAILURE") {
+      await db(env, `payment_orders?id=eq.${encodeURIComponent(order.id)}&status=in.(created,pending)`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ status: "failed" })
+      });
+      await setWebhookEventStatus(env, eventId, "ignored", "PAYMENT_FAILURE");
+      return json({ received: true });
+    }
+
+    if (status !== "SUCCESS") {
+      await setWebhookEventStatus(env, eventId, "ignored", "NON_FINAL_PAYMENT_STATUS");
+      return json({ received: true, ignored: true });
+    }
+
+    const retrieved = await provider(env, RETRIEVE_PATH, { locale: "tr", conversationId: order.id, token });
+    if (String(retrieved.paymentId || "") !== paymentId) {
+      throw new Error("IYZICO_WEBHOOK_PAYMENT_ID_MISMATCH");
+    }
+    const rpcArgs = buildVerifiedPrimeActivation({ order, retrieve: retrieved });
+    await db(env, "rpc/albidu_apply_verified_prime_payment", {
+      method: "POST",
+      body: JSON.stringify(rpcArgs)
+    });
+    await setWebhookEventStatus(env, eventId, "applied");
+    return json({ received: true, applied: true });
+  } catch (error) {
+    if (eventRecorded) {
+      try {
+        await setWebhookEventStatus(env, eventId, "failed", clean(String(error?.message || "WEBHOOK_PROCESSING_FAILED"), 80));
+      } catch {
+        console.error("IYZICO_WEBHOOK_EVENT_STATUS_UPDATE_FAILED");
+      }
+    }
+    console.error("IYZICO_WEBHOOK_FAILED", clean(String(error?.message || "unknown"), 80));
+    return json({ error: "Webhook processing failed" }, 500);
   }
 }
