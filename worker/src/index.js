@@ -8,7 +8,7 @@ import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
-import { handleIyzicoInitialize, handleIyzicoCallback } from "./iyzico-payment-api.mjs";
+import { handleIyzicoInitialize, handleIyzicoCallback, handleIyzicoWebhook } from "./iyzico-payment-api.mjs";
 
 
 // ============================================================
@@ -490,7 +490,7 @@ export default {
       });
     }
 
-    if (requestUrl.pathname === "/payments/iyzico/callback") {
+    if (requestUrl.pathname === "/payments/iyzico/webhook") {\n      if (request.method !== "POST") return new Response(null, { status: 405 });\n      return handleIyzicoWebhook(request, env);\n    }\n\n    if (requestUrl.pathname === "/payments/iyzico/callback") {
       if (request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 405 });
       return handleIyzicoCallback(request, env);
     }
