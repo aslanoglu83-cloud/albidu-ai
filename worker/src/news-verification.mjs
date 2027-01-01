@@ -5,7 +5,7 @@ const MAX_ARTICLE_CHARS = 9000;
 export function normalizeIstanbulDateKey(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) return raw;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const timestamp = Date.parse(raw);
   if (!Number.isFinite(timestamp)) return "";
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -24,11 +24,11 @@ export function normalizeIstanbulDateKey(value) {
 export function getSafeNewsUrl(value) {
   let url;
   try { url = new URL(String(value || "")); } catch { return null; }
-  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   const blockedSuffixes = [
     ".localhost", ".local", ".internal", ".test", ".example", ".invalid", ".onion"
   ];
-  const isIpv4 = /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host);
+  const isIpv4 = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host);
   const isIpv6 = host.includes(":");
   if (
     url.protocol !== "https:" ||
@@ -66,46 +66,46 @@ function decodeHtml(value) {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n))))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n))))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(0x10ffff, parseInt(n, 16))));
 }
 
 function htmlToText(value) {
   return decodeHtml(String(value || "")
-    .replace(/<!--[\\s\\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|svg|iframe|nav|footer|header|aside|form|template)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, " ")
-    .replace(/<br\\s*\\/?\\s*>|<\\/(p|div|li|h[1-6]|section|article)>/gi, "\\n")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|noscript|svg|iframe|nav|footer|header|aside|form|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<br\s*\/?\s*>|<\/(p|div|li|h[1-6]|section|article)>/gi, "\n")
     .replace(/<[^>]+>/g, " "))
-    .replace(/[\\t\\f\\v ]+/g, " ")
-    .replace(/\\n\\s*/g, "\\n")
-    .replace(/\\n{2,}/g, "\\n")
+    .replace(/[\t\f\v ]+/g, " ")
+    .replace(/\n\s*/g, "\n")
+    .replace(/\n{2,}/g, "\n")
     .trim();
 }
 
 export function extractArticleText(html) {
   const source = String(html || "");
   const title = decodeHtml(
-    source.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] ||
-    source.match(/<meta\\b[^>]*(?:property|name)=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1] ||
+    source.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ||
+    source.match(/<meta\b[^>]*(?:property|name)=["']og:title["'][^>]*content=["']([^"']+)/i)?.[1] ||
     ""
   ).replace(/<[^>]+>/g, " ").trim().slice(0, 300);
 
   const dateCandidates = [
-    source.match(/<meta\\b[^>]*(?:property|name)=["']article:published_time["'][^>]*content=["']([^"']+)/i)?.[1],
-    source.match(/<meta\\b[^>]*(?:property|name)=["']datePublished["'][^>]*content=["']([^"']+)/i)?.[1],
-    source.match(/["']datePublished["']\\s*:\\s*["']([^"']+)["']/i)?.[1],
-    source.match(/<time\\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
+    source.match(/<meta\b[^>]*(?:property|name)=["']article:published_time["'][^>]*content=["']([^"']+)/i)?.[1],
+    source.match(/<meta\b[^>]*(?:property|name)=["']datePublished["'][^>]*content=["']([^"']+)/i)?.[1],
+    source.match(/["']datePublished["']\s*:\s*["']([^"']+)["']/i)?.[1],
+    source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)?.[1]
   ].filter(Boolean);
   const publishedDate = dateCandidates.map(normalizeIstanbulDateKey).find(Boolean) || "";
 
   const articleHtml =
-    source.match(/<article\\b[^>]*>([\\s\\S]*?)<\\/article>/i)?.[1] ||
-    source.match(/<main\\b[^>]*>([\\s\\S]*?)<\\/main>/i)?.[1] ||
+    source.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ||
+    source.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ||
     source;
-  const paragraphs = [...articleHtml.matchAll(/<p\\b[^>]*>([\\s\\S]*?)<\\/p>/gi)]
+  const paragraphs = [...articleHtml.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .map(match => htmlToText(match[1]))
     .filter(text => text.length >= 35);
-  const paragraphText = paragraphs.join("\\n");
+  const paragraphText = paragraphs.join("\n");
   const text = (paragraphText.length >= 300 ? paragraphText : htmlToText(articleHtml))
     .slice(0, MAX_ARTICLE_CHARS);
   return { title, text, publishedDate, paragraphCount: paragraphs.length };
@@ -168,7 +168,7 @@ export async function fetchNewsArticle(value, fetchImpl = fetch) {
     }
     if (!response?.ok) return { ok: false, reason: "http_error" };
     const contentType = response.headers.get("content-type") || "";
-    if (!/text\\/html|application\\/xhtml\\+xml/i.test(contentType)) {
+    if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
       return { ok: false, reason: "non_html_content" };
     }
     const html = await readBoundedBody(response, MAX_HTML_BYTES);
@@ -204,18 +204,18 @@ function safeFailureReason(error) {
 }
 
 export function validateNewsAnswer(answer, sources) {
-  const lines = String(answer || "").split(/\\r?\\n/);
+  const lines = String(answer || "").split(/\r?\n/);
   const starts = [];
   for (let i = 0; i < lines.length; i++) {
-    if (/^\\s*(?:[-*•]|\\d+[.)])\\s+/.test(lines[i])) starts.push(i);
+    if (/^\s*(?:[-*•]|\d+[.)])\s+/.test(lines[i])) starts.push(i);
   }
   if (!starts.length) return { ok: false, reason: "numbered_or_bulleted_items_missing", checkedItems: 0 };
   const failures = [];
   for (let index = 0; index < starts.length; index++) {
     const start = starts[index];
     const end = starts[index + 1] ?? lines.length;
-    const block = lines.slice(start, end).join("\\n");
-    const citations = [...block.matchAll(/\\[(\\d+)\\]/g)].map(match => Number(match[1]));
+    const block = lines.slice(start, end).join("\n");
+    const citations = [...block.matchAll(/\[(\d+)\]/g)].map(match => Number(match[1]));
     const domains = new Set();
     for (const citation of citations) {
       const source = sources[citation - 1];
