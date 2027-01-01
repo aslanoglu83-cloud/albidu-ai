@@ -15,9 +15,9 @@ const LATIN_SENSITIVE_PATTERNS = [
   // Religion and belief.
   /\b(religion|religious|dinim|mezhebim|inancim|muslim|musliman|musulman|musulmanim|islam|islamic|christian|hristiyan|chretien|cristiano|cristao|jewish|judais|yahud|hindu|buddhist|budist|atheist|ateist|agnostic|agnostique)\b/,
   // Political affiliation, opinion or voting.
-  /\b(political opinion|political view|political affiliation|politics|siyasi gorus\\w*|parti uyelig\\w*|oy verdim|oy verecegim|ideolojim|party membership|voted for|vote for|wahl|partei|opinion politique|parti politique|opinion politica|partido politico|opinione politica|partito politico|opiniao politica|partido politico)\b/,
+  /\b(political opinion|political view|political affiliation|politics|siyasi gorus\w*|parti uyelig\w*|oy verdim|oy verecegim|ideolojim|party membership|voted for|vote for|wahl|partei|opinion politique|parti politique|opinion politica|partido politico|opinione politica|partito politico|opiniao politica|partido politico)\b/,
   // Race, ethnicity and sexual life/orientation.
-  /\b(ethnic origin|ethnicity|race|racial|etnik koken\\w*|irk\\w*|milliyet\\w*|cinsel yonelim\\w*|cinsel hayat\\w*|cinsel iliski\\w*|sexual orientation|sexual life|sex life|sexual intercourse|gay|lesbian|bisexual|transgender|queer|homosexual|orientation sexuelle|vie sexuelle|vida sexual|orientacion sexual|orientamento sessuale|orientacao sexual|homosexuel|bisexuel|lesbienne)\b/
+  /\b(ethnic origin|ethnicity|race|racial|etnik koken\w*|irk\w*|milliyet\w*|cinsel yonelim\w*|cinsel hayat\w*|cinsel iliski\w*|sexual orientation|sexual life|sex life|sexual intercourse|gay|lesbian|bisexual|transgender|queer|homosexual|orientation sexuelle|vie sexuelle|vida sexual|orientacion sexual|orientamento sessuale|orientacao sexual|homosexuel|bisexuel|lesbienne)\b/
 ];
 
 const NON_LATIN_SENSITIVE_PATTERN =
