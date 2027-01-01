@@ -91,8 +91,17 @@ export async function runAIWithResearchFallback(ai, model, input, options = {}) 
         attempts: options.fallbackAttempts ?? 2,
         delayMs: options.fallbackDelayMs ?? 900
       });
-    } catch {
-      // Keep the primary failure as the root diagnostic; do not expose provider text.
+    } catch (fallbackError) {
+      // Preserve only safe fallback metadata. Raw provider text remains private
+      // and is never copied into the client response or structured logs.
+      if (primaryError && typeof primaryError === "object") {
+        const fallbackMessage = String(fallbackError?.message || fallbackError || "");
+        const statusMatch = fallbackMessage.match(/\\b(?:HTTP(?:\\s+status)?\\s*[:=]?\\s*)?(4\\d\\d|5\\d\\d)\\b/i);
+        primaryError.researchFallback = {
+          providerStatus: statusMatch ? Number(statusMatch[1]) : null,
+          errorName: String(fallbackError?.name || "Error").slice(0, 40)
+        };
+      }
       throw primaryError;
     }
   }
