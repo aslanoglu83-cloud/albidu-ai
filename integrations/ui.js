@@ -111,7 +111,7 @@
       repository: repository.full_name || repository.owner.login + "/" + repository.name,
       path: filePath,
       content,
-      truncated: content.length > 12000
+      truncated: content.length > 64000
     };
   };
 

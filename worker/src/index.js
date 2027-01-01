@@ -16,7 +16,7 @@ import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 const MODEL = "@cf/openai/gpt-oss-20b";
 const MAX_MESSAGE_LENGTH = 16000;
 const MAX_USER_INTENT_LENGTH = 4000;
-const MAX_GITHUB_SOURCE_CONTEXT_LENGTH = 12000;
+const MAX_GITHUB_SOURCE_CONTEXT_LENGTH = 64000;
 const MAX_GITHUB_SOURCE_METADATA_LENGTH = 200;
 const MAX_HISTORY_MESSAGES = 20;
 const MAX_MEMORY_LENGTH = 3000;

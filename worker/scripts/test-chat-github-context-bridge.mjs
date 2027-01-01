@@ -18,11 +18,11 @@ assert.match(frontend, /window\.albiduReadGitHubFileForChat\(prompt\)/);
 assert.match(frontend, /chatTaskType\s*=\s*"code"/);
 assert.match(frontend, /taskType:\s*chatTaskType/);
 assert.match(frontend, /sourceContext,/);
-assert.match(frontend, /content:\s*sourceFile\.content\.slice\(0,\s*12000\)/);
+assert.match(frontend, /content:\s*sourceFile\.content\.slice\(0,\s*64000\)/);
 assert.doesNotMatch(frontend, /ALBIDU GITHUB READ-ONLY KAYNAK DOSYASI/);
 assert.doesNotMatch(frontend, /currentMessages\[currentMessages\.length\s*-\s*2\]\.content\s*=\s*boundedPrompt/);
 
-assert.match(worker, /MAX_GITHUB_SOURCE_CONTEXT_LENGTH\s*=\s*12000/);
+assert.match(worker, /MAX_GITHUB_SOURCE_CONTEXT_LENGTH\s*=\s*64000/);
 assert.match(worker, /const requestedTaskType = safeText\(body\.taskType \|\| "general", 30\)/);
 assert.match(worker, /const isCodeTask = requestedTaskType === "code"/);
 assert.match(worker, /body\.sourceContext !== undefined/);
