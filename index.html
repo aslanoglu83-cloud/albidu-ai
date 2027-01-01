@@ -855,6 +855,21 @@ function addAssistantExportAction(bubble, content) {
   });
   row.appendChild(excelButton);
 
+  const wordButton = document.createElement("button");
+  wordButton.type = "button";
+  wordButton.className = "cv-export-btn answer-word-export-btn";
+  wordButton.textContent = "↓ Word olarak indir (.docx)";
+  wordButton.addEventListener("click", async function() {
+    try {
+      await exportTextDocx(content);
+      setStatus("Word belgesi hazırlandı ve indirildi.");
+    } catch (error) {
+      console.error("WORD_EXPORT_ERROR", error);
+      setStatus("Word dışa aktarma başarısız: " + (error.message || "Bilinmeyen hata"));
+    }
+  });
+  row.appendChild(wordButton);
+
   const data = extractCvObject(content);
   if (data && !row.querySelector(".cv-export-btn:not(.answer-export-btn)")) {
     const cvButton = document.createElement("button");
@@ -1491,6 +1506,7 @@ function renderAttachments() {
 let pdfJsPromise = null;
 let mammothPromise = null;
 let xlsxPromise = null;
+let docxPromise = null;
 
 async function extractDocxText(file) {
   if (!mammothPromise) {
@@ -1649,6 +1665,98 @@ function exportTextXlsx(content) {
 
     XLSX.writeFile(workbook, "AlBiDu-AI-cikti.xlsx", {compression:true});
   });
+}
+
+async function loadDocxLibrary() {
+  if (!docxPromise) {
+    docxPromise = new Promise((resolve, reject) => {
+      if (window.docx) {
+        resolve(window.docx);
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/docx@9.24.0/dist/index.iife.js";
+      script.async = true;
+      script.onload = () => {
+        if (window.docx) resolve(window.docx);
+        else reject(new Error("Word oluşturma kütüphanesi yüklenemedi."));
+      };
+      script.onerror = () => {
+        docxPromise = null;
+        reject(new Error("Word oluşturma kütüphanesine ulaşılamadı."));
+      };
+      document.head.appendChild(script);
+    }).catch(error => {
+      docxPromise = null;
+      throw error;
+    });
+  }
+  return docxPromise;
+}
+
+async function exportTextDocx(content) {
+  const docx = await loadDocxLibrary();
+  const sourceLines = String(content || "").replace(/\r/g, "").split("\n");
+  const maxLines = 1000;
+  const lines = sourceLines.slice(0, maxLines);
+  const children = [
+    new docx.Paragraph({
+      children:[new docx.TextRun({text:"AlBiDu AI",bold:true,size:32})]
+    }),
+    new docx.Paragraph({
+      children:[new docx.TextRun({text:"Yanıt çıktısı · " + new Date().toLocaleString("tr-TR"),color:"64748B",size:18})]
+    })
+  ];
+
+  for (const rawLine of lines) {
+    const line = String(rawLine || "").slice(0, 3000);
+    if (!line.trim()) {
+      children.push(new docx.Paragraph({text:""}));
+      continue;
+    }
+    const heading = line.trim().match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      const level = heading[1].length;
+      children.push(new docx.Paragraph({
+        heading: level === 1 ? docx.HeadingLevel.HEADING_1 : level === 2 ? docx.HeadingLevel.HEADING_2 : docx.HeadingLevel.HEADING_3,
+        children:[new docx.TextRun({text:heading[2].replace(/^\*\*(.*)\*\*$/, "$1")})]
+      }));
+      continue;
+    }
+    const bullet = line.trim().match(/^[-•]\s+(.+)$/);
+    if (bullet) {
+      children.push(new docx.Paragraph({
+        bullet:{indent:720},
+        children:[new docx.TextRun({text:bullet[1]})]
+      }));
+      continue;
+    }
+    children.push(new docx.Paragraph({
+      children:[new docx.TextRun({text:line})]
+    }));
+  }
+
+  if (sourceLines.length > maxLines) {
+    children.push(new docx.Paragraph({
+      children:[new docx.TextRun({text:"[Belge güvenlik sınırı nedeniyle ilk 1.000 satır dışa aktarıldı.]",italics:true,color:"64748B"})]
+    }));
+  }
+
+  const wordDocument = new docx.Document({
+    sections:[{
+      properties:{page:{margin:{top:900,right:900,bottom:900,left:900}}},
+      children
+    }]
+  });
+  const blob = await docx.Packer.toBlob(wordDocument);
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = "AlBiDu-AI-cikti.docx";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
 }
 
 async function extractPdfText(file) {
