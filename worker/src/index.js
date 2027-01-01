@@ -4,7 +4,7 @@ import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
-import { buildNewsSearchQueries, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
+import { buildNewsFollowupQueries, buildNewsSearchQueries, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 
 
 // ============================================================
@@ -1497,7 +1497,10 @@ HAFIZA KULLANIM KURALLARI:
         newsClaimChecksFailed: 0,
         newsSearchQueries: 0,
         newsSearchResults: 0,
-        newsUniqueCandidates: 0
+        newsUniqueCandidates: 0,
+        newsFollowupQueries: 0,
+        newsFollowupResults: 0,
+        newsFollowupPagesVerified: 0
       };
 
       const buildSearchQuery = value => {
@@ -1987,6 +1990,43 @@ HAFIZA KULLANIM KURALLARI:
           };
         });
         sources = fetchedNewsSources.filter(Boolean);
+
+        // Search each verified lead separately to discover other publishers covering the same event.
+        if (sources.length) {
+          const followupQueries = buildNewsFollowupQueries(sources, runtimeDateKey, 4);
+          relevanceStats.newsFollowupQueries = followupQueries.length;
+          if (followupQueries.length) {
+            const followupResponses = await Promise.allSettled(followupQueries.map(query => fetchJson(
+              "https://api.tavily.com/search",
+              { method: "POST", headers: { Authorization: `Bearer ${env.TAVILY_API_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ query, search_depth: "advanced", topic: "news", days: 2, max_results: 6, include_answer: false }) },
+              20000
+            )));
+            const existingUrls = new Set(sources.map(source => {
+              try { const url = new URL(source.url); url.hash = ""; for (const key of [...url.searchParams.keys()]) if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref|ref_src)$/i.test(key)) url.searchParams.delete(key); return url.toString().replace(/\/$/, ""); } catch { return String(source.url || ""); }
+            }));
+            const followupCandidates = [];
+            for (let i = 0; i < followupResponses.length; i++) {
+              const response = followupResponses[i];
+              if (response.status !== "fulfilled") { errors.push(`Hedefli haber araması başarısız (${i + 1}/${followupQueries.length}): ${String(response.reason?.message || response.reason || "bilinmeyen hata").slice(0, 160)}`); continue; }
+              for (const item of response.value.results || []) {
+                relevanceStats.newsFollowupResults++;
+                let canonical = "";
+                try { const url = new URL(String(item.url || "")); url.hash = ""; for (const key of [...url.searchParams.keys()]) if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref|ref_src)$/i.test(key)) url.searchParams.delete(key); canonical = url.toString().replace(/\/$/, ""); } catch { continue; }
+                if (!canonical || existingUrls.has(canonical)) continue;
+                existingUrls.add(canonical);
+                followupCandidates.push({ type: "İnternet arama sonucu", isAcademic: false, peerReviewVerified: false, verification: "Hedefli olay aramasında bulundu; yayıncı sayfası ayrıca kontrol ediliyor.", title: item.title || "Başlıksız sayfa", url: item.url || "", date: item.published_date || "Belirtilmemiş", content: String(item.content || "").slice(0, 1800) });
+              }
+            }
+            const verifiedFollowups = await mapWithConcurrency(followupCandidates, 3, async source => {
+              const article = await fetchNewsArticle(source.url);
+              if (!article.ok || !article.publishedDate || article.publishedDate !== runtimeDateKey) return null;
+              relevanceStats.newsFollowupPagesVerified++; relevanceStats.newsDateIncluded++; relevanceStats.newsContentVerified++;
+              return { ...source, searchSnippet: source.content, content: article.text, url: article.finalUrl || source.url, publisherDomain: article.publisherDomain || getPublisherDomain(source.url), pageTitle: article.title, pagePublishedDate: article.publishedDate, pageDateEvidence: "Yayıncı sayfasındaki açık yayın tarihi meta verisi", contentVerified: true, verification: "Hedefli arama sonucu; HTTPS yayıncı sayfası açıldı, içerik çıkarıldı ve açık yayın tarihi İstanbul yerel tarihiyle eşleşti." };
+            });
+            sources = sources.concat(verifiedFollowups.filter(Boolean));
+          }
+        }
       }
 
       let candidatesForSemanticReview =
