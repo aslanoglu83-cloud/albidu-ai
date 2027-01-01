@@ -496,8 +496,10 @@ export default {
 
     let activeQuotaReservation = null;
     let quotaUserId = null;
+    let failureStage = "request_setup";
 
     try {
+      failureStage = "supabase_auth";
       // --------------------------------------------------------
       // 1. SUPABASE KİMLİK DOĞRULAMA
       // --------------------------------------------------------
@@ -546,6 +548,7 @@ export default {
 
       const isAdmin = isAdminUser(authenticatedUser, env.ADMIN_EMAIL);
 
+      failureStage = "request_body";
       // --------------------------------------------------------
       // 2. İSTEK GÖVDESİ
       // --------------------------------------------------------
@@ -580,6 +583,7 @@ export default {
         });
       }
 
+      failureStage = "quota_and_request_routing";
       const reserveQuestionQuota = async () => {
         if (isAdmin) return null;
         if (!env.DB || typeof env.DB.prepare !== "function") {
@@ -1156,6 +1160,7 @@ Kurallar:
       const effectiveMemory =
         persistentMemoryEnabled ? suppliedMemory : "";
 
+      failureStage = "persistent_memory";
       // --------------------------------------------------------
       // 6. HESAP BAZLI KALICI HAFIZA
       // --------------------------------------------------------
@@ -1447,6 +1452,7 @@ HAFIZA KULLANIM KURALLARI:
 - Hafıza devre dışıysa hiçbir kalıcı hafıza bilgisi kullanma.
 `;
 
+      failureStage = "research_detection";
       // --------------------------------------------------------
       // 8. ARAŞTIRMA TESPİTİ
       // --------------------------------------------------------
@@ -1529,6 +1535,7 @@ HAFIZA KULLANIM KURALLARI:
       // --------------------------------------------------------
 
       if (needsResearch) {
+        failureStage = "research_sources";
         const tasks = [];
 
         // TAVILY: news requests use parallel Turkey/world/topic queries.
@@ -2061,6 +2068,7 @@ HAFIZA KULLANIM KURALLARI:
           });
       }
 
+      failureStage = "semantic_source_analysis";
       // --------------------------------------------------------
       // 12. SEMANTİK KAYNAK İLGİLİLİĞİ
       // --------------------------------------------------------
@@ -2938,6 +2946,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
             { role: "user", content: message }
           ];
 
+      failureStage = "final_model_inference";
       const modelResult = await env.AI.run(MODEL, {
         messages: inferenceMessages,
         stream: false,
@@ -2968,6 +2977,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
         await releaseQuestionQuota();
         return sse("AlBiDu AI yanıt üretemedi. Lütfen tekrar deneyin.");
       }
+      failureStage = "quota_commit";
       await commitQuestionQuota();
       return sse(answer);
 
@@ -2979,14 +2989,35 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       }
       // Keep diagnostics useful without logging or returning raw exception
       // messages/stacks that may contain provider responses or user data.
-      const errorType = error?.name === "AbortError"
+      const rawError = String(error?.message || "");
+      const errorType = error?.name === "AbortError" || /timeout|timed out|zaman aşım/i.test(rawError)
         ? "timeout"
         : error?.name === "TypeError"
           ? "network_or_runtime"
-          : "unclassified";
+          : "service_or_runtime";
+      // Log only a fixed, non-sensitive classification. Never log raw provider
+      // messages, URLs, request bodies, tokens, or user content.
+      const errorCode =
+        /AI binding|env\.AI|Workers AI/i.test(rawError) ? "AI_SERVICE_ERROR"
+        : /Tavily/i.test(rawError) ? "SEARCH_SERVICE_ERROR"
+        : /Supabase|PostgREST|auth\/v1/i.test(rawError) ? "AUTH_OR_DATABASE_ERROR"
+        : /D1|SQLITE|database|no such table/i.test(rawError) ? "DATABASE_ERROR"
+        : /HTTP (401|403)/i.test(rawError) ? "UPSTREAM_AUTH_ERROR"
+        : /HTTP (429)/i.test(rawError) ? "UPSTREAM_RATE_LIMIT"
+        : /HTTP (5\d\d)/i.test(rawError) ? "UPSTREAM_SERVER_ERROR"
+        : errorType === "timeout" ? "UPSTREAM_TIMEOUT"
+        : errorType === "network_or_runtime" ? "NETWORK_OR_RUNTIME_ERROR"
+        : "UNCLASSIFIED_ERROR";
       console.error(
         "ALBIDU_WORKER_ERROR",
-        JSON.stringify({ type: errorType, hasMessage: Boolean(error?.message) })
+        JSON.stringify({
+          stage: failureStage,
+          type: errorType,
+          code: errorCode,
+          errorName: safeText(error?.name || "Error", 40),
+          hasMessage: Boolean(error?.message),
+          quotaReservationActive: Boolean(activeQuotaReservation)
+        })
       );
 
       return sse(
