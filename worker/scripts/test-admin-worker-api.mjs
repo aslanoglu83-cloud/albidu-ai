@@ -22,4 +22,11 @@ assert.match(html, /callAdminApi\("admin\.conversation"/);
 assert.match(html, /result\?\.code === "ADMIN_SERVICE_UNAVAILABLE"/);
 assert.doesNotMatch(html, /SUPABASE_SERVICE_ROLE_KEY/);
 
-console.log("Admin Worker API authorization, audit identity, and safe fallback checks passed");
+assert.ok(worker.includes('adminRpc("admin_dashboard_stats_service")'));
+assert.ok(worker.includes('const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY'));
+const migration = await readFile(new URL("../../supabase/migrations/20270106_admin_dashboard_service_rpc.sql", import.meta.url), "utf8");
+assert.match(migration, /auth\.role\(\).*service_role/s);
+assert.match(migration, /revoke all on function public\.admin_dashboard_stats_service\(\) from public, anon, authenticated/i);
+assert.match(migration, /grant execute on function public\.admin_dashboard_stats_service\(\) to service_role/i);
+
+console.log("Admin Worker API authorization, audit identity, service-only dashboard RPC, and safe fallback checks passed");
