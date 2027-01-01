@@ -5,14 +5,14 @@
     { id: "google-workspace", name: "Google Workspace", detail: "Gmail, Drive ve Takvim için salt okunur erişim.", group: "Üretkenlik", oauth: true },
     { id: "github", name: "GitHub", detail: "İlk aşamada herkese açık depolar ve Actions verileri. Özel depolar için ayrıca salt okunur GitHub App kurulumu gerekir.", group: "Geliştirme", oauth: true },
     { id: "slack", name: "Slack", detail: "Çalışma alanı kimliği, herkese açık kanal listesi ve yetkili kanal geçmişi; mesaj gönderme kapalı.", group: "İletişim", oauth: true },
-    { id: "supabase", name: "Supabase", detail: "Proje bilgileri. SQL ve veritabanı yazma işlemleri kapalı.", group: "Geliştirme" },
-    { id: "cloudflare", name: "Cloudflare", detail: "Hesap ve Worker envanteri. Dağıtım ve DNS yazma kapalı.", group: "Geliştirme" },
-    { id: "firecrawl", name: "Firecrawl", detail: "Devre dışı: SSRF, DNS ve yönlendirme güvenlik kontrolleri tamamlanana kadar sayfa çıkarımı yapılmaz.", group: "Araştırma" },
-    { id: "dropbox", name: "Dropbox", detail: "Hesap ve dosya/klasör metaverisi; dosya içeriği okuma, yükleme ve paylaşım kapalı. OAuth staging migration ve istemci ayarı bekleniyor.", group: "Dosyalar", oauth: false },
+    { id: "supabase", name: "Supabase", detail: "Proje bilgileri. SQL ve veritabanı yazma işlemleri kapalı.", group: "Geliştirme", statusLabel: "Hesap bağlantısı geliştiriliyor", actionLabel: "Kurulum bekliyor" },
+    { id: "cloudflare", name: "Cloudflare", detail: "Hesap ve Worker envanteri. Dağıtım ve DNS yazma kapalı.", group: "Geliştirme", statusLabel: "Hesap bağlantısı geliştiriliyor", actionLabel: "Kurulum bekliyor" },
+    { id: "firecrawl", name: "Firecrawl", detail: "Devre dışı: SSRF, DNS ve yönlendirme güvenlik kontrolleri tamamlanana kadar sayfa çıkarımı yapılmaz.", group: "Araştırma", statusLabel: "Güvenlik incelemesi", actionLabel: "Güvenlik nedeniyle kapalı" },
+    { id: "dropbox", name: "Dropbox", detail: "Hesap ve dosya/klasör metaverisi; dosya içeriği okuma, yükleme ve paylaşım kapalı. OAuth staging migration ve istemci ayarı bekleniyor.", group: "Dosyalar", oauth: false, statusLabel: "OAuth yapılandırması bekleniyor", actionLabel: "OAuth kurulumu bekliyor" },
     { id: "pubmed", name: "PubMed", detail: "NCBI üzerinden herkese açık biyomedikal literatür araması.", group: "Araştırma", public: true },
-    { id: "automation", name: "n8n · Make · Zapier", detail: "Hazırlanıyor: n8n, Make ve Zapier iş akışı çalıştırma henüz sunulmuyor.", group: "Otomasyon" },
-    { id: "mcp-servers", name: "Özel MCP sunucuları", detail: "Yalnızca yönetici onaylı bağlantı kaydı; dış ağ çağrıları ve araç çalıştırma kapalı.", group: "Geliştirici araçları" },
-    { id: "skill-packages", name: "Skill paketleri", detail: "Skill keşfi ve inceleme metaverisi; dış talimatlar yürütülmez.", group: "Geliştirici araçları" }
+    { id: "automation", name: "n8n · Make · Zapier", detail: "Hazırlanıyor: n8n, Make ve Zapier iş akışı çalıştırma henüz sunulmuyor.", group: "Otomasyon", statusLabel: "Geliştirme aşamasında", actionLabel: "Hazırlanıyor" },
+    { id: "mcp-servers", name: "Özel MCP sunucuları", detail: "Yalnızca yönetici onaylı bağlantı kaydı; dış ağ çağrıları ve araç çalıştırma kapalı.", group: "Geliştirici araçları", statusLabel: "Yönetici onayı ve güvenlik incelemesi bekliyor", actionLabel: "Onay bekliyor" },
+    { id: "skill-packages", name: "Skill paketleri", detail: "Skill keşfi ve inceleme metaverisi; dış talimatlar yürütülmez.", group: "Geliştirici araçları", statusLabel: "Keşif altyapısı geliştiriliyor", actionLabel: "Hazırlanıyor" }
   ];
 
   const $ = selector => document.querySelector(selector);
@@ -551,6 +551,8 @@
         api("integrations.connections.list")
       ]);
       const connections = Array.isArray(connectionResult.connections) ? connectionResult.connections : [];
+      const catalogItems = Array.isArray(catalogResult.integrations) ? catalogResult.integrations : [];
+      const catalogById = new Map(catalogItems.map(item => [item.id, item]));
       const visibleConnections = connections.filter(item => item.status === "connected" || item.status === "pending" || item.status === "revoked");
       connectionList.replaceChildren();
       if (!visibleConnections.length) connectionList.append(make("div", "workspace-empty", "Henüz bağlı hesap yok. Servis kartlarından birini seçerek güvenli bağlantı başlatabilirsin."));
@@ -574,21 +576,23 @@
         const top = make("div", "integration-card-top");
         top.append(make("strong", "", provider.name));
         const providerConnection = byProvider.get(provider.id);
+        const serverCatalogItem = catalogById.get(provider.id);
+        const serverStatus = serverCatalogItem?.status || "unknown";
         const connected = providerConnection?.status === "connected";
         const pending = providerConnection?.status === "pending";
         const revoked = providerConnection?.status === "revoked";
-        const status = provider.public ? "Açık erişim"
+        const status = provider.public || serverStatus === "available" ? "Açık erişim"
           : connected ? "Bağlı"
           : pending ? "Yetkilendirme bekleniyor"
           : revoked ? "Bağlantı iptal edildi"
-          : provider.oauth ? "Bağlı değil"
-          : "Henüz kullanılamıyor";
+          : serverStatus === "connectable" && provider.oauth ? "Bağlı değil"
+          : provider.statusLabel || (serverStatus === "planned" ? "Geliştirme aşamasında" : "Durum doğrulanamadı");
         top.append(make("span", "integration-status" + (connected ? " connected" : ""), status));
         card.append(top);
         card.append(make("p", "", provider.detail));
-        const button = make("button", "", provider.public ? "Kullanılabilir" : connected ? "Bağlandı" : pending ? "Yetkilendirme bekleniyor" : provider.oauth ? "Hesabı bağla" : "Yakında");
+        const button = make("button", "", provider.public || serverStatus === "available" ? "Kullanılabilir" : connected ? "Bağlandı" : pending ? "Yetkilendirme bekleniyor" : provider.oauth && serverStatus === "connectable" ? "Hesabı bağla" : (provider.actionLabel || "Hazırlanıyor"));
         button.type = "button";
-        button.disabled = provider.public || connected || !provider.oauth;
+        button.disabled = provider.public || serverStatus === "available" || connected || !provider.oauth || serverStatus !== "connectable";
         if (provider.oauth && !connected && !pending) {
           button.addEventListener("click", async () => {
             const approved = confirm(
