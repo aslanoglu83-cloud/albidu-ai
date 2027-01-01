@@ -13,5 +13,10 @@ assert.match(ui, /api\("integrations\.token\.connect"/);
 assert.match(ui, /field\.value = ""/);
 assert.match(ui, /provider\.oauth && !connected && !pending/);
 assert.match(ui, /"Durum alınamadı"/);
+assert.match(ui, /integration-search/);
+assert.match(ui, /integration-category/);
+assert.match(ui, /applyCatalogFilters/);
+assert.match(ui, /Aramana uygun servis bulunamadı/);
+assert.match(ui, /servis gösteriliyor/);
 
 console.log("Integration connection status and token UI: 12 assertions passed.");

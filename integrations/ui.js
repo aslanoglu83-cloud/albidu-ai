@@ -131,6 +131,11 @@
       .integration-card button,.integration-connection button{border:1px solid var(--line);border-radius:9px;background:var(--panel2);padding:8px 10px;color:var(--text);font-size:12px}
       .integration-card button:disabled{opacity:.5;cursor:not-allowed}
       .integration-connections{display:grid;gap:8px;margin:12px 0}
+      .integration-filter-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,220px);gap:8px;margin:12px 0}
+      .integration-search,.integration-category{min-width:0;width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text)}
+      .integration-catalog-count{display:block;color:var(--muted);font-size:11px;margin:0 0 8px}
+      .integration-card[hidden]{display:none!important}
+      .integration-no-results{grid-column:1/-1}
       .integration-connection{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
       .integration-connection small{display:block;color:var(--muted);font-size:11px;margin-top:4px;overflow-wrap:anywhere}
       .integration-note{padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--muted);font-size:11px;line-height:1.6;margin:12px 0}
@@ -676,7 +681,25 @@
     panel.append(connectionSection);
 
     const catalogSection = make("section");
-    catalogSection.append(make("h4", "", "Servis kataloğu"));
+    catalogSection.append(make("h4", "", "Eklenti ve servis kataloğu"));
+    const catalogIntro = make("p", "", "Yalnızca sunucu tarafında desteklenen ve yetkisi doğrulanan servisler bağlanabilir. Hazırlık aşamasındaki servisler açıkça belirtilir.");
+    catalogSection.append(catalogIntro);
+    const filterRow = make("div", "integration-filter-row");
+    const search = make("input", "integration-search");
+    search.type = "search";
+    search.placeholder = "Servis ara…";
+    search.setAttribute("aria-label", "Eklenti kataloğunda servis ara");
+    const category = make("select", "integration-category");
+    category.setAttribute("aria-label", "Eklenti kategorisine göre filtrele");
+    [["", "Tüm kategoriler"], ["Üretkenlik", "Üretkenlik"], ["Geliştirme", "Geliştirme"], ["İletişim", "İletişim"], ["Araştırma", "Araştırma"], ["Dosyalar", "Dosyalar"], ["Otomasyon", "Otomasyon"], ["Geliştirici araçları", "Geliştirici araçları"]].forEach(([value, label]) => {
+      const option = make("option", "", label);
+      option.value = value;
+      category.append(option);
+    });
+    filterRow.append(search, category);
+    catalogSection.append(filterRow);
+    const catalogCount = make("small", "integration-catalog-count", "Servisler yükleniyor…");
+    catalogSection.append(catalogCount);
     const grid = make("div", "integration-grid");
     catalogSection.append(grid);
     panel.append(catalogSection);
@@ -717,8 +740,11 @@
           byProvider.set(item.provider_id, item);
         }
       });
+      const renderedCards = [];
       providers.forEach(provider => {
         const card = make("article", "integration-card");
+        card.dataset.providerName = provider.name.toLocaleLowerCase("tr");
+        card.dataset.providerCategory = provider.group;
         const top = make("div", "integration-card-top");
         top.append(make("strong", "", provider.name));
         const providerConnection = byProvider.get(provider.id);
@@ -810,7 +836,30 @@
         }
         card.append(button);
         grid.append(card);
+        renderedCards.push(card);
       });
+      const applyCatalogFilters = () => {
+        const query = search.value.trim().toLocaleLowerCase("tr");
+        const selectedCategory = category.value;
+        let visible = 0;
+        renderedCards.forEach(card => {
+          const matchesText = !query || card.dataset.providerName.includes(query) ||
+            card.textContent.toLocaleLowerCase("tr").includes(query);
+          const matchesCategory = !selectedCategory || card.dataset.providerCategory === selectedCategory;
+          const show = matchesText && matchesCategory;
+          card.hidden = !show;
+          if (show) visible += 1;
+        });
+        catalogCount.textContent = visible + " / " + renderedCards.length + " servis gösteriliyor";
+        let empty = grid.querySelector(".integration-no-results");
+        if (!visible && !empty) {
+          empty = make("div", "workspace-empty integration-no-results", "Aramana uygun servis bulunamadı.");
+          grid.append(empty);
+        } else if (visible && empty) empty.remove();
+      };
+      search.addEventListener("input", applyCatalogFilters);
+      category.addEventListener("change", applyCatalogFilters);
+      applyCatalogFilters();
     } catch (error) {
       connectionList.replaceChildren(
         make("div", "workspace-empty", "Bağlantı durumu doğrulanamadı. Sunucu yanıtı alınamadı: " + error.message)
