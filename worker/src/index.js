@@ -2658,7 +2658,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
           memoryProvided: Boolean(effectiveMemory),
           messageLength: message.length,
           inferenceMessages: inferenceMessages.length,
-          maxTokens: isCodeTask ? 4000 : 1200
+          maxTokens: isCodeTask ? 6144 : 4096
         })
       );
 
