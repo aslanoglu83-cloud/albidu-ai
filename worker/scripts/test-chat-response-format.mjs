@@ -17,6 +17,9 @@ assert.ok(chatBlock.includes("const answer = extractAIAnswer(modelResult)"));
 assert.ok(chatBlock.includes("if (!answer)"));
 assert.ok(chatBlock.includes("return sse(answer)"));
 assert.ok(worker.includes('import { extractAIAnswer } from "./model-output.mjs"'));
+assert.ok(worker.includes("const describeAIResultShape = result =>"));
+assert.ok(worker.includes("outputItemTypes:"));
+assert.ok(worker.includes("Never log model content"));
 assert.ok(helper.includes("result?.output"));
 
 const fixtures = [
