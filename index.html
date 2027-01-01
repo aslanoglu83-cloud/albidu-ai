@@ -682,6 +682,7 @@ const $ = id => document.getElementById(id);
 
 let supabaseClient = null;
 let currentUser = null;
+let authSessionGeneration = 0;
 let taskNotificationTimer = null;
 let authMode = "login";
 let conversations = [];
@@ -999,6 +1000,7 @@ async function saveConversation() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const conversationId = activeConversationId;
 
   const messagesSnapshot = currentMessages.map(message => ({
@@ -1025,7 +1027,7 @@ async function saveConversation() {
   renderHistory();
 
   const task = async () => {
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     const { error } = await supabaseClient
       .from("conversations")
@@ -1055,8 +1057,11 @@ async function saveConversation() {
 
 function scheduleConversationSave() {
   if (conversationSaveTimer) clearTimeout(conversationSaveTimer);
+  const ownerId = currentUser?.id || null;
+  const sessionGeneration = authSessionGeneration;
   conversationSaveTimer = setTimeout(() => {
     conversationSaveTimer = null;
+    if (!ownerId || currentUser?.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
     saveConversation().catch(error => {
       console.error("SCHEDULED_CONVERSATION_SAVE_ERROR", error);
     });
@@ -1071,6 +1076,7 @@ async function loadConversations() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
 
   try {
     const { data, error } = await supabaseClient
@@ -1081,7 +1087,7 @@ async function loadConversations() {
       .limit(50);
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     conversations = Array.isArray(data) ? data : [];
     restoreActiveConversation();
@@ -1136,6 +1142,16 @@ function newConversation() {
 
 async function updateUser(user) {
   const previousUserId = currentUser?.id || null;
+  const nextUserId = user?.id || null;
+  const identityChanged = previousUserId !== nextUserId;
+
+  if (identityChanged) {
+    authSessionGeneration += 1;
+    if (conversationSaveTimer) clearTimeout(conversationSaveTimer);
+    conversationSaveTimer = null;
+  }
+
+  const sessionGeneration = authSessionGeneration;
   currentUser = user || null;
 
   if (!user) {
@@ -1170,7 +1186,7 @@ async function updateUser(user) {
 
   hideAuth();
 
-  if (previousUserId !== user.id) {
+  if (identityChanged) {
     conversations = [];
     currentMessages = [];
     activeConversationId = null;
@@ -1189,7 +1205,9 @@ async function updateUser(user) {
     renderHistory();
 
     await loadConversations();
+    if (authSessionGeneration !== sessionGeneration || currentUser?.id !== user.id) return;
     await loadUserSettings();
+    if (authSessionGeneration !== sessionGeneration || currentUser?.id !== user.id) return;
     startTaskNotificationPolling();
   }
 }
@@ -1818,6 +1836,7 @@ async function loadUserSettings() {
   if (!supabaseClient || !currentUser) return;
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
 
   try {
     const { data, error } = await supabaseClient
@@ -1827,7 +1846,7 @@ async function loadUserSettings() {
       .maybeSingle();
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     const settings = data?.settings || {};
 
@@ -1859,6 +1878,7 @@ async function saveUserSettings() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const settingsSnapshot = {
     theme:$("settingTheme").value,
     instructions:$("settingInstructions").value,
@@ -1879,14 +1899,14 @@ async function saveUserSettings() {
       }, {onConflict:"user_id"});
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
     document.documentElement.dataset.theme = settingsSnapshot.theme;
     $("settingsSaveStatus").textContent = "Ayarlar hesabınıza kaydedildi.";
 
   } catch (error) {
     console.error("SETTINGS_SAVE_ERROR", error);
-    if (currentUser?.id === ownerId) {
+    if (currentUser?.id === ownerId && authSessionGeneration === sessionGeneration) {
       $("settingsSaveStatus").textContent = "Kaydetme başarısız: " + error.message;
     }
   }
