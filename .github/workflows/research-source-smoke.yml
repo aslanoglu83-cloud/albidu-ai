@@ -1,0 +1,31 @@
+name: AlBiDu AI - Live Research Source Smoke Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/smoke-research-sources.mjs"
+      - ".github/workflows/research-source-smoke.yml"
+      - "worker/src/research-source-adapters.mjs"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  public-source-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check public research source APIs
+        run: node scripts/smoke-research-sources.mjs

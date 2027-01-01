@@ -74,3 +74,88 @@ Kaynak güvenilirliği yalnızca alan adına göre belirlenmez. Her sonuç için
 - [USGS API ve web servisleri](https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services)
 - [NOAA Climate Data API](https://www.ncdc.noaa.gov/cdo-web/webservices/v2)
 - [National Weather Service API](https://www.weather.gov/documentation/services-web-api)
+
+## Mevcut uygulama ile hedef katalog arasındaki fark (2026-12-27)
+
+Bu bölüm mevcut Worker kaynak kodunun incelenmesine dayanır. Katalogda listelenen ancak aşağıdaki "mevcut" listesinde olmayan adaptörler henüz uygulama özelliği olarak kabul edilmemelidir.
+
+### Şu anda Worker'da bağlı olan araştırma servisleri
+- **Tavily:** tek genel arama sorgusu, advanced arama, en fazla 8 sonuç; sayfa içeriğinin bağımsız doğrulandığı anlamına gelmez.
+- **Wikipedia:** Türkçe arama, hata durumunda İngilizce arama; arama snippet'i kullanılır. Tam makale içeriği ve güncelleme tarihi alınmıyor.
+- **Crossref:** tek bibliyografik sorgu, 10 aday; DOI ve başlık kaydı ayrıca kontrol ediliyor. Metadata eşleşmesi içerik doğruluğu veya hakemlilik kanıtı değildir.
+- **OpenAlex:** her araştırma isteğinde en fazla 8 akademik metadata kaydı; varsa ters indeksli özet yeniden oluşturulur. Hakemlilik doğrulanmaz.
+- **Europe PMC:** biyomedikal sorgularda en fazla 6 kayıt; özet mevcutsa kullanılır. Biyomedikal sorgu yönlendiricisi artık tanımlı ve testli.
+- **PubMed / E-utilities:** biyomedikal sorgularda en fazla 6 PMID; ESearch + EFetch XML ile başlık/özet/DOI alınır. Hakemlilik ayrıca doğrulanmaz.
+- **arXiv:** bilim/teknoloji sorgularında en fazla 6 kayıt; açıkça ön baskı olarak etiketlenir, hakemli olduğu varsayılmaz.
+- **İddia düzeyinde cevap kanıtı:** Araştırma cevabı JSON claim listesi olarak üretilir; her iddia için kaynak numarası ve birebir alıntı zorunludur. Alıntı ilgili kaynağın başlık/içeriğinde bulunmazsa iddia yanıta alınmaz; geçerli iddialar sistem tarafından kaynak numarasıyla oluşturulur.
+
+OpenAlex, PubMed ve arXiv adaptörleri için mock servis sözleşme testleri CI'ya eklendi. Bunlar gerçek servis erişim testi değildir; canlı bağlantı, kota ve yanıt şeması staging'de ayrıca doğrulanmalıdır.
+
+### Kritik araştırma sınırlamaları
+1. Araştırma başlatma kararı artık açık araştırma/güncellik sinyallerine ek olarak Türkçe ve bazı uluslararası dillerdeki olgusal soru kalıplarını da tanır; kişisel hafıza, sohbet ve belirli yaratıcı istekler araştırma yolundan çıkarılır. Yine de bu deterministik sezgisel sınıflandırmadır, tam semantik soru planlayıcı değildir.
+2. Sorgu artık ilk cümlede kesilmez; kullanıcının tam isteği normalize edilip en fazla 300 karaktere kadar korunur. Ancak çok parçalı istekler henüz ayrı alt sorgulara ayrılmıyor.
+3. Genel web araması hâlâ tek sorguyla yürütülür; İngilizce/yerel dil çevirisi, eşanlamlılar, ülke/yargı alanı ve alternatif sorgular sistematik üretilmez.
+4. Tavily sonucu ve Wikipedia snippet'i dışında çoğu genel web kaynağının orijinal sayfası ayrıca alınmıyor. Arama snippet'inden iddia kanıtı çıkarılması sınırlıdır.
+5. Kaynaklar aynı haber ajansının kopyaları, aynı basın açıklamasını kullanan siteler veya aynı araştırma grubunun tekrarları olabilir. Alan adı sayısı bağımsız doğrulama değildir.
+6. İlk claim-level doğrulayıcı artık her atomik iddia için kaynak numarası ve en az 20 karakterlik birebir alıntı ister; alıntı kaynakta yoksa iddiayı yanıta almaz. Bununla birlikte alıntının iddiayı mantıksal olarak destekleyip desteklemediğini tam otomatik kanıtlamaz; entailment değerlendirmesi ve insan etiketli benchmark hâlâ gereklidir.
+7. Kaynak çelişkisi denetimi PR #5'te yalnızca aynı dört kaynaklık semantik gruptaki adayları karşılaştırıyor. Farklı gruplar arasında ve çok sayıda kaynağın ortak iddia grafiğinde karşılaştırma yok.
+8. Akademik kayıtların yayın türü, çalışma tasarımı, popülasyon, ölçüt, ülke ve metodoloji bilgileri tam yapılandırılmış değil. Hiçbir yeni adaptör hakemlilik doğrulaması iddia etmiyor.
+9. Kaynak havuzu 20 sonuçta kesiliyor. Bu, tüm bulunan kanıtların sistematik kapsamlı biçimde tarandığı anlamına gelmez.
+10. Dış servislerden biri hata verdiğinde diğerleriyle devam ediliyor; fakat kullanıcıya araştırma kapsamının hangi alanlarda eksik kaldığı ve bunun cevabı nasıl sınırladığı daha güçlü biçimde aktarılmalı.
+
+### Araştırma motorunun hedef mimarisi
+
+Her araştırma isteği aşağıdaki kontrollü işlem hattından geçmelidir:
+
+1. **İstek sınıflandırma:** olgusal / güncel / akademik / hukuki / sağlık / finans / istatistik / karşılaştırma / kişisel / yaratıcı. Yanlışlıkla web'e gitmek kadar, araştırma gereken soruyu araştırmasız cevaplamak da hata kabul edilir.
+2. **Soru ayrıştırma:** ana soru, alt sorular, zaman aralığı, ülke/yargı alanı, dil, popülasyon, ölçüt ve kullanıcı kısıtları ayrı alanlara ayrılır. Belirsizlik cevap doğruluğunu etkiliyorsa tek gerekli açıklama sorusu sorulur.
+3. **Çok dilli sorgu planı:** özgün dil + İngilizce + ilgili ülkenin resmî dilinde sorgular; eşanlamlılar ve kontrollü alternatifler. Her sorgunun neden üretildiği loglanır.
+4. **Alan yönlendiricisi:** akademik, resmî mevzuat, sağlık, ekonomi, istatistik, bilim, tarih ve güncel haber için ilgili birincil kaynak adaptörleri seçilir. Kaynaklar konu dışı ise çağrılmaz.
+5. **Paralel keşif ve kontrollü genişletme:** kaynak başına timeout, concurrency, 429 backoff, retry budget, sonuç sınırı ve maliyet/ücretsiz kullanım kontrolü. Bir servis hatası diğer kaynakları durdurmaz.
+6. **Orijinal kaynağa erişim:** mümkün olduğunda yayıncı/resmî sayfanın metadata'sı ve izin verilen içerik alınır. Arama snippet'i ile tam metin/özet birbirinden açıkça ayrılır.
+7. **Kimlik ve tarih doğrulama:** canonical URL, DOI, PMID, arXiv ID, dataset ID, yayın tarihi, güncelleme tarihi, retrieval timestamp ve versiyon.
+8. **Kaynak bağımsızlığı:** aynı yayıncı, ajans, basın açıklaması, veri seti veya atıf zincirinden türeyen kopyalar kümelenir. Domain sayısı bağımsız kaynak sayısı olarak sunulmaz.
+9. **İddia-kaynak eşleştirme:** cevap taslağındaki atomik iddialar için kaynak kanıt pasajı saklanır; desteklemeyen atıf reddedilir. Her iddia supported / partially_supported / contradicted / unsupported olarak etiketlenir.
+10. **Çelişki ve kapsam analizi:** aynı estimand/popülasyon/zaman/metodoloji karşılaştırılır; gerçek çelişki, kapsam farkı ve yöntem farkı ayrılır. Kaynak grupları arasında da karşılaştırma yapılır.
+11. **Kanıt eşiği ve cevap kararı:** kritik alanlarda tek zayıf kaynakla kesin hüküm verilmez. Kanıt yetersizse cevap daraltılır veya abstain edilir; bulunan bilgi ile bilinmeyen alanlar ayrılır.
+12. **Cevap ve denetlenebilir kaynakça:** doğrudan cevap, yöntem, kanıt, sınırlılık ve tarih; her önemli iddia yanında doğru kaynak. Araştırma başarısızlıkları kullanıcıya açıkça gösterilir.
+
+### Kaynak genişletme öncelikleri
+
+İlk etapta yalnızca ücretsiz/açık erişim ve resmi API şartları doğrulanmış adaptörler:
+
+| Öncelik | Alan | Adaptör | Amaç |
+|---|---|---|---|
+| P0 | Genel web | Mevcut Tavily + orijinal sayfa alımı | Arama sonucunu sayfa içeriğiyle karşılaştırma |
+| P0 | Soru planlama | Çok dilli query planner | Tek sorgu/ilk cümle sınırlamasını kaldırma |
+| P0 | Atıf | İlk claim-evidence validator eklendi | Her iddia için birebir kaynak alıntısı; mantıksal entailment ve benchmark devam ediyor |
+| P1 | Akademik | OpenAlex | Crossref'ten bağımsız akademik keşif ve yayın grafiği |
+| P1 | Biyomedikal | NCBI PubMed | Europe PMC ile çapraz indeksleme |
+| P1 | Bilim/teknoloji | arXiv | Ön baskıların ayrı türde bulunması |
+| P1 | Resmî istatistik | World Bank, Eurostat | Ülke, gösterge, birim ve dönem tanımlı veri |
+| P1 | Türkiye mevzuatı | Resmî Gazete / Mevzuat Bilgi Sistemi | Birincil mevzuat ve yürürlük tarihi |
+| P2 | Uluslararası hukuk | EUR-Lex ve resmî ülke portalları | Yargı alanına göre mevzuat |
+| P2 | Bilim/çevre | NASA, USGS, NOAA | Alan verisi ve ölçüm metadata'sı |
+| P2 | Sağlık rehberleri | WHO ve ulusal sağlık kurumları | Klinik rehber / halk sağlığı kaynakları |
+
+### Kaynak kabul ve kalite kapısı
+
+Her yeni adaptör için otomatik sözleşme testleri zorunludur: başarılı sonuç, boş sonuç, bozuk JSON, timeout, 429, 5xx, eksik metadata, yinelenen kayıt, yanlış dil, tarih sınırı, hatalı DOI/ID ve kaynak içi prompt injection. API lisansı, ticari kullanım, hız sınırı, atıf ve veri saklama koşulları belgelenmeden adaptör etkinleştirilmez. Ücretli anahtar veya ön ödeme gerektiren kaynaklar abonelik geliri oluşmadan kullanılmaz.
+
+### Ölçülebilir cevap kalitesi
+
+- Her test sorusu için gold answer / kabul edilebilir yanıt aralığı ve kaynak seti tutulur.
+- Claim-level citation precision ve recall ölçülür.
+- Desteksiz iddia oranı, yanlış kesinlik oranı, araştırma gerektiği halde araştırma yapmama oranı ölçülür.
+- Kaynak erişim başarısı, kaynak başına timeout/429, sorgu kapsama oranı ve cevap gecikmesi izlenir.
+- Türkçe ve İngilizce başta olmak üzere çok dilli benchmark setleri hazırlanır.
+- Yüksek riskli alanlar ayrı benchmark ve daha yüksek kanıt eşiğine sahip olur.
+- Model veya prompt değişikliğinde regresyon benchmark'ı çalıştırılmadan sürüm kabul edilmez.
+
+**Yayın engeli:** Kaynak numarasının varlığını kontrol etmek tek başına yeterli değildir. İddia düzeyinde kaynak desteği ve araştırma gerektiren soruların doğru biçimde araştırma yoluna girdiği kanıtlanmalıdır.
+
+### Canlı servis erişim kontrolü
+- `scripts/smoke-research-sources.mjs` ve `.github/workflows/research-source-smoke.yml` eklendi.
+- 2026-12-27 tarihli PR doğrulamasında OpenAlex, Crossref, Europe PMC, PubMed E-utilities (ESearch + EFetch), arXiv ve Wikipedia gerçek internet çağrılarıyla başarılı yanıt verdi.
+- Bu kontrol yalnızca servis erişimi ve yanıt şemasını doğrular; kaynakların konuya uygunluğunu, iddiaları desteklediğini veya araştırma motorunun doğru cevap ürettiğini kanıtlamaz.
+- İş akışı günlük zamanlanmıştır; Tavily anahtarı GitHub Actions'a aktarılmadığı için Tavily canlı smoke testine dahil değildir. Tavily, Cloudflare Worker runtime secret'ı üzerinden çalışır.

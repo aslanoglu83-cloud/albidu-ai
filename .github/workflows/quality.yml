@@ -30,6 +30,39 @@ jobs:
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
 
+      - name: Test deterministic personal-memory answers
+        run: node scripts/test-personal-memory-answers.mjs
+
+      - name: Validate memory module syntax
+        run: node --check worker/src/personal-memory-answers.mjs
+
+      - name: Test persistent conversation history
+        run: node scripts/test-conversation-persistence.mjs
+
+      - name: Test safe Worker error responses
+        run: node scripts/test-worker-error-contract.mjs
+
+      - name: Test admin identity configuration
+        run: node scripts/test-admin-identity.mjs
+
+      - name: Test research intent and query preservation
+        run: node scripts/test-research-intent.mjs
+
+      - name: Test research source adapters
+        run: node scripts/test-research-source-adapters.mjs
+
+      - name: Test claim-level answer evidence
+        run: node scripts/test-answer-evidence.mjs
+
+      - name: Test research answer evidence flow
+        run: node scripts/test-research-answer-flow.mjs
+
+      - name: Validate answer evidence module syntax
+        run: node --check worker/src/answer-evidence.mjs
+
+      - name: Validate research adapter module syntax
+        run: node --check worker/src/research-source-adapters.mjs
+
       - name: Validate Worker JavaScript syntax when present
         run: |
           if [ -f worker/src/index.js ]; then
