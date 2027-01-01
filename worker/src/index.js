@@ -2,6 +2,7 @@ import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integra
 import { isAdminUser } from "./admin-auth.mjs";
 import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
+import { runAIWithRetry } from "./ai-runtime.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
@@ -1975,7 +1976,7 @@ HAFIZA KULLANIM KURALLARI:
         });
         relevanceStats.dateExcluded += beforeNewsGate - sources.length;
 
-        const newsCandidates = sources;
+        const newsCandidates = sources.slice(0, 12);
         const fetchedNewsSources = await mapWithConcurrency(newsCandidates, 3, async source => {
           const article = await fetchNewsArticle(source.url);
           if (!article.ok) { relevanceStats.newsArticleFetchFailed++; return null; }
@@ -2025,7 +2026,7 @@ HAFIZA KULLANIM KURALLARI:
                 followupCandidates.push({ type: "İnternet arama sonucu", isAcademic: false, peerReviewVerified: false, verification: "Hedefli olay aramasında bulundu; yayıncı sayfası ayrıca kontrol ediliyor.", title: item.title || "Başlıksız sayfa", url: item.url || "", date: item.published_date || "Belirtilmemiş", content: String(item.content || "").slice(0, 1800) });
               }
             }
-            const verifiedFollowups = await mapWithConcurrency(followupCandidates, 3, async source => {
+            const verifiedFollowups = await mapWithConcurrency(followupCandidates.slice(0, 12), 3, async source => {
               const searchDate = normalizeIstanbulDateKey(source.date);
               if (!searchDate) relevanceStats.newsDateMissing++;
               else if (searchDate !== runtimeDateKey) relevanceStats.newsDateOutsideDay++;
@@ -2388,7 +2389,7 @@ Kurallar:
           (a.relevanceStatus === "direct" ? 0 : 1) -
           (b.relevanceStatus === "direct" ? 0 : 1)
         )
-        .slice(0, 20);
+        .slice(0, 12);
 
       const directAcademicCount =
         sources.filter(x =>
@@ -2422,7 +2423,7 @@ Kurallar:
             `Tarih dayanağı: ${x.pageDateEvidence || "Belirtilmedi"}`,
             `Sayfa içeriği açılarak kontrol edildi: ${x.contentVerified === true ? "Evet" : "Hayır"}`
           ] : []),
-          `İçerik: ${(x.content || "").slice(0, 5000)}`
+          `İçerik: ${(x.content || "").slice(0, 2200)}`
         ].join("\n")
       ).join("\n\n");
 
@@ -2666,7 +2667,8 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
       // --------------------------------------------------------
 
       if (needsResearch) {
-        const result = await env.AI.run(MODEL, {
+        failureStage = "research_final_inference";
+        const result = await runAIWithRetry(env.AI, MODEL, {
           messages,
           stream: false,
           max_tokens: 4000,
@@ -2746,7 +2748,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
             }));
 
             try {
-              const claimResult = await env.AI.run(MODEL, {
+              const claimResult = await runAIWithRetry(env.AI, MODEL, {
                 messages: [
                   {
                     role: "system",
@@ -2946,8 +2948,8 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
             { role: "user", content: message }
           ];
 
-      failureStage = "final_model_inference";
-      const modelResult = await env.AI.run(MODEL, {
+      failureStage = "normal_final_inference";
+      const modelResult = await runAIWithRetry(env.AI, MODEL, {
         messages: inferenceMessages,
         stream: false,
         // GPT-OSS defaults to medium reasoning; reasoning tokens share the
@@ -3021,7 +3023,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       );
 
       return sse(
-        "AlBiDu AI isteği işlerken bir hata oluştu. Lütfen tekrar deneyin."
+        `AlBiDu AI isteği tamamlayamadı. Tanı kodu: ${errorCode}; aşama: ${failureStage}. Lütfen yeniden deneyin. Bu hata nedeniyle kullanım kotası düşürülmemiştir.`
       );
     }
   },
