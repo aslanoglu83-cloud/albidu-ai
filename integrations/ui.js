@@ -70,7 +70,7 @@
       input: { limit: 100 }
     });
     const repositories = Array.isArray(repoResult.result) ? repoResult.result : [];
-    const explicitRepo = prompt.match(/(?:github\.com\/)?([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/i)?.[1];
+    const explicitRepo = prompt.match(/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/i)?.[1] || prompt.match(/(?:repo|depo)\s*[:=]\s*([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/i)?.[1];
     let repository = explicitRepo
       ? repositories.find(item => String(item.full_name || "").toLowerCase() === explicitRepo.toLowerCase())
       : repositories.length === 1 ? repositories[0] : null;
