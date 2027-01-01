@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { classifyAIWorkerError } from "../src/ai-error-diagnostics.mjs";
 
-assert.deepEqual(classifyAIWorkerError(new Error("HTTP 429 rate limit"), "research_final_inference"), { errorType: "service_or_runtime", errorCode: "UPSTREAM_RATE_LIMIT", providerStatus: 429 });
+assert.deepEqual(classifyAIWorkerError(new Error("HTTP 429 rate limit"), "research_final_inference"), { errorType: "service_or_runtime", errorCode: "UPSTREAM_RATE_LIMIT", providerStatus: 429, fallbackProviderStatus: null });
 assert.equal(classifyAIWorkerError(new Error("HTTP 503 overloaded"), "research_final_inference").errorCode, "UPSTREAM_SERVER_ERROR");
 assert.equal(classifyAIWorkerError(new Error("HTTP 403 forbidden"), "research_final_inference").errorCode, "UPSTREAM_AUTH_ERROR");
 assert.equal(classifyAIWorkerError(new Error("socket timed out"), "research_final_inference").errorCode, "UPSTREAM_TIMEOUT");
