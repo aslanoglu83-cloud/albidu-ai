@@ -8,6 +8,7 @@ import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
+import { handleIyzicoInitialize, handleIyzicoCallback } from "./iyzico-payment-api.mjs";
 
 
 // ============================================================
@@ -489,6 +490,11 @@ export default {
       });
     }
 
+    if (requestUrl.pathname === "/payments/iyzico/callback") {
+      if (request.method !== "GET" && request.method !== "POST") return new Response(null, { status: 405 });
+      return handleIyzicoCallback(request, env);
+    }
+
     if (requestUrl.pathname === "/integrations/oauth/callback") {
       if (request.method !== "GET") return json({ error: "OAuth callback GET yöntemi gerektirir." }, 405);
       return handleIntegrationOAuthCallback(request, env);
@@ -574,6 +580,10 @@ export default {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json"
       };
+
+      if (body.action === "payments.iyzico.initialize") {
+        return handleIyzicoInitialize({ body, env, user: authenticatedUser, request });
+      }
 
       // Entegrasyon API'si sohbet mesajı doğrulamasından bağımsız çalışır.
       if (String(body.action || "").startsWith("integrations.")) {
