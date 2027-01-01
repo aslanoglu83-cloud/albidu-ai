@@ -1,4 +1,4 @@
-const SCHEMA_SQL = `
+const CREATE_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS usage_events (
  id TEXT PRIMARY KEY NOT NULL,
  user_id TEXT NOT NULL,
@@ -6,16 +6,21 @@ CREATE TABLE IF NOT EXISTS usage_events (
  usage_type TEXT NOT NULL CHECK (usage_type IN ('chat','image')),
  status TEXT NOT NULL CHECK (status IN ('reserved','charged')),
  created_at INTEGER NOT NULL
-);
+)
+`;
+const CREATE_INDEX_SQL = `
 CREATE INDEX IF NOT EXISTS usage_events_user_day_type_idx
- ON usage_events (user_id,usage_date,usage_type,status,created_at);
+ ON usage_events (user_id,usage_date,usage_type,status,created_at)
 `;
 const initializedDatabases = new WeakSet();
 
 async function ensureDailyUsageSchema(db) {
  if (initializedDatabases.has(db)) return;
- if (!db || typeof db.exec !== "function") throw new TypeError("D1 schema initialization unavailable");
- await db.exec(SCHEMA_SQL);
+ if (!db || typeof db.batch !== "function") throw new TypeError("D1 schema initialization unavailable");
+ await db.batch([
+  db.prepare(CREATE_TABLE_SQL),
+  db.prepare(CREATE_INDEX_SQL)
+ ]);
  initializedDatabases.add(db);
 }
 
