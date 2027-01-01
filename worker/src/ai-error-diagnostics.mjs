@@ -4,7 +4,7 @@ const INTERNAL_HTTP_STATUS = Object.freeze({
   3039: 400, 3040: 429, 3041: 403, 3042: 404, 5004: 400, 5005: 405,
   5007: 400, 5016: 403, 5018: 403, 5019: 405, 5028: 410, 5035: 403, 7003: 400
 });
-const INTERNAL_CODE_PATTERN = /\\b(3003|3006|3007|3008|3023|3036|3039|3040|3041|3042|5004|5005|5007|5016|5018|5019|5028|5035|7003)\\b/;
+const INTERNAL_CODE_PATTERN = /\b(3003|3006|3007|3008|3023|3036|3039|3040|3041|3042|5004|5005|5007|5016|5018|5019|5028|5035|7003)\b/;
 function findSafeErrorDetails(error) {
   let current = error;
   for (let depth = 0; current && depth < 3; depth++, current = current.cause) {
@@ -12,7 +12,7 @@ function findSafeErrorDetails(error) {
     const match = message.match(INTERNAL_CODE_PATTERN);
     const rawCode = Number.isInteger(current?.code) && INTERNAL_HTTP_STATUS[current.code] ? current.code : (match ? Number(match[1]) : null);
     const directStatus = [current?.status, current?.statusCode, current?.httpStatus, current?.response?.status].find(value => Number.isInteger(value) && value >= 400 && value <= 599);
-    const httpMatch = message.match(/\\b(?:HTTP(?:\\s+status)?\\s*[:=]?\\s*)?(4\\d\\d|5\\d\\d)\\b/i);
+    const httpMatch = message.match(/\b(?:HTTP(?:\s+status)?\s*[:=]?\s*)?(4\d\d|5\d\d)\b/i);
     const status = directStatus || (httpMatch ? Number(httpMatch[1]) : null) || (rawCode ? INTERNAL_HTTP_STATUS[rawCode] : null);
     if (status || rawCode) return { providerStatus: status || null, providerInternalCode: rawCode };
   }
@@ -37,9 +37,9 @@ export function classifyAIWorkerError(error, stage = "") {
     : [400, 405, 410, 413, 422].includes(status) ? "UPSTREAM_REQUEST_REJECTED"
     : errorType === "timeout" ? "UPSTREAM_TIMEOUT"
     : errorType === "network_or_runtime" ? "NETWORK_OR_RUNTIME_ERROR"
-    : /AI binding|env\\.AI|Workers AI/i.test(message) || ["research_final_inference", "normal_final_inference", "news_claim_verification"].includes(stage) ? "AI_SERVICE_ERROR"
+    : /AI binding|env\.AI|Workers AI/i.test(message) || ["research_final_inference", "normal_final_inference", "news_claim_verification"].includes(stage) ? "AI_SERVICE_ERROR"
     : /Tavily/i.test(message) ? "SEARCH_SERVICE_ERROR"
-    : /Supabase|PostgREST|auth\\/v1/i.test(message) ? "AUTH_OR_DATABASE_ERROR"
+    : /Supabase|PostgREST|auth\/v1/i.test(message) ? "AUTH_OR_DATABASE_ERROR"
     : /D1|SQLITE|database|no such table/i.test(message) ? "DATABASE_ERROR" : "UNCLASSIFIED_ERROR";
   return { errorType, errorCode, providerStatus, providerInternalCode, fallbackProviderStatus, fallbackInternalCode };
 }
