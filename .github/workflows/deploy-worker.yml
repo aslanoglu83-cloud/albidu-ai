@@ -1,6 +1,14 @@
 name: AlBiDu AI - Cloudflare Worker Deploy
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - "integrations/**"
+      - "wrangler.toml"
+      - ".github/workflows/deploy-worker.yml"
+      - ".github/workflows/quality.yml"
   workflow_dispatch:
 
 permissions:
@@ -12,7 +20,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate Worker source
+    name: Validate Worker and integration regressions
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,16 +31,25 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate frontend structure
+        run: node scripts/validate.mjs
+
       - name: Require Worker source
         run: test -f worker/src/index.js
 
       - name: Check Worker JavaScript syntax
         run: node --check worker/src/index.js
 
+      - name: Run integration regression tests
+        run: |
+          node worker/scripts/test-integration-api-dispatch.mjs
+          node worker/scripts/test-integration-connection-status-ui.mjs
+          node worker/scripts/test-integration-token-connect.mjs
+          node worker/scripts/test-no-redirect-fetch.mjs
+
   deploy:
-    name: Deploy approved Worker commit
+    name: Deploy validated commit to Production
     needs: validate
-    if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -42,6 +59,5 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
           wranglerVersion: "4"
