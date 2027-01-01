@@ -590,6 +590,14 @@ export default {
       // ayrıcalıklı anahtar yalnızca sunucu tarafında ve bu dar kapsamlı yolda kullanılır.
       if (String(body.action || "").startsWith("admin.")) {
         if (!isAdmin) return json({ error: "Bu işlem yalnızca yönetici hesabına açıktır." }, 403);
+        const adminLimiter = env.INTEGRATION_RATE_LIMITER;
+        if (!adminLimiter || typeof adminLimiter.limit !== "function") {
+          return json({ error: "Yönetim güvenlik sınırı yapılandırılmadı." }, 503);
+        }
+        const adminLimited = await adminLimiter.limit({ key: "admin-api:" + authenticatedUser.id });
+        if (adminLimited?.success !== true) {
+          return json({ error: "Yönetim paneli için istek sınırına ulaşıldı. Lütfen daha sonra tekrar deneyin." }, 429);
+        }
         const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
         if (!serviceKey) return json({ error: "Yönetim servisi henüz güvenli biçimde yapılandırılmadı.", code: "ADMIN_SERVICE_UNAVAILABLE" }, 503);
         const adminHeaders = {
