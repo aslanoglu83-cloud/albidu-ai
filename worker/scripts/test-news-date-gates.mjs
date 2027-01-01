@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { normalizeIstanbulDateKey } from "../src/news-verification.mjs";
+import { buildNewsSearchQueries, normalizeIstanbulDateKey } from "../src/news-verification.mjs";
 
 const worker = readFileSync("worker/src/index.js", "utf8");
 assert.match(worker, /topic: isNewsRequest \? "news" : "general"/);
+assert.match(worker, /Promise\.allSettled\(queries\.map/);
+assert.match(worker, /max_results: isNewsRequest \? 10 : 20/);
+assert.match(worker, /relevanceStats\.newsUniqueCandidates = results\.length/);
 assert.match(worker, /\.\.\.\(isNewsRequest \? \{ days: 2 \} : \{\}\)/);
 assert.match(worker, /\$\{runtimeDateKey\} latest news/);
 assert.match(worker, /source\.type !== "İnternet arama sonucu"/);
@@ -36,3 +39,11 @@ const verifiedPages = pageDates.filter(date => normalizeIstanbulDateKey(date) ==
 assert.equal(verifiedPages.length, 1, "Only a publisher page with an explicit same-day date passes");
 
 console.log("News candidate retrieval and publisher-page date gate tests passed.");
+
+const querySet = buildNewsSearchQueries("Bugün Türkiye ve dünyadaki önemli gelişmeler", "2027-01-01");
+assert.equal(querySet.length, 3, "News retrieval uses topic, Turkey, and world queries");
+assert.match(querySet[0], /2027-01-01 latest news/);
+assert.match(querySet[1], /Türkiye gündem/);
+assert.match(querySet[2], /world international news/);
+assert.equal(buildNewsSearchQueries("haberler", "not-a-date").length, 0);
+assert.equal(new Set(querySet.map(x => x.toLowerCase())).size, 3);
