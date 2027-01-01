@@ -543,7 +543,7 @@
     }
 
     panel.append(make("div", "integration-note",
-      "Güvenlik: erişim belirteçleri tarayıcıya veya sohbet geçmişine gönderilmez; sunucuda şifreli saklanır. İlk aşamada Google, GitHub ve Slack için salt okunur izinler istenir. Dosya paylaşma, mesaj gönderme, kod yazma, dağıtım, DNS ve veritabanı değişiklikleri varsayılan olarak kapalıdır."));
+      "Güvenlik: API anahtarları sohbet geçmişine kaydedilmez. TLS üzerinden doğrudan sunucuya gönderilir, sunucuda AES-256-GCM ile şifrelenerek saklanır; tarayıcıda kalıcı depolama yapılmaz. Bağlantılar yalnızca salt okunur işlemler için kullanılır. Dosya paylaşma, mesaj gönderme, kod yazma, dağıtım, DNS ve veritabanı değişiklikleri kapalıdır."));
 
     try {
       const [catalogResult, connectionResult] = await Promise.all([
@@ -604,15 +604,19 @@
             field.spellcheck = false;
             field.required = true;
             field.maxLength = 4096;
-            field.placeholder = provider.id === "supabase" ? "Supabase Personal Access Token" : "Cloudflare API Token";
+            field.placeholder = provider.id === "supabase" ? "Supabase Personal Access Token (sbp_…)" : "Cloudflare API Token";
             field.setAttribute("aria-label", field.placeholder);
+            const hint = make("small", "", provider.id === "supabase"
+              ? "Supabase Dashboard → Account → Access Tokens bölümünden oluştur. sb_secret_ veya sb_publishable_ anahtarlarını kullanma."
+              : "Cloudflare Dashboard → My Profile → API Tokens bölümünden özel token oluştur. Account Read ve Workers Scripts Read izinleri ver; Write izinleri verme.");
+            hint.style.cssText = "display:block;color:var(--muted);font-size:11px;line-height:1.5;margin:4px 0 8px";
             field.style.cssText = "width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);margin:8px 0";
             const submit = make("button", "", "Doğrula ve güvenli kaydet");
             submit.type = "submit";
             const cancel = make("button", "", "Vazgeç");
             cancel.type = "button";
             cancel.addEventListener("click", () => { field.value = ""; form.remove(); });
-            form.append(field, submit, cancel);
+            form.append(hint, field, submit, cancel);
             form.addEventListener("submit", async event => {
               event.preventDefault();
               const token = field.value.trim();
