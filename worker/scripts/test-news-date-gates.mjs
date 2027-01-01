@@ -52,3 +52,14 @@ const followups = buildNewsFollowupQueries([{ title: "Türkiye merkezli önemli 
 assert.equal(followups.length, 2, "Follow-up queries deduplicate identical lead titles");
 assert.match(followups[0], /2027-01-01 independent coverage/);
 assert.equal(buildNewsFollowupQueries([{ title: "A valid headline for followup search" }], "invalid").length, 0);
+
+
+import { validateNewsAnswer } from "../src/news-verification.mjs";
+const baseText = Array.from({ length: 60 }, (_, i) => "distinctiveword" + i).join(" ");
+const duplicateSources = [
+  { contentVerified: true, publisherDomain: "publisher-one.example", content: baseText },
+  { contentVerified: true, publisherDomain: "publisher-two.example", content: baseText }
+];
+const duplicateValidation = validateNewsAnswer("1. Example claim [1] [2]", duplicateSources);
+assert.equal(duplicateValidation.ok, false, "Different domains carrying identical article text are not independent");
+assert.equal(duplicateValidation.failures[0].independentPublishers, 1);
