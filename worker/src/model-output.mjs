@@ -11,7 +11,7 @@ function readText(value, depth = 0, seen = new Set()) {
     return value.map(item => readText(item, depth + 1, seen)).filter(Boolean).join("\n");
   }
 
-  const directKeys = ["text", "output_text", "content", "parts", "output", "response", "message", "result"];
+  const directKeys = ["text", "output_text", "content", "parts", "output", "response", "message", "result", "data", "choices", "candidate", "candidates", "generation", "generations"];
   for (const key of directKeys) {
     if (!(key in value)) continue;
     const extracted = readText(value[key], depth + 1, seen).trim();
