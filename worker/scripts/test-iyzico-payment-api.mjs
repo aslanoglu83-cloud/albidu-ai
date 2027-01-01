@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { handleIyzicoInitialize, handleIyzicoCallback } from "../src/iyzico-payment-api.mjs";
+import { handleIyzicoInitialize, handleIyzicoCallback, handleIyzicoWebhook } from "../src/iyzico-payment-api.mjs";
 
 const disabled = await handleIyzicoInitialize({
   body: {},
@@ -106,4 +106,110 @@ try {
   globalThis.fetch = originalCallbackFetch;
 }
 
-console.log("iyzico payment API guard and callback tests passed");
+
+
+const webhookSecret = "webhook-test-secret";
+const webhookPayload = {
+  paymentConversationId: "11111111-1111-4111-8111-111111111111",
+  merchantId: 123456,
+  status: "SUCCESS",
+  token: "token_test_123",
+  iyziReferenceCode: "event_test_123",
+  iyziEventType: "CHECKOUT_FORM_AUTH",
+  iyziEventTime: 1766733201159,
+  iyziPaymentId: "iyzico_payment_123"
+};
+const webhookRaw = JSON.stringify(webhookPayload);
+const webhookKey = webhookSecret + webhookPayload.iyziEventType +
+  webhookPayload.iyziPaymentId + webhookPayload.token +
+  webhookPayload.paymentConversationId + webhookPayload.status;
+const webhookCryptoKey = await crypto.subtle.importKey(
+  "raw", new TextEncoder().encode(webhookSecret),
+  { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+);
+const webhookSignature = [...new Uint8Array(await crypto.subtle.sign(
+  "HMAC", webhookCryptoKey, new TextEncoder().encode(webhookKey)
+))].map(byte => byte.toString(16).padStart(2, "0")).join("");
+const webhookEnv = {
+  IYZICO_ENABLED: "true",
+  IYZICO_WEBHOOK_V3_ENABLED: "true",
+  SUPABASE_URL: "https://supabase.example",
+  SUPABASE_SERVICE_ROLE_KEY: "test-service-role",
+  IYZICO_API_KEY: "test-api-key",
+  IYZICO_SECRET_KEY: webhookSecret,
+  IYZICO_BASE_URL: "https://api.iyzipay.com"
+};
+
+let webhookFetchCalls = 0;
+const originalWebhookFetch = globalThis.fetch;
+globalThis.fetch = async (url, options = {}) => {
+  webhookFetchCalls++;
+  const target = String(url);
+  if (target.includes("/rest/v1/payment_webhook_events?select=")) {
+    return new Response("[]", { status: 200 });
+  }
+  if (target.endsWith("/rest/v1/payment_webhook_events")) {
+    assert.equal(options.method, "POST");
+    const eventRow = JSON.parse(options.body);
+    assert.equal(eventRow.provider_event_id, "event_test_123");
+    assert.equal(eventRow.status, "processing");
+    return new Response("", { status: 201 });
+  }
+  if (target.includes("/rest/v1/payment_orders?select=")) {
+    return new Response(JSON.stringify([{
+      id: webhookPayload.paymentConversationId,
+      provider: "iyzico",
+      provider_token: webhookPayload.token,
+      amount_minor: 29900,
+      currency: "TRY",
+      status: "pending"
+    }]), { status: 200 });
+  }
+  if (target.includes("/payment/iyzipos/checkoutform/auth/ecom/detail")) {
+    return new Response(JSON.stringify({
+      status: "success", paymentStatus: "SUCCESS",
+      conversationId: webhookPayload.paymentConversationId,
+      token: webhookPayload.token, currency: "TRY", fraudStatus: 1,
+      paidPrice: "299.00", paymentId: webhookPayload.iyziPaymentId
+    }), { status: 200 });
+  }
+  if (target.includes("/rest/v1/rpc/albidu_apply_verified_prime_payment")) {
+    const args = JSON.parse(options.body);
+    assert.equal(args.p_provider_payment_id, webhookPayload.iyziPaymentId);
+    assert.equal(args.p_paid_amount_minor, 29900);
+    return new Response(JSON.stringify({ applied: true }), { status: 200 });
+  }
+  if (target.includes("/rest/v1/payment_webhook_events?provider=")) {
+    assert.equal(options.method, "PATCH");
+    assert.match(options.body, /"status":"applied"/);
+    return new Response("", { status: 204 });
+  }
+  throw new Error("Unexpected webhook mock URL: " + target);
+};
+try {
+  const invalidSignature = await handleIyzicoWebhook(
+    new Request("https://worker.example/payments/iyzico/webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-IYZ-SIGNATURE-V3": "0".repeat(64) },
+      body: webhookRaw
+    }),
+    webhookEnv
+  );
+  assert.equal(invalidSignature.status, 401);
+  assert.equal(webhookFetchCalls, 0);
+
+  const webhook = await handleIyzicoWebhook(
+    new Request("https://worker.example/payments/iyzico/webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-IYZ-SIGNATURE-V3": webhookSignature },
+      body: webhookRaw
+    }),
+    webhookEnv
+  );
+  assert.equal(webhook.status, 200);
+  assert.deepEqual(await webhook.json(), { received: true, applied: true });
+  assert.equal(webhookFetchCalls, 6);
+} finally {
+  globalThis.fetch = originalWebhookFetch;
+}
+\nconsole.log("iyzico payment API guard, callback and webhook tests passed");
