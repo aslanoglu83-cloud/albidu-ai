@@ -194,7 +194,11 @@ export async function handleIyzicoInitialize({ body, env, user, request }) {
     });
     const token = clean(init.token, 512, /^[A-Za-z0-9_-]+$/);
     const checkoutUrl = clean(init.paymentPageUrl, 2048, /^https:\/\//i);
-    if (!token || !checkoutUrl) throw new Error("CHECKOUT_URL_MISSING");
+    let checkoutHost = "";
+    try { checkoutHost = new URL(checkoutUrl).hostname.toLowerCase(); } catch {}
+    if (!token || !checkoutUrl || !(checkoutHost === "iyzipay.com" || checkoutHost.endsWith(".iyzipay.com"))) {
+      throw new Error("CHECKOUT_URL_MISSING_OR_UNTRUSTED");
+    }
 
     await db(env, `payment_orders?id=eq.${order.id}`, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
