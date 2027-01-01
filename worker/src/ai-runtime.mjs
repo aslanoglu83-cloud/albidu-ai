@@ -1,7 +1,7 @@
 // Bounded retry for transient Cloudflare Workers AI inference failures.
 // Never retries clearly invalid requests or authentication/configuration errors.
 const PERMANENT_FAILURE = /(?:HTTP\s*)?(?:400|401|403)\b|\b(?:3003|3036|5004|5005|5007|5016|5018|5019|5028|5035|3042|7003)\b|invalid (?:argument|request|schema)|unsupported (?:parameter|model)|model (?:was )?not found|unauthorized|forbidden/i;
-const TRANSIENT_FAILURE = /(?:HTTP\\s*)?(?:408|425|429|5\\d\\d)\\b|\\b(?:3007|3008|3040)\\b|timeout|timed out|temporar|rate.?limit|overload|capacity|network|fetch failed|connection|internal error|service unavailable|busy/i;
+const TRANSIENT_FAILURE = /(?:HTTP\s*)?(?:408|425|429|5\d\d)\b|\b(?:3007|3008|3040)\b|timeout|timed out|temporar|rate.?limit|overload|capacity|network|fetch failed|connection|internal error|service unavailable|busy/i;
 
 const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -29,7 +29,7 @@ export async function runAIWithRetry(ai, model, input, options = {}) {
 }
 
 
-const NON_RECOVERABLE_RESEARCH_FAILURE = /(?:HTTP\\s*)?(?:401|403|404)\\b|\\b(?:3003|3036|3042|5004|5005|5007|5016|5018|5019|5028|5035|7003)\\b|unauthorized|forbidden|model (?:was )?not found|Workers AI binding is unavailable/i;
+const NON_RECOVERABLE_RESEARCH_FAILURE = /(?:HTTP\s*)?(?:401|403|404)\b|\b(?:3003|3036|3042|5004|5005|5007|5016|5018|5019|5028|5035|7003)\b|unauthorized|forbidden|model (?:was )?not found|Workers AI binding is unavailable/i;
 
 /**
  * Research synthesis fallback:
