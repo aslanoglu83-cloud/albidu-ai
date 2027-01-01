@@ -33,7 +33,8 @@ assert.match(worker, /sourceContext\.content/);
 assert.match(worker, /content: JSON\.stringify\(\{/);
 assert.match(worker, /userRequest: message,/);
 assert.match(worker, /sourceContext\s*$/m);
-assert.match(worker, /max_tokens:\s*isCodeTask\s*\?\s*4000\s*:\s*1200/);
+assert.match(worker, /reasoning_effort:\s*"low"/);
+assert.match(worker, /max_tokens:\s*isCodeTask\s*\?\s*6144\s*:\s*4096/);
 assert.match(worker, /temperature:\s*isCodeTask\s*\?\s*0\.2\s*:\s*0\.6/);
 
 console.log("Chat GitHub source-context isolation: 24 assertions passed.");
