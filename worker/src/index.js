@@ -2797,7 +2797,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           // having two or more verified independent publisher pages, make one
           // constrained synthesis attempt. The normal evidence and claim-audit
           // gates below remain mandatory; this does not create or upgrade sources.
-          if (!/^\\s*(?:[-*•]|\\d+[.)])\\s+/m.test(checkedAnswer)) {
+          if (!/^\s*(?:[-*•]|\\d+[.)])\s+/m.test(checkedAnswer)) {
             const verifiedPublisherSources = sources
               .map((source, index) => ({ source, id: index + 1 }))
               .filter(entry => entry.source.contentVerified === true && entry.source.publisherDomain);
@@ -2841,8 +2841,8 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
                     {
                       role: "user",
                       content: "User request: " + message.slice(0, 1200) +
-                        "\\nToday in Europe/Istanbul: " + runtimeDateKey +
-                        "\\nCreate concise Turkish news items only where BOTH distinct publishers independently support the same material event and facts. Use only the supplied source IDs. Each item must cite at least two different source IDs. Do not use sources that merely mention the same topic without supporting the same event.\\n" +
+                        "\nToday in Europe/Istanbul: " + runtimeDateKey +
+                        "\nCreate concise Turkish news items only where BOTH distinct publishers independently support the same material event and facts. Use only the supplied source IDs. Each item must cite at least two different source IDs. Do not use sources that merely mention the same topic without supporting the same event.\n" +
                         JSON.stringify(synthesisPayload)
                     }
                   ],
@@ -2866,7 +2866,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
                   if (!headline || !summary || domains.size < 2 || cited.length < 2) continue;
                   validLines.push("- **" + headline + "** — " + summary + " " + [...new Set(ids)].map(id => "[" + id + "]").join(" "));
                 }
-                if (validLines.length) checkedAnswer = validLines.join("\\n");
+                if (validLines.length) checkedAnswer = validLines.join("\n");
               } catch (synthesisError) {
                 console.warn("NEWS_EVIDENCE_SYNTHESIS_FAILED", safeText(synthesisError?.message || synthesisError, 180));
               }
