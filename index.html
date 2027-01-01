@@ -1149,6 +1149,11 @@ async function updateUser(user) {
     authSessionGeneration += 1;
     if (conversationSaveTimer) clearTimeout(conversationSaveTimer);
     conversationSaveTimer = null;
+    stopTaskNotificationPolling();
+    isSending = false;
+    $("sendBtn").disabled = false;
+    pendingAttachments = [];
+    renderAttachments();
   }
 
   const sessionGeneration = authSessionGeneration;
@@ -1626,6 +1631,11 @@ async function sendMessage() {
     return;
   }
 
+  const requestUserId = currentUser.id;
+  const requestSessionGeneration = authSessionGeneration;
+  const isCurrentRequestSession = () =>
+    currentUser?.id === requestUserId && authSessionGeneration === requestSessionGeneration;
+
   isSending = true;
   $("sendBtn").disabled = true;
   input.value = "";
@@ -1671,9 +1681,11 @@ async function sendMessage() {
 
   // Yanıt beklenirken sayfa kapansa/yenilense bile kullanıcı mesajı kayıtta olsun.
   await saveConversation();
+  if (!isCurrentRequestSession()) return;
 
   try {
     const { data, error } = await supabaseClient.auth.getSession();
+    if (!isCurrentRequestSession()) return;
     if (error) throw error;
 
     const token = data.session?.access_token;
@@ -1689,6 +1701,7 @@ async function sendMessage() {
       }
       setStatus("GitHub dosyası güvenli bağlantı üzerinden okunuyor…");
       const sourceFile = await window.albiduReadGitHubFileForChat(prompt);
+      if (!isCurrentRequestSession()) return;
       if (!sourceFile) throw new Error("İstekte geçerli bir GitHub dosya yolu bulunamadı.");
       sourceContext = {
         repository: sourceFile.repository,
@@ -1721,6 +1734,7 @@ async function sendMessage() {
       let taskResult = {};
       try { taskResult = await taskResponse.json(); }
       catch { throw new Error("Hatırlatma servisi okunabilir JSON yanıtı vermedi."); }
+      if (!isCurrentRequestSession()) return;
 
       if (!taskResponse.ok) {
         throw new Error(taskResult.error || "Hatırlatma kaydedilemedi.");
@@ -1796,6 +1810,7 @@ async function sendMessage() {
     }
 
     const answer = await readAssistantResponse(response, text => {
+      if (!isCurrentRequestSession()) return;
       answerBubble.textContent = text;
       const lastMessage = currentMessages[currentMessages.length - 1];
       if (lastMessage?.role === "assistant") lastMessage.content = text;
@@ -1803,6 +1818,7 @@ async function sendMessage() {
       $("chat").scrollTop = $("chat").scrollHeight;
     });
 
+    if (!isCurrentRequestSession()) return;
     const lastMessage = currentMessages[currentMessages.length - 1];
     if (lastMessage?.role === "assistant") lastMessage.content = answer;
     addAssistantExportAction(answerBubble, answer);
@@ -1813,6 +1829,7 @@ async function sendMessage() {
     setStatus("");
 
   } catch (error) {
+    if (!isCurrentRequestSession()) return;
     console.error("SEND_MESSAGE_ERROR", error);
 
     const message = "Bir hata oluştu: " + (error.message || "Bilinmeyen hata");
@@ -1825,9 +1842,11 @@ async function sendMessage() {
     setStatus(message);
 
   } finally {
-    isSending = false;
-    $("sendBtn").disabled = false;
-    input.focus();
+    if (isCurrentRequestSession()) {
+      isSending = false;
+      $("sendBtn").disabled = false;
+      input.focus();
+    }
   }
 }
 
@@ -2105,12 +2124,15 @@ async function loadAdminConversation(conversationId) {
 
 async function refreshTaskNotificationBadge() {
   if (!currentUser || !supabaseClient) return;
+  const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const badge = $("taskNotificationBadge");
   if (!badge) return;
   const {count,error} = await supabaseClient.from("user_notifications")
     .select("id",{count:"exact",head:true})
-    .eq("user_id",currentUser.id)
+    .eq("user_id",ownerId)
     .is("read_at",null);
+  if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
   if (error) {
     console.warn("TASK_NOTIFICATION_COUNT_ERROR",error.message);
     return;
@@ -2163,6 +2185,7 @@ async function renderTaskWorkspace() {
   }
 
   const ownerId = currentUser.id;
+  const sessionGeneration = authSessionGeneration;
   const [taskResult, notificationResult] = await Promise.all([
     supabaseClient.from("user_tasks")
       .select("id,kind,title,details,due_at,remind_at,next_fire_at,timezone,recurrence,lead_days,status,created_at")
@@ -2176,6 +2199,8 @@ async function renderTaskWorkspace() {
       .order("created_at", {ascending:false})
       .limit(30)
   ]);
+
+  if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
 
   const quotaBox = $("taskQuota");
   const activeTaskCount = Array.isArray(taskResult.data) ? taskResult.data.length : null;
