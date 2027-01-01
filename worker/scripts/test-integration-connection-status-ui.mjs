@@ -17,6 +17,6 @@ assert.match(ui, /integration-search/);
 assert.match(ui, /integration-category/);
 assert.match(ui, /applyCatalogFilters/);
 assert.match(ui, /Aramana uygun servis bulunamadı/);
-assert.match(ui, /Servisler gösteriliyor/);
+assert.match(ui, /servis gösteriliyor/);
 
 console.log("Integration connection status and token UI: 12 assertions passed.");
