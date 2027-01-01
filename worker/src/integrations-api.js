@@ -149,7 +149,7 @@ async function verifyProviderToken(providerId, accessToken) {
   const response = await fetch(endpoints[providerId], {
     headers: {
       Authorization: "Bearer " + accessToken,
-      Accept: "application/vnd.github+json, application/json",
+      Accept: providerId === "github" ? "application/vnd.github+json" : "application/json",
       ...(providerId === "github" ? {
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "AlBiDu-AI"
