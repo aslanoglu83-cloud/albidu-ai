@@ -23,3 +23,9 @@ assert.match(worker, /KOD İNCELEME GÖREVİ/);
 assert.match(worker, /Bu görev için web\/akademik kaynakça veya DOI üretme/);
 
 console.log("Chat GitHub read-only context bridge: 16 assertions passed.");
+
+assert.match(worker, /const codeReviewSystemPrompt =/);
+assert.match(worker, /const inferenceMessages = isCodeTask/);
+assert.match(worker, /\?\s*\[\s*\{\s*role:\s*"system",\s*content:\s*codeReviewSystemPrompt\s*\},\s*\{\s*role:\s*"user",\s*content:\s*message\s*\}\s*\]/);
+assert.match(worker, /max_tokens:\s*isCodeTask\s*\?\s*4000\s*:\s*1200/);
+assert.match(worker, /temperature:\s*isCodeTask\s*\?\s*0\.2\s*:\s*0\.6/);
