@@ -3536,6 +3536,7 @@ $("fileInput").addEventListener("change", async event => {
 $("settingsOpen").addEventListener("click", () => {
   $("settingsOverlay").classList.add("open");
   $("accountEmail").textContent = currentUser?.email || "—";
+  renderAccountPhone(currentUser);
   loadUserSettings();
 });
 
