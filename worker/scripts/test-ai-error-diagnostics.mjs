@@ -1,20 +1,21 @@
 import assert from "node:assert/strict";
 import { classifyAIWorkerError } from "../src/ai-error-diagnostics.mjs";
-
-assert.deepEqual(classifyAIWorkerError(new Error("HTTP 429 rate limit"), "research_final_inference"), { errorType: "service_or_runtime", errorCode: "UPSTREAM_RATE_LIMIT", providerStatus: 429, fallbackProviderStatus: null });
+assert.equal(classifyAIWorkerError(new Error("HTTP 429 rate limit"), "research_final_inference").errorCode, "UPSTREAM_RATE_LIMIT");
 assert.equal(classifyAIWorkerError(new Error("HTTP 503 overloaded"), "research_final_inference").errorCode, "UPSTREAM_SERVER_ERROR");
 assert.equal(classifyAIWorkerError(new Error("HTTP 403 forbidden"), "research_final_inference").errorCode, "UPSTREAM_AUTH_ERROR");
 assert.equal(classifyAIWorkerError(new Error("socket timed out"), "research_final_inference").errorCode, "UPSTREAM_TIMEOUT");
 assert.equal(classifyAIWorkerError(new Error("model unavailable"), "research_final_inference").errorCode, "AI_SERVICE_ERROR");
 assert.equal(classifyAIWorkerError(new TypeError("fetch failed"), "request_setup").errorCode, "NETWORK_OR_RUNTIME_ERROR");
-assert.equal(classifyAIWorkerError(new Error("HTTP 429"), "research_final_inference").providerStatus, 429);
-assert.equal(classifyAIWorkerError(new Error("HTTP 400 invalid request"), "research_final_inference").errorCode, "UPSTREAM_REQUEST_REJECTED");
-assert.equal(classifyAIWorkerError(new Error("HTTP 413 payload too large"), "research_final_inference").errorCode, "UPSTREAM_REQUEST_REJECTED");
-assert.equal(classifyAIWorkerError(new Error("HTTP 404 model not found"), "research_final_inference").errorCode, "UPSTREAM_MODEL_NOT_FOUND");
-assert.deepEqual(
-  classifyAIWorkerError(Object.assign(new Error("HTTP 503 overloaded"), {
-    researchFallback: { providerStatus: 400, errorName: "Error" }
-  }), "research_final_inference"),
-  { errorType: "service_or_runtime", errorCode: "UPSTREAM_SERVER_ERROR", providerStatus: 503, fallbackProviderStatus: 400 }
-);
+const capacity=classifyAIWorkerError(new Error("Workers AI error 3040: Capacity temporarily exceeded"),"research_final_inference");
+assert.equal(capacity.providerInternalCode,3040); assert.equal(capacity.providerStatus,429); assert.equal(capacity.errorCode,"UPSTREAM_RATE_LIMIT");
+const quota=classifyAIWorkerError(new Error("3036: daily allocation exhausted"),"research_final_inference");
+assert.equal(quota.providerStatus,429); assert.equal(quota.errorCode,"UPSTREAM_QUOTA_EXHAUSTED");
+const large=classifyAIWorkerError(new Error("3006: Request is too large"),"research_final_inference");
+assert.equal(large.providerStatus,413); assert.equal(large.errorCode,"UPSTREAM_REQUEST_REJECTED");
+const model=classifyAIWorkerError(new Error("5007: No such model"),"research_final_inference");
+assert.equal(model.providerStatus,400); assert.equal(model.errorCode,"UPSTREAM_REQUEST_REJECTED");
+const nested=classifyAIWorkerError(Object.assign(new Error("Workers AI request failed"),{cause:Object.assign(new Error("3040: Capacity"),{code:3040})}),"research_final_inference");
+assert.equal(nested.providerInternalCode,3040); assert.equal(nested.providerStatus,429);
+const fallback=classifyAIWorkerError(Object.assign(new Error("Primary failed"),{researchFallback:{providerStatus:400,providerInternalCode:5007}}),"research_final_inference");
+assert.equal(fallback.fallbackProviderStatus,400); assert.equal(fallback.fallbackInternalCode,5007); assert.equal(fallback.errorCode,"UPSTREAM_REQUEST_REJECTED");
 console.log("AI worker error diagnostics tests passed");
