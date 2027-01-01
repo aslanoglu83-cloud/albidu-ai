@@ -62,6 +62,7 @@ jobs:
           node worker/scripts/test-research-intent.mjs
           node worker/scripts/test-news-date-normalization.mjs
           node worker/scripts/test-news-article-verification.mjs
+          node worker/scripts/test-news-fallback-evidence.mjs
           node worker/scripts/test-persistent-memory-schema.mjs
           node worker/scripts/test-memory-safety.mjs
           node worker/scripts/test-worker-log-privacy.mjs
