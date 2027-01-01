@@ -360,7 +360,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         success: true,
         integrations: INTEGRATION_CATALOG.map(item => ({
           ...item,
-          status: item.id === "pubmed" ? "available" : item.auth === "oauth2" || item.auth === "oauth2_or_app" ? "connectable" : item.status
+          status: item.id === "pubmed" ? "available" : ["oauth2", "oauth2_or_app", "oauth2_or_pat", "oauth2_or_api_token"].includes(item.auth) ? "connectable" : item.status
         }))
       }, 200, cors);
     }
