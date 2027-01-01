@@ -614,6 +614,21 @@ export default {
           try { parsed = raw ? JSON.parse(raw) : null; } catch { throw new Error("Yönetim servisi geçersiz yanıt verdi."); }
           return { data: parsed, count: Number((response.headers.get("content-range") || "").split("/")[1]) || 0 };
         };
+        const adminRpc = async (name, args = {}) => {
+          const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
+            method: "POST",
+            headers: adminHeaders,
+            body: JSON.stringify(args),
+            signal: AbortSignal.timeout(15000)
+          });
+          const raw = await response.text();
+          if (!response.ok) {
+            console.error("ADMIN_RPC_FAILED", name, response.status);
+            throw new Error("Yönetim istatistiği alınamadı.");
+          }
+          try { return raw ? JSON.parse(raw) : null; }
+          catch { throw new Error("Yönetim RPC geçersiz yanıt verdi."); }
+        };
         const writeAdminAudit = async (action, targetId = null, metadata = {}) => {
           const response = await fetch(`${env.SUPABASE_URL}/rest/v1/admin_audit_logs`, {
             method: "POST",
@@ -634,28 +649,8 @@ export default {
         try {
           const adminAction = String(body.action);
           if (adminAction === "admin.dashboard") {
-            const [users, active, conversations] = await Promise.all([
-              adminFetch("profiles", { select: "id", limit: "1" }, { method: "HEAD", headers: { Prefer: "count=exact" } }),
-              adminFetch("profiles", { select: "id", last_sign_in_at: `gte.${new Date(Date.now() - 86400000).toISOString()}`, limit: "1" }, { method: "HEAD", headers: { Prefer: "count=exact" } }),
-              adminFetch("conversations", { select: "id", limit: "1" }, { method: "HEAD", headers: { Prefer: "count=exact" } })
-            ]);
-            let totalMessages = 0;
-            let offset = 0;
-            const pageSize = 500;
-            while (true) {
-              const page = await adminFetch("conversations", { select: "messages", order: "created_at.asc", limit: String(pageSize), offset: String(offset) });
-              const rows = Array.isArray(page.data) ? page.data : [];
-              totalMessages += rows.reduce((sum, row) => sum + (Array.isArray(row.messages) ? row.messages.length : 0), 0);
-              offset += rows.length;
-              if (rows.length < pageSize) break;
-              if (offset >= 100000) throw new Error("İstatistik taraması güvenli sınırı aştı.");
-            }
-            return json({ data: {
-              total_users: users.count,
-              active_users_24h: active.count,
-              total_conversations: conversations.count,
-              total_messages: totalMessages
-            }});
+            const stats = await adminRpc("admin_dashboard_stats_service");
+            return json({ data: stats || {} });
           }
           if (adminAction === "admin.users") {
             const limit = Math.max(1, Math.min(100, Number(body.limit) || 20));
@@ -664,14 +659,28 @@ export default {
             const rows = Array.isArray(users.data) ? users.data : [];
             if (!rows.length) return json({ data: [] });
             const ids = rows.map(user => user.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
-            const convo = await adminFetch("conversations", { select: "user_id,messages", user_id: `in.(${ids.join(",")})`, limit: "10000" });
             const counts = new Map(ids.map(id => [id, { conversations: 0, messages: 0 }]));
-            for (const item of Array.isArray(convo.data) ? convo.data : []) {
-              const count = counts.get(item.user_id);
-              if (count) {
-                count.conversations++;
-                count.messages += Array.isArray(item.messages) ? item.messages.length : 0;
+            let convoOffset = 0;
+            const convoPageSize = 1000;
+            while (true) {
+              const convo = await adminFetch("conversations", {
+                select: "user_id,messages",
+                user_id: `in.(${ids.join(",")})`,
+                order: "created_at.asc",
+                limit: String(convoPageSize),
+                offset: String(convoOffset)
+              });
+              const convoRows = Array.isArray(convo.data) ? convo.data : [];
+              for (const item of convoRows) {
+                const count = counts.get(item.user_id);
+                if (count) {
+                  count.conversations++;
+                  count.messages += Array.isArray(item.messages) ? item.messages.length : 0;
+                }
               }
+              convoOffset += convoRows.length;
+              if (convoRows.length < convoPageSize) break;
+              if (convoOffset >= 100000) throw new Error("Üye kullanım sayımı güvenli sınırı aştı.");
             }
             return json({ data: rows.map(user => ({
               user_id: user.id,
