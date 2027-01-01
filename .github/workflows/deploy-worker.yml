@@ -42,6 +42,7 @@ jobs:
         run: |
           node --check worker/src/index.js
           node --check worker/src/daily-quota.mjs
+          node --check worker/src/memory-safety.mjs
 
       - name: Run integration regression tests
         run: |
@@ -50,6 +51,7 @@ jobs:
           node worker/scripts/test-integration-token-connect.mjs
           node worker/scripts/test-no-redirect-fetch.mjs
           node worker/scripts/test-daily-quota.mjs
+          node worker/scripts/test-memory-safety.mjs
 
   deploy:
     name: Deploy validated commit to Production

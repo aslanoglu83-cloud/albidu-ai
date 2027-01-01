@@ -36,6 +36,7 @@ jobs:
         run: |
           if [ -f worker/src/index.js ]; then
             node --check worker/src/index.js
+            node --check worker/src/memory-safety.mjs
           else
             echo "Worker source not present; skipping Worker syntax check."
           fi
@@ -49,6 +50,7 @@ jobs:
           node worker/scripts/test-chat-github-context-bridge.mjs
           node worker/scripts/test-chat-response-format.mjs
           node worker/scripts/test-persistent-memory-schema.mjs
+          node worker/scripts/test-memory-safety.mjs
           node worker/scripts/test-worker-log-privacy.mjs
           node worker/scripts/test-daily-quota.mjs
           node --check integrations/ui.js
