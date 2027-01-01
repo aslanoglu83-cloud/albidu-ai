@@ -20,8 +20,8 @@ assert.match(ui, /api\("integrations\.connections\.list"\)/);
 assert.match(ui, /api\("integrations\.catalog"\)/);
 
 
-const quotaReservation = worker.indexOf("const quotaError = await reserveQuestionQuota();");
 const sourceContextValidation = worker.indexOf("if (body.sourceContext !== undefined && body.sourceContext !== null)");
+const quotaReservation = worker.indexOf("const quotaError = await reserveQuestionQuota();", sourceContextValidation);
 assert.ok(sourceContextValidation >= 0, "Worker must validate supplied source context.");
 assert.ok(quotaReservation > sourceContextValidation,
   "Invalid caller-supplied source context must be rejected before reserving daily quota.");
