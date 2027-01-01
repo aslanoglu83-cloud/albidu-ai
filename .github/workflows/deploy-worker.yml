@@ -74,11 +74,6 @@ jobs:
           fi
           echo "Cloudflare deployment credential is present."
 
-      - name: Apply D1 migrations to production
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 d1 migrations apply albidu-ai-db --remote --config wrangler.toml
-
       - name: Deploy to Cloudflare Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
