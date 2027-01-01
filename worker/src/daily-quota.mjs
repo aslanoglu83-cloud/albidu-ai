@@ -22,7 +22,7 @@ function localDateKey(timeZone, now) {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(key))throw new TypeError("Invalid local date");
  return key;
 }
-export async function reserveDailyUsage(db,{userId,timeZone="Europe/Istanbul",limit=10,now=Date.now(),reservationId=crypto.randomUUID()}){
+export async function reserveDailyUsage(db,{userId,timeZone="UTC",limit=10,now=Date.now(),reservationId=crypto.randomUUID()}){
  if(!db||typeof db.prepare!=="function")throw new TypeError("D1 unavailable");
  if(typeof userId!=="string"||!userId.trim())throw new TypeError("User ID required");
  if(!Number.isInteger(limit)||limit<1||limit>1000)throw new RangeError("Invalid quota limit");
