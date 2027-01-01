@@ -5,6 +5,45 @@ const TRANSIENT_FAILURE = /(?:HTTP\s*)?(?:408|425|429|5\d\d)\b|\b(?:3007|3008|30
 
 const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function safeErrorShape(error) {
+  if (!error || typeof error !== "object") return { valueType: typeof error, chain: [] };
+  const chain = [];
+  let current = error;
+  for (let depth = 0; current && depth < 3; depth++) {
+    const message = String(current?.message || "");
+    let messageClass = "unclassified";
+    if (/\b3006\b|too large|request size|payload size/i.test(message)) messageClass = "request_too_large";
+    else if (/\b3036\b|daily allocation|quota exhausted|account limited/i.test(message)) messageClass = "account_quota";
+    else if (/\b3040\b|capacity|overloaded|at capacity/i.test(message)) messageClass = "capacity";
+    else if (/\b3007\b|\b3008\b|timeout|timed out|deadline/i.test(message)) messageClass = "timeout";
+    else if (/\b429\b|rate.?limit|too many requests/i.test(message)) messageClass = "rate_limited";
+    else if (/\b401\b|\b403\b|unauthorized|forbidden|authentication/i.test(message)) messageClass = "authorization";
+    else if (/\b404\b|model.*not found|no such model/i.test(message)) messageClass = "model_not_found";
+    else if (/\b400\b|invalid|unsupported|schema|validation/i.test(message)) messageClass = "invalid_request";
+    else if (/\b5\d\d\b|internal server|service unavailable|internal error/i.test(message)) messageClass = "upstream_server";
+    else if (/workers ai|cloudflare|\bai\b/i.test(message)) messageClass = "provider_error";
+    else if (/fetch failed|network|socket|connection/i.test(message)) messageClass = "network";
+    const response = current?.response;
+    let ownKeys = [];
+    try { ownKeys = Object.keys(current).slice(0, 20); } catch {}
+    chain.push({
+      name: String(current?.name || current?.constructor?.name || "Error").slice(0, 40),
+      ownKeys,
+      messageLength: message.length,
+      messageClass,
+      status: Number.isInteger(current?.status) ? current.status : null,
+      statusCode: Number.isInteger(current?.statusCode) ? current.statusCode : null,
+      httpStatus: Number.isInteger(current?.httpStatus) ? current.httpStatus : null,
+      code: Number.isInteger(current?.code) ? current.code : null,
+      responseStatus: Number.isInteger(response?.status) ? response.status : null,
+      hasResponse: Boolean(response),
+      hasCause: Boolean(current?.cause)
+    });
+    current = current?.cause;
+  }
+  return { valueType: typeof error, chain };
+}
+
 export async function runAIWithRetry(ai, model, input, options = {}) {
   if (!ai || typeof ai.run !== "function") {
     throw new Error("Workers AI binding is unavailable.");
@@ -102,7 +141,8 @@ export async function runAIWithResearchFallback(ai, model, input, options = {}) 
         primaryError.researchFallback = {
           providerStatus: Number(fallbackError?.status || fallbackError?.statusCode || 0) || (statusMatch ? Number(statusMatch[1]) : null),
           providerInternalCode: fallbackInternalCode,
-          errorName: String(fallbackError?.name || "Error").slice(0, 40)
+          errorName: String(fallbackError?.name || fallbackError?.constructor?.name || "Error").slice(0, 40),
+          errorShape: safeErrorShape(fallbackError)
         };
       }
       throw primaryError;
