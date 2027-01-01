@@ -25,7 +25,10 @@ assert.ok(
   "Biomedical keyword matching must not search for a literal backslash-b sequence."
 );
 
-const europePmcBlock = source.slice(source.indexOf("// EUROPE PMC"));
+const europePmcStart = source.indexOf("// EUROPE PMC");
+const europePmcEnd = source.indexOf("\n        })());", europePmcStart);
+assert.ok(europePmcStart >= 0 && europePmcEnd > europePmcStart, "Europe PMC task block must be locatable.");
+const europePmcBlock = source.slice(europePmcStart, europePmcEnd);
 assert.ok(europePmcBlock.includes("if (!isBiomedicalQuery(searchQuery)) return [];"));
 assert.ok(
   !europePmcBlock.includes("if (!/"),
