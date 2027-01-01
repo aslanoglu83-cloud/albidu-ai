@@ -688,7 +688,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
       </div>
       <div class="field">
         <label for="authPassword">Şifre</label>
-        <input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="En az 6 karakter">
+        <input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Şifreniz">
       </div>
       <button class="primary auth-submit" id="authSubmit" type="submit">Giriş yap</button>
     </form>
@@ -807,7 +807,43 @@ function setAuthMode(mode) {
   $("registerTab").classList.toggle("active", mode === "register");
   $("authSubmit").textContent = mode === "login" ? "Giriş yap" : "Hesap oluştur";
   $("authPassword").autocomplete = mode === "login" ? "current-password" : "new-password";
+  $("authPassword").minLength = mode === "login" ? 6 : 12;
+  $("authPassword").placeholder = mode === "login" ? "Şifreniz" : "En az 12 karakter; büyük/küçük harf, rakam ve sembol";
   setAuthMessage("");
+}
+
+async function checkPasswordAgainstBreaches(password) {
+  if (!window.crypto?.subtle) throw new Error("Tarayıcı güvenli şifre kontrolünü desteklemiyor. Güncel bir tarayıcı kullanın.");
+  const bytes = new TextEncoder().encode(password);
+  const digest = await window.crypto.subtle.digest("SHA-1", bytes);
+  const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const prefix = hash.slice(0, 5);
+  const suffix = hash.slice(5);
+  const response = await fetch("https://api.pwnedpasswords.com/range/" + prefix, {
+    method: "GET",
+    headers: { "Add-Padding": "true" },
+    cache: "no-store",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("Şifre güvenlik servisine şu anda ulaşılamıyor. Lütfen biraz sonra tekrar deneyin.");
+  const lines = (await response.text()).split(/\r?\n/);
+  for (const line of lines) {
+    const [candidate, countText] = line.trim().split(":");
+    if (candidate?.toUpperCase() === suffix && Number(countText) > 0) return true;
+  }
+  return false;
+}
+
+async function validateNewPassword(password) {
+  if (password.length < 12) throw new Error("Yeni hesap şifresi en az 12 karakter olmalıdır.");
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    throw new Error("Şifreniz en az bir büyük harf, küçük harf, rakam ve sembol içermelidir.");
+  }
+  if (await checkPasswordAgainstBreaches(password)) {
+    throw new Error("Bu şifre daha önce veri ihlallerinde görülmüş. Lütfen tamamen farklı bir şifre seçin.");
+  }
 }
 
 function createConversationId() {
@@ -1380,6 +1416,7 @@ async function handleAuthSubmit(event) {
 
   try {
     if (authMode === "register") {
+      await validateNewPassword(password);
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
