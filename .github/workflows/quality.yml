@@ -35,6 +35,8 @@ jobs:
         run: node scripts/test-spreadsheet-import.mjs
       - name: Test spreadsheet export safety
         run: node scripts/test-spreadsheet-export.mjs
+      - name: Test Word DOCX export safety
+        run: node scripts/test-word-export.mjs
 
       - name: Validate Worker JavaScript syntax when present
         run: |
