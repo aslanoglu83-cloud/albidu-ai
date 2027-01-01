@@ -271,14 +271,25 @@ function normalizeExplicitHumanDate(value) {
  * text and an explicit publication-date label matching the requested day.
  * Search snippets, updated dates, and undated extracts never qualify.
  */
-export function buildNewsFallbackEvidence(source, expectedDate) {
+export function getNewsFallbackRejectionReason(source, expectedDate) {
   const text = String(source?.rawContent || "").trim();
-  if (text.length < 600 || !getSafeNewsUrl(source?.url)) return null;
-  const dateLabel = /(?:^|[\n|])\s*(?:\*{0,2})?(?:published(?:\s+on|\s+date)?|publication\s+date|date\s+published|yayın\s+tarihi|yayımlanma\s+tarihi|yayinlanma\s+tarihi)(?:\*{0,2})\s*[:：\-–]\s*([^\n|]{4,60})/im;
+  if (!getSafeNewsUrl(source?.url)) return "unsafe_url";
+  if (text.length < 600) return "insufficient_raw_content";
+  const dateLabel = /(?:^|[\\n|])\\s*(?:\\*{0,2})?(?:published(?:\\s+on|\\s+date)?|publication\\s+date|date\\s+published|yayın\\s+tarihi|yayımlanma\\s+tarihi|yayinlanma\\s+tarihi)(?:\\*{0,2})\\s*[:：\\-–]\\s*([^\\n|]{4,60})/im;
   const match = text.match(dateLabel);
-  if (!match) return null;
+  if (!match) return "publication_date_label_missing";
   const publishedDate = normalizeExplicitHumanDate(match[1]);
-  if (!publishedDate || publishedDate !== expectedDate) return null;
+  if (!publishedDate) return "publication_date_unparseable";
+  if (publishedDate !== expectedDate) return "publication_date_mismatch";
+  return "";
+}
+
+export function buildNewsFallbackEvidence(source, expectedDate) {
+  if (getNewsFallbackRejectionReason(source, expectedDate)) return null;
+  const text = String(source?.rawContent || "").trim();
+  const dateLabel = /(?:^|[\\n|])\\s*(?:\\*{0,2})?(?:published(?:\\s+on|\\s+date)?|publication\\s+date|date\\s+published|yayın\\s+tarihi|yayımlanma\\s+tarihi|yayinlanma\\s+tarihi)(?:\\*{0,2})\\s*[:：\\-–]\\s*([^\\n|]{4,60})/im;
+  const match = text.match(dateLabel);
+  const publishedDate = normalizeExplicitHumanDate(match[1]);
   return { text: text.slice(0, MAX_ARTICLE_CHARS), publishedDate, dateEvidence: "Tavily'nin yayıncı URL'sinden çıkardığı içerikte açık yayın tarihi ibaresi" };
 }
 
