@@ -5,7 +5,7 @@ import { extractAIAnswer } from "./model-output.mjs";
 import { runAIWithRetry } from "./ai-runtime.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
-import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
+import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
 
 
@@ -1507,7 +1507,14 @@ HAFIZA KULLANIM KURALLARI:
         newsUniqueCandidates: 0,
         newsFollowupQueries: 0,
         newsFollowupResults: 0,
-        newsFollowupPagesVerified: 0
+        newsFollowupPagesVerified: 0,
+        newsRawContentPresent: 0,
+        newsRawContentLongEnough: 0,
+        newsFallbackInsufficientRawContent: 0,
+        newsFallbackDateLabelMissing: 0,
+        newsFallbackDateUnparseable: 0,
+        newsFallbackDateMismatch: 0,
+        newsFallbackUnsafeUrl: 0
       };
 
       const buildSearchQuery = value => {
@@ -1610,7 +1617,11 @@ HAFIZA KULLANIM KURALLARI:
             date: x.published_date || "Belirtilmemiş",
             content: String(x.content || "").slice(0, 1800),
             rawContent: String(x.raw_content || "").slice(0, 9000)
-          }));
+          })).map(source => {
+            if (source.rawContent.length > 0) relevanceStats.newsRawContentPresent++;
+            if (source.rawContent.length >= 600) relevanceStats.newsRawContentLongEnough++;
+            return source;
+          });
         })());
 
         // WIKIPEDIA: not a primary source for same-day news verification.
@@ -2003,6 +2014,18 @@ HAFIZA KULLANIM KURALLARI:
           else relevanceStats.newsPageDateMissing++;
           // Fallback uses only Tavily's cleaned publisher-page content, never
           // its short search snippet, and requires an explicit same-day date.
+          const fallbackReason = getNewsFallbackRejectionReason(source, runtimeDateKey);
+          if (fallbackReason) {
+            const key = ({
+              insufficient_raw_content: "newsFallbackInsufficientRawContent",
+              publication_date_label_missing: "newsFallbackDateLabelMissing",
+              publication_date_unparseable: "newsFallbackDateUnparseable",
+              publication_date_mismatch: "newsFallbackDateMismatch",
+              unsafe_url: "newsFallbackUnsafeUrl"
+            })[fallbackReason];
+            if (key) relevanceStats[key]++;
+            return null;
+          }
           const fallback = buildNewsFallbackEvidence(source, runtimeDateKey);
           if (!fallback) return null;
           relevanceStats.newsDateIncluded++;
@@ -2057,6 +2080,18 @@ HAFIZA KULLANIM KURALLARI:
               }
               if (article.ok && article.publishedDate && article.publishedDate !== runtimeDateKey) { relevanceStats.newsPageDateMismatch++; return null; }
               if (!article.ok) relevanceStats.newsArticleFetchFailed++; else relevanceStats.newsPageDateMissing++;
+              const fallbackReason = getNewsFallbackRejectionReason(source, runtimeDateKey);
+              if (fallbackReason) {
+                const key = ({
+                  insufficient_raw_content: "newsFallbackInsufficientRawContent",
+                  publication_date_label_missing: "newsFallbackDateLabelMissing",
+                  publication_date_unparseable: "newsFallbackDateUnparseable",
+                  publication_date_mismatch: "newsFallbackDateMismatch",
+                  unsafe_url: "newsFallbackUnsafeUrl"
+                })[fallbackReason];
+                if (key) relevanceStats[key]++;
+                return null;
+              }
               const fallback = buildNewsFallbackEvidence(source, runtimeDateKey);
               if (!fallback) return null;
               relevanceStats.newsDateIncluded++; relevanceStats.newsContentVerified++;
@@ -2543,6 +2578,13 @@ Kurallar:
               `Sayfa tarihi bugünün tarihiyle uyuşmayan: ${relevanceStats.newsPageDateMismatch}`,
               `Yayıncı sayfasında tarih meta verisi bulunmayan: ${relevanceStats.newsPageDateMissing}`,
               `İçeriği açılarak kontrol edilen haber: ${relevanceStats.newsContentVerified}`,
+              `Tavily ham yayıncı içeriği bulunan: ${relevanceStats.newsRawContentPresent}`,
+              `Tavily ham içeriği en az 600 karakter olan: ${relevanceStats.newsRawContentLongEnough}`,
+              `Yedek kanıt: ham içerik yetersiz: ${relevanceStats.newsFallbackInsufficientRawContent}`,
+              `Yedek kanıt: açık yayın tarihi etiketi yok: ${relevanceStats.newsFallbackDateLabelMissing}`,
+              `Yedek kanıt: yayın tarihi okunamadı: ${relevanceStats.newsFallbackDateUnparseable}`,
+              `Yedek kanıt: yayın tarihi uyuşmuyor: ${relevanceStats.newsFallbackDateMismatch}`,
+              `Yedek kanıt: güvenli olmayan URL: ${relevanceStats.newsFallbackUnsafeUrl}`,
               `Farklı yayıncı alan adı sayısı: ${new Set(sources.map(x => x.publisherDomain).filter(Boolean)).size}`,
 
             ] : []),
