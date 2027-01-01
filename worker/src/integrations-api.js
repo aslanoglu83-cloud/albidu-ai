@@ -149,20 +149,39 @@ async function verifyProviderToken(providerId, accessToken) {
   const response = await fetch(endpoints[providerId], {
     headers: {
       Authorization: "Bearer " + accessToken,
-      Accept: "application/json",
-      ...(providerId === "github" ? { "X-GitHub-Api-Version": "2022-11-28" } : {})
+      Accept: "application/vnd.github+json, application/json",
+      ...(providerId === "github" ? {
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "AlBiDu-AI"
+      } : {})
     },
     redirect: "manual",
     signal: AbortSignal.timeout(12000)
   });
+
+  // Never try to parse an HTTP redirect body as a provider identity document.
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error("Provider account verification was redirected unexpectedly (HTTP " + response.status + ").");
+  }
+
+  const contentType = response.headers?.get?.("content-type") || "unknown";
   const raw = await readBoundedResponseText(response, 256 * 1024);
   let profile;
-  try { profile = raw ? JSON.parse(raw) : {}; } catch { throw new Error("Provider account verification returned invalid JSON."); }
+  try {
+    profile = raw ? JSON.parse(raw) : {};
+  } catch {
+    const bodyKind = !raw ? "empty" : /html/i.test(contentType) || /^\\s*<!doctype html|^\\s*<html/i.test(raw) ? "html" : "non-json";
+    throw new Error(
+      "Provider account verification returned a non-JSON response (HTTP " +
+      response.status + "; content-type " + contentType.slice(0, 100) +
+      "; body " + bodyKind + ")."
+    );
+  }
   if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
     throw new Error("Provider account verification returned an invalid response.");
   }
   if (!response.ok || (providerId === "slack" && profile.ok !== true)) {
-    throw new Error("Provider account verification failed; no connection was saved.");
+    throw new Error("Provider account verification failed (HTTP " + response.status + "); no connection was saved.");
   }
   if (providerId === "google-workspace" && !profile.sub) throw new Error("Google identity could not be verified.");
   if (providerId === "github" && !profile.id) throw new Error("GitHub identity could not be verified.");
