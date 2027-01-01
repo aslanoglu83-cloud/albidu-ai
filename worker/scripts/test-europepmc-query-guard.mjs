@@ -17,7 +17,7 @@ assert.ok(
 const biomedicalPredicate = source.split("\n").find(line => line.includes("cancer|tumou?r")) || "";
 const slash = String.fromCharCode(92);
 assert.ok(
-  biomedicalPredicate.includes("/" + slash + "b(cancer|tumou?r)"),
+  biomedicalPredicate.includes("/" + slash + "b(cancer|tumou?r|"),
   "Biomedical keyword matching must use real RegExp word boundaries."
 );
 assert.ok(
