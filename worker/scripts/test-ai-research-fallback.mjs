@@ -37,4 +37,30 @@ await assert.rejects(() => runAIWithResearchFallback({
   async run() { fallbackCalls++; throw new Error("HTTP 503 overloaded"); }
 }, "model", { messages, max_tokens: 4000 }, { primaryAttempts: 1, fallbackAttempts: 1, sleep: async () => {} }));
 assert.equal(fallbackCalls, 2);
+
+const suppliedFallback = [
+  { role: "system", content: "COMPACT: preserve [SOURCE 1] verified evidence only" },
+  { role: "user", content: "latest question" }
+];
+let suppliedCalls = [];
+const suppliedRecovery = await runAIWithResearchFallback({
+  async run(model, input) {
+    suppliedCalls.push(input);
+    if (suppliedCalls.length === 1) throw new Error("HTTP 503 temporary capacity issue");
+    return { response: "answer grounded in compact evidence" };
+  }
+}, "model", {
+  messages,
+  max_tokens: 4000
+}, {
+  primaryAttempts: 1,
+  fallbackAttempts: 1,
+  fallbackMessages: suppliedFallback,
+  sleep: async () => {}
+});
+assert.equal(suppliedRecovery.response, "answer grounded in compact evidence");
+assert.deepEqual(suppliedCalls[1].messages, suppliedFallback);
+assert.equal(suppliedCalls[1].messages[0].content.includes("[SOURCE 1]"), true);
+assert.equal(suppliedCalls[1].max_tokens, 2800);
+
 console.log("AI research fallback tests passed");

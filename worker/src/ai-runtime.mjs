@@ -58,10 +58,20 @@ export async function runAIWithResearchFallback(ai, model, input, options = {}) 
 
     const systemMessage = messages.find(message => message?.role === "system");
     const latestUserMessage = [...messages].reverse().find(message => message?.role === "user");
-    const compactMessages = [
-      ...(systemMessage ? [systemMessage] : []),
-      ...(latestUserMessage && latestUserMessage !== systemMessage ? [latestUserMessage] : [])
-    ];
+    // Callers may provide a purpose-built compact prompt that preserves evidence
+    // while removing unrelated memory, long policy text, and conversation history.
+    const suppliedFallbackMessages = Array.isArray(options.fallbackMessages)
+      ? options.fallbackMessages.filter(message =>
+          message && ["system", "user"].includes(message.role) &&
+          typeof message.content === "string" && message.content.length > 0
+        )
+      : null;
+    const compactMessages = suppliedFallbackMessages?.length
+      ? suppliedFallbackMessages
+      : [
+          ...(systemMessage ? [systemMessage] : []),
+          ...(latestUserMessage && latestUserMessage !== systemMessage ? [latestUserMessage] : [])
+        ];
     if (!compactMessages.length) throw primaryError;
 
     const fallbackInput = {
