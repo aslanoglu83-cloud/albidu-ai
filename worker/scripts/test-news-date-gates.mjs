@@ -22,7 +22,7 @@ const dateKey = "2027-01-01";
 const eligible = sampleNews.filter(source =>
   source.isAcademic !== true &&
   source.type === "İnternet arama sonucu" &&
-  /^\\d{4}-\\d{2}-\\d{2}$/.test(String(source.date || "").slice(0, 10)) &&
+  /^\d{4}-\d{2}-\d{2}$/.test(String(source.date || "").slice(0, 10)) &&
   String(source.date).slice(0, 10) === dateKey
 );
 assert.equal(eligible.length, 1);
