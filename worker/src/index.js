@@ -2412,8 +2412,8 @@ Kurallar:
             `Tarih filtresi nedeniyle elenen: ${relevanceStats.dateExcluded}`,
             ...(isNewsRequest ? [
               `Bugünün tarihiyle eşleşen haber sonucu: ${relevanceStats.newsDateIncluded}`,
-              `Yayın tarihi eksik/okunamayan haber sonucu: ${relevanceStats.newsDateMissing}`,
-              `İstanbul yerel tarihinin dışında kalan haber sonucu: ${relevanceStats.newsDateOutsideDay}`,
+              `Arama sağlayıcısında yayın tarihi eksik/okunamayan: ${relevanceStats.newsDateMissing}`,
+              `Arama sağlayıcısı tarihi bugünün İstanbul tarihinden farklı: ${relevanceStats.newsDateOutsideDay}`,
               `Haber tarihi referansı: ${runtimeDateKey} (Europe/Istanbul)`,
               `Haber sayfası açma başarısız: ${relevanceStats.newsArticleFetchFailed}`,
               `Sayfa tarihi bugünün tarihiyle uyuşmayan: ${relevanceStats.newsPageDateMismatch}`,
