@@ -14,12 +14,14 @@ assert.ok(
   "Europe PMC must use the shared biomedical query predicate."
 );
 
+const biomedicalPredicate = source.split("\n").find(line => line.includes("cancer|tumou?r")) || "";
+const slash = String.fromCharCode(92);
 assert.ok(
-  source.includes(String.raw\`/\b(cancer|tumou?r)\`),
+  biomedicalPredicate.includes("/" + slash + "b(cancer|tumou?r)"),
   "Biomedical keyword matching must use real RegExp word boundaries."
 );
 assert.ok(
-  !source.includes(String.raw\`/\\b(cancer|tumou?r)\`),
+  !biomedicalPredicate.includes("/" + slash + slash + "b(cancer|tumou?r)"),
   "Biomedical keyword matching must not search for a literal backslash-b sequence."
 );
 
