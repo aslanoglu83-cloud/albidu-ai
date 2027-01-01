@@ -335,6 +335,10 @@ button{cursor:pointer;color:inherit}
 }
 .field input:focus{border-color:var(--accent)}
 .auth-submit{width:100%;margin-top:8px;padding:13px}
+.auth-link,.auth-back{display:block;margin:12px auto 0;padding:5px 8px;border:0;background:transparent;color:#aeb8ff;text-decoration:underline;font-size:12px}
+.auth-choice{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+.auth-choice label{display:flex;align-items:center;gap:6px;color:#c5d3e8;font-size:12px}
+.auth-help{color:var(--muted);font-size:11px;line-height:1.5;margin:8px 0}
 .auth-captcha{display:grid;justify-items:center;gap:5px;margin:14px 0 8px;min-height:66px}
 .auth-captcha p{margin:0;color:var(--muted);font-size:10px;text-align:center}
 .auth-message{min-height:20px;color:#ffbdc5;font-size:12px;line-height:1.5;margin-top:12px}
@@ -692,12 +696,28 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <label for="authPassword">Şifre</label>
         <input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Şifreniz">
       </div>
-      <div class="auth-captcha">
-        <div id="authCaptcha" aria-label="Güvenlik doğrulaması"></div>
-        <p>Hesap güvenliği için doğrulamayı tamamlayın.</p>
-      </div>
       <button class="primary auth-submit" id="authSubmit" type="submit">Giriş yap</button>
     </form>
+    <div class="auth-captcha">
+      <div id="authCaptcha" aria-label="Güvenlik doğrulaması"></div>
+      <p>İşlemi tamamlamak için güvenlik doğrulamasını yapın.</p>
+    </div>
+    <button class="auth-link" id="forgotPasswordBtn" type="button">Şifremi unuttum</button>
+    <section id="passwordRecoveryPanel" class="hidden">
+      <h3 id="recoveryTitle">Şifre kurtarma</h3>
+      <p class="auth-help" id="recoveryDescription">Kayıtlı e-posta adresinizi veya doğrulanmış telefon numaranızı kullanın.</p>
+      <div class="auth-choice" id="recoveryMethodChoice">
+        <label><input type="radio" name="recoveryMethod" value="email" checked> E-posta</label>
+        <label><input type="radio" name="recoveryMethod" value="phone"> Telefon (SMS)</label>
+      </div>
+      <div class="field" id="recoveryEmailField"><label for="recoveryEmail">Kayıtlı e-posta</label><input id="recoveryEmail" type="email" autocomplete="email"></div>
+      <div class="field hidden" id="recoveryPhoneField"><label for="recoveryPhone">Kayıtlı telefon</label><input id="recoveryPhone" type="tel" autocomplete="tel" placeholder="+90 5XX XXX XX XX"></div>
+      <div class="field hidden" id="recoveryCodeField"><label for="recoveryCode">SMS kodu</label><input id="recoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></div>
+      <div class="field hidden" id="recoveryNewPasswordField"><label for="recoveryNewPassword">Yeni şifre</label><input id="recoveryNewPassword" type="password" autocomplete="new-password" minlength="12"></div>
+      <button class="primary auth-submit" id="recoverySendBtn" type="button">Kurtarma bağlantısı gönder</button>
+      <button class="primary auth-submit hidden" id="recoveryVerifyBtn" type="button">Kodu doğrula ve şifreyi yenile</button>
+      <button class="auth-back" id="recoveryBackBtn" type="button">Giriş ekranına dön</button>
+    </section>
     <div class="auth-message" id="authMessage" role="status"></div>
     <div class="auth-note">Hesap güvenliği Supabase kimlik doğrulamasıyla sağlanır.</div>
   </div>
@@ -754,6 +774,8 @@ let taskNotificationTimer = null;
 let authMode = "login";
 let authCaptchaToken = "";
 let authCaptchaWidgetId = null;
+let recoveryPhonePending = "";
+let recoveryMode = "request";
 let conversations = [];
 let currentMessages = [];
 let activeConversationId = null;
@@ -852,6 +874,9 @@ window.initAlbiduTurnstile = function initAlbiduTurnstile() {
 };
 
 function setAuthMode(mode) {
+  $("passwordRecoveryPanel").classList.add("hidden");
+  $("authForm").classList.remove("hidden");
+  $("forgotPasswordBtn").classList.toggle("hidden", mode !== "login");
   resetAuthCaptcha();
   authMode = mode;
   $("loginTab").classList.toggle("active", mode === "login");
@@ -1598,7 +1623,11 @@ async function initAuth() {
 
     await updateUser(data.session?.user || null);
 
-    supabaseClient.auth.onAuthStateChange((_event, session) => {
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        queueMicrotask(() => { showAuth(); openPasswordRecoveryReset(); });
+        return;
+      }
       queueMicrotask(() => {
         updateUser(session?.user || null).catch(error => {
           console.error("AUTH_STATE_ERROR", error);
@@ -1611,6 +1640,73 @@ async function initAuth() {
     setAuthMessage("Supabase bağlantısı başlatılamadı: " + error.message);
     showAuth();
   }
+}
+
+
+function recoveryMethod(){return document.querySelector('input[name="recoveryMethod"]:checked')?.value||"email";}
+function showPasswordRecovery(){
+  $("authForm").classList.add("hidden");$("forgotPasswordBtn").classList.add("hidden");
+  $("passwordRecoveryPanel").classList.remove("hidden");$("recoveryMethodChoice").classList.remove("hidden");
+  $("recoveryEmailField").classList.remove("hidden");$("recoveryPhoneField").classList.add("hidden");
+  $("recoveryCodeField").classList.add("hidden");$("recoveryNewPasswordField").classList.add("hidden");
+  $("recoverySendBtn").classList.remove("hidden");$("recoveryVerifyBtn").classList.add("hidden");
+  $("recoverySendBtn").disabled=false;$("recoverySendBtn").textContent="Kurtarma bağlantısı gönder";
+  $("recoveryPhone").readOnly=false;recoveryMode="request";setAuthMessage("");
+}
+function openPasswordRecoveryReset(){
+  $("authForm").classList.add("hidden");$("forgotPasswordBtn").classList.add("hidden");
+  $("passwordRecoveryPanel").classList.remove("hidden");$("recoveryMethodChoice").classList.add("hidden");
+  $("recoveryEmailField").classList.add("hidden");$("recoveryPhoneField").classList.add("hidden");
+  $("recoveryCodeField").classList.add("hidden");$("recoveryNewPasswordField").classList.remove("hidden");
+  $("recoverySendBtn").classList.add("hidden");$("recoveryVerifyBtn").classList.remove("hidden");
+  $("recoveryVerifyBtn").disabled=false;$("recoveryVerifyBtn").textContent="Yeni şifreyi kaydet";
+  $("recoveryTitle").textContent="Yeni şifre belirleyin";recoveryMode="email-reset";setAuthMessage("");
+}
+function normalizeRecoveryPhone(value){
+  let n=String(value||"").replace(/\D/g,"");if(n.startsWith("00"))n=n.slice(2);
+  if(n.startsWith("0")&&n.length===11)n="90"+n.slice(1);if(n.length===10&&n.startsWith("5"))n="90"+n;
+  if(!n.startsWith("90")||n.length!==12)throw new Error("Telefonu +90 5XX XXX XX XX biçiminde girin.");
+  return "+"+n;
+}
+async function sendPasswordRecovery(){
+  const captchaToken=requireAuthCaptchaToken();
+  if(recoveryMethod()==="email"){
+    const email=$("recoveryEmail").value.trim();if(!email)throw new Error("Kayıtlı e-posta adresinizi girin.");
+    const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:"https://aslanoglu83-cloud.github.io/albidu-ai/",captchaToken});
+    if(error)throw error;
+    setAuthMessage("İşlem uygunsa, şifre yenileme bağlantısı kayıtlı e-posta adresinize gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.",false);
+    $("recoverySendBtn").disabled=true;$("recoverySendBtn").textContent="İstek gönderildi";return;
+  }
+  const phone=normalizeRecoveryPhone($("recoveryPhone").value);
+  const {error}=await supabaseClient.auth.signInWithOtp({phone,options:{shouldCreateUser:false,captchaToken}});
+  if(error)throw error;recoveryPhonePending=phone;recoveryMode="phone-verify";
+  $("recoveryMethodChoice").classList.add("hidden");$("recoveryEmailField").classList.add("hidden");
+  $("recoveryPhoneField").classList.remove("hidden");$("recoveryPhone").readOnly=true;
+  $("recoveryCodeField").classList.remove("hidden");$("recoveryNewPasswordField").classList.remove("hidden");
+  $("recoverySendBtn").classList.add("hidden");$("recoveryVerifyBtn").classList.remove("hidden");
+  $("recoveryVerifyBtn").disabled=false;$("recoveryTitle").textContent="SMS doğrulaması";
+  setAuthMessage("SMS isteği gönderildi. Telefonun hesabınıza doğrulanmış olarak bağlı ve SMS sağlayıcısının etkin olması gerekir.",false);
+}
+async function verifyPasswordRecovery(){
+  const password=$("recoveryNewPassword").value;await validateNewPassword(password);
+  if(recoveryMode==="email-reset"){
+    const {data,error}=await supabaseClient.auth.updateUser({password});if(error)throw error;
+    await updateUser(data.user);$("passwordRecoveryPanel").classList.add("hidden");
+    setAuthMessage("Şifreniz başarıyla yenilendi.",false);return;
+  }
+  if(recoveryMode!=="phone-verify"||!recoveryPhonePending)throw new Error("Önce SMS kodu istemelisiniz.");
+  const token=$("recoveryCode").value.trim();if(!token)throw new Error("SMS doğrulama kodunu girin.");
+  const {data,error}=await supabaseClient.auth.verifyOtp({phone:recoveryPhonePending,token,type:"sms"});if(error)throw error;
+  const {data:updated,error:updateError}=await supabaseClient.auth.updateUser({password});if(updateError)throw updateError;
+  await updateUser(updated.user||data.user);$("passwordRecoveryPanel").classList.add("hidden");
+  recoveryPhonePending="";$("recoveryPhone").readOnly=false;setAuthMessage("Telefon doğrulandı ve şifreniz yenilendi.",false);
+}
+async function runPasswordRecovery(action){
+  const b=action==="send"?$("recoverySendBtn"):$("recoveryVerifyBtn");const label=b.textContent;
+  b.disabled=true;b.textContent="İşleniyor…";setAuthMessage("");
+  try{if(action==="send")await sendPasswordRecovery();else await verifyPasswordRecovery();}
+  catch(e){console.error("PASSWORD_RECOVERY_ERROR",e);setAuthMessage(e.message||"Şifre kurtarma tamamlanamadı.");}
+  finally{resetAuthCaptcha();if(!b.classList.contains("hidden")){b.disabled=false;if(b.textContent==="İşleniyor…")b.textContent=label;}}
 }
 
 async function handleAuthSubmit(event) {
@@ -3159,6 +3255,11 @@ function renderWorkspaceSection(section) {
 $("loginTab").addEventListener("click", () => setAuthMode("login"));
 $("registerTab").addEventListener("click", () => setAuthMode("register"));
 $("authForm").addEventListener("submit", handleAuthSubmit);
+$("forgotPasswordBtn").addEventListener("click",showPasswordRecovery);
+$("recoveryBackBtn").addEventListener("click",()=>{ $("passwordRecoveryPanel").classList.add("hidden");$("authForm").classList.remove("hidden");$("forgotPasswordBtn").classList.toggle("hidden",authMode!=="login");$("recoveryPhone").readOnly=false;recoveryPhonePending="";resetAuthCaptcha();setAuthMessage("");});
+$("recoverySendBtn").addEventListener("click",()=>runPasswordRecovery("send"));
+$("recoveryVerifyBtn").addEventListener("click",()=>runPasswordRecovery("verify"));
+document.querySelectorAll('input[name="recoveryMethod"]').forEach(el=>el.addEventListener("change",()=>{const p=recoveryMethod()==="phone";$("recoveryEmailField").classList.toggle("hidden",p);$("recoveryPhoneField").classList.toggle("hidden",!p);$("recoverySendBtn").textContent=p?"SMS doğrulama kodu gönder":"Kurtarma bağlantısı gönder";resetAuthCaptcha();}));
 
 $("logoutBtn").addEventListener("click", logout);
 $("newChat").addEventListener("click", newConversation);

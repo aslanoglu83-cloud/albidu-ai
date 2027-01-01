@@ -35,6 +35,8 @@ jobs:
         run: node worker/scripts/test-password-policy.mjs
       - name: Test Cloudflare Turnstile authentication
         run: node scripts/test-turnstile-auth.mjs
+      - name: Test email and phone password recovery
+        run: node scripts/test-password-recovery.mjs
       - name: Test Worker health endpoint
         run: node worker/scripts/test-worker-health.mjs
       - name: Test chat persistence and local recovery
