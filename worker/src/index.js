@@ -1550,8 +1550,9 @@ HAFIZA KULLANIM KURALLARI:
           }));
         })());
 
-        // WIKIPEDIA
+        // WIKIPEDIA: not a primary source for same-day news verification.
         tasks.push((async () => {
+          if (isNewsRequest) return [];
           const searchWikipedia = async language => {
             const url = new URL(
               `https://${language}.wikipedia.org/w/api.php`
@@ -1619,8 +1620,9 @@ HAFIZA KULLANIM KURALLARI:
           }));
         })());
 
-        // CROSSREF
+        // CROSSREF: bibliographic metadata is not a daily-news source.
         tasks.push((async () => {
+          if (isNewsRequest) return [];
           const url = new URL("https://api.crossref.org/works");
 
           url.search = new URLSearchParams({
