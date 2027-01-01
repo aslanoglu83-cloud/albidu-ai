@@ -19,4 +19,14 @@ assert.match(ui, /body:\s*JSON\.stringify\(\{\s*action,\s*\.\.\.extra\s*\}\)/);
 assert.match(ui, /api\("integrations\.connections\.list"\)/);
 assert.match(ui, /api\("integrations\.catalog"\)/);
 
-console.log("Integration API dispatch before chat validation: 6 assertions passed.");
+
+const quotaReservation = worker.indexOf("const quotaError = await reserveQuestionQuota();");
+const sourceContextValidation = worker.indexOf("if (body.sourceContext !== undefined && body.sourceContext !== null)");
+assert.ok(sourceContextValidation >= 0, "Worker must validate supplied source context.");
+assert.ok(quotaReservation > sourceContextValidation,
+  "Invalid caller-supplied source context must be rejected before reserving daily quota.");
+const sourceContextEnd = worker.indexOf("const history = normalizeHistory(body.history);", sourceContextValidation);
+assert.ok(sourceContextEnd > quotaReservation,
+  "Quota reservation must occur after source context validation completes.");
+
+console.log("Integration dispatch and quota reservation ordering: assertions passed.");
