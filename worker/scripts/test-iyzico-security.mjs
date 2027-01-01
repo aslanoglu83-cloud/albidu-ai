@@ -42,10 +42,8 @@ const webhook = {
   status: "SUCCESS"
 };
 const webhookSignature = createHmac("sha256", secretKey)
-  .update(webhook.secretKey === secretKey
-    ? webhook.eventType + webhook.iyziPaymentId + webhook.token +
-      webhook.paymentConversationId + webhook.status
-    : "")
+  .update(secretKey + webhook.eventType + webhook.iyziPaymentId + webhook.token +
+    webhook.paymentConversationId + webhook.status)
   .digest("hex");
 assert.equal(await verifyIyzicoHppWebhookV3({
   ...webhook, signatureHeader: webhookSignature
