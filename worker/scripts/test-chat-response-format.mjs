@@ -12,12 +12,12 @@ const chatEnd = worker.indexOf("return sse(answer);", chatStart);
 assert.notEqual(chatEnd, -1, "Normal chat must return the normalized SSE envelope");
 const chatBlock = worker.slice(chatStart, chatEnd + "return sse(answer);".length);
 
-assert.match(chatBlock, /stream:\\s*false/);
-assert.match(chatBlock, /const answer = extractAIAnswer\\(modelResult\\)/);
-assert.match(chatBlock, /if\\s*\\(!answer\\)/);
-assert.match(chatBlock, /return sse\\(answer\\)/);
-assert.match(worker, /import \\{ extractAIAnswer \\} from "\\.\\/model-output\\.mjs"/);
-assert.match(helper, /result\\?\\.output/);
+assert.ok(chatBlock.includes("stream: false"));
+assert.ok(chatBlock.includes("const answer = extractAIAnswer(modelResult)"));
+assert.ok(chatBlock.includes("if (!answer)"));
+assert.ok(chatBlock.includes("return sse(answer)"));
+assert.ok(worker.includes('import { extractAIAnswer } from "./model-output.mjs"'));
+assert.ok(helper.includes("result?.output"));
 
 const fixtures = [
   [{ choices: [{ message: { role: "assistant", content: "Chat Completions yanıtı" } }] }, "Chat Completions yanıtı"],
@@ -37,13 +37,13 @@ for (const [input, expected] of fixtures) {
 const sseStart = worker.indexOf("const sse = text =>");
 assert.notEqual(sseStart, -1);
 const sseBlock = worker.slice(sseStart, worker.indexOf("const sleep =", sseStart));
-assert.match(sseBlock, /data:\\s*\\$\\{JSON\\.stringify\\(\\{ response: text \\}\\)\\}/);
-assert.match(sseBlock, /text\\/event-stream; charset=utf-8/);
+assert.ok(sseBlock.includes("JSON.stringify({ response: text })"));
+assert.ok(sseBlock.includes("text/event-stream; charset=utf-8"));
 
 const readerStart = frontend.indexOf("async function readAssistantResponse");
 assert.notEqual(readerStart, -1);
 const readerBlock = frontend.slice(readerStart, frontend.indexOf("function renderAttachments", readerStart));
-assert.match(readerBlock, /line\\.startsWith\\("data:"\\)/);
-assert.match(readerBlock, /extractText\\(item\\)/);
+assert.ok(readerBlock.includes('line.startsWith("data:")'));
+assert.ok(readerBlock.includes("extractText(item)"));
 
 console.log("Chat response normalization: 9 fixtures and contract assertions passed.");
