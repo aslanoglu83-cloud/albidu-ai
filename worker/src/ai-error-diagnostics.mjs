@@ -20,16 +20,16 @@ function findSafeErrorDetails(error) {
 }
 function safeMessageClass(message) {
   const value = String(message || "").slice(0, 1200);
-  if (/\\b3006\\b|too large|request size|payload size/i.test(value)) return "request_too_large";
-  if (/\\b3036\\b|daily allocation|quota exhausted|account limited/i.test(value)) return "account_quota";
-  if (/\\b3040\\b|capacity|overloaded|at capacity/i.test(value)) return "capacity";
-  if (/\\b3007\\b|\\b3008\\b|timeout|timed out|deadline/i.test(value)) return "timeout";
-  if (/\\b429\\b|rate.?limit|too many requests/i.test(value)) return "rate_limited";
-  if (/\\b401\\b|\\b403\\b|unauthorized|forbidden|authentication/i.test(value)) return "authorization";
-  if (/\\b404\\b|model.*not found|no such model/i.test(value)) return "model_not_found";
-  if (/\\b400\\b|invalid|unsupported|schema|validation/i.test(value)) return "invalid_request";
-  if (/\\b5\\d\\d\\b|internal server|service unavailable|internal error/i.test(value)) return "upstream_server";
-  if (/workers ai|cloudflare|\\bai\\b/i.test(value)) return "provider_error";
+  if (/\b3006\b|too large|request size|payload size/i.test(value)) return "request_too_large";
+  if (/\b3036\b|daily allocation|quota exhausted|account limited/i.test(value)) return "account_quota";
+  if (/\b3040\b|capacity|overloaded|at capacity/i.test(value)) return "capacity";
+  if (/\b3007\b|\b3008\b|timeout|timed out|deadline/i.test(value)) return "timeout";
+  if (/\b429\b|rate.?limit|too many requests/i.test(value)) return "rate_limited";
+  if (/\b401\b|\b403\b|unauthorized|forbidden|authentication/i.test(value)) return "authorization";
+  if (/\b404\b|model.*not found|no such model/i.test(value)) return "model_not_found";
+  if (/\b400\b|invalid|unsupported|schema|validation/i.test(value)) return "invalid_request";
+  if (/\b5\d\d\b|internal server|service unavailable|internal error/i.test(value)) return "upstream_server";
+  if (/workers ai|cloudflare|\bai\b/i.test(value)) return "provider_error";
   if (/fetch failed|network|socket|connection/i.test(value)) return "network";
   return value ? "unclassified" : "empty";
 }
