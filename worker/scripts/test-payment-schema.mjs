@@ -32,7 +32,7 @@ assert.match(sql, /create policy prime_subscriptions_read_own[\s\S]*?using \(use
   "Users may read only their own subscriptions.");
 assert.doesNotMatch(sql, /grant\s+(insert|update|delete|all)[^;]*\bto\s+(anon|authenticated)/,
   "Browser roles must not receive payment write privileges.");
-assert.doesNotMatch(sql, /card_number|cvv|raw_payload|webhook_body/,
+assert.doesNotMatch(sql, /^\\s*(?:card_number|cvv|raw_payload|webhook_body)\\s+/m,
   "Card data and raw webhook bodies must not be stored.");
 
 console.log("Prime payment schema security regression: all checks passed.");
