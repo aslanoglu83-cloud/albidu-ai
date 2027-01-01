@@ -14,7 +14,7 @@ export function isResearchRequest(value) {
   if (explicitResearch.test(text)) return true;
 
   const timeCue =
-    /\b(?:bugün|güncel|son\s+dakika|şu\s+an|şimdiki|202[6-9]|203\d)\b/i.test(text);
+    /\b(?:bugün(?:kü)?|güncel|son\s+dakika|şu\s+an|şimdiki|202[6-9]|203\d)\b/i.test(text);
   const currentTopic =
     /\b(?:haber(?:ler|leri)?|gündem|gelişme(?:ler)?|fiyat(?:lar[ıi])?|kur(?:lar[ıi])?|döviz|borsa|hisse|altın|faiz|enflasyon|ekonomi|seçim|maç|karşılaşma|sonuç(?:lar[ıi])?|hava\s+durumu|mevzuat|yasa|iş\s+ilanı|uçuş|etkinlik|takvim)\b/i.test(text);
   return timeCue && currentTopic;
