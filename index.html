@@ -698,6 +698,15 @@ let userSettings = {
   about:"",
   memory:true
 };
+window.albiduPendingCodeTask = false;
+
+function hasPrimeEntitlementInSession() {
+  if (currentUser?.app_metadata?.role === "admin") return true;
+  const metadata = currentUser?.app_metadata || {};
+  if (metadata.plan !== "prime" || metadata.subscription_status !== "active") return false;
+  const expiry = Date.parse(metadata.current_period_end || metadata.prime_expires_at || "");
+  return Number.isFinite(expiry) && expiry > Date.now();
+}
 
 function setStatus(message) {
   $("status").textContent = message || "";
@@ -1922,7 +1931,8 @@ async function sendMessage() {
   let boundedPrompt = effectivePrompt.length > 15000
     ? effectivePrompt.slice(0, 15000) + "\n[Dosya içeriği 15.000 karakterlik güvenli aktarım sınırında kısaltıldı.]"
     : effectivePrompt;
-  let chatTaskType = "general";
+  let chatTaskType = window.albiduPendingCodeTask ? "code" : "general";
+  window.albiduPendingCodeTask = false;
   let sourceContext = null;
   const displayPrompt = (prompt || "Eklenen dosyaları incele.") +
     (attachmentNames.length ? "\n\n📎 " + attachmentNames.join(", ") : "");
@@ -2615,7 +2625,7 @@ function renderWorkspaceSection(section) {
   const config = {
     "Projeler":{key:"projects",title:"Projeler",description:"Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla.",placeholder:"Proje açıklaması ve hedefleri…",button:"Proje oluştur"},
     "Kitaplığımız":{key:"library",title:"Kitaplığımız",description:"Notlarını, metinlerini ve çalışma materyallerini kaydet.",placeholder:"Kaydetmek istediğin metin veya not…",button:"Kitaplığa kaydet"},
-    "Code":{key:"code",title:"Code",description:"Kod parçacıkları oluştur, düzenle, kopyala ve sakla.",placeholder:"Kodunu buraya yaz…",button:"Kod parçasını kaydet"}
+    "Code":{key:"code",title:"Code",description:"Kod parçacıklarını oluştur, düzenle, kopyala ve sakla. Yapay zekâ destekli kod geliştirme için aktif Prime aboneliği gerekir.",placeholder:"Kodunu buraya yaz…",button:"Kod parçasını kaydet"}
   };
   const panelHeading = panel.querySelector("#panelTitle");
   if (panelHeading) panelHeading.textContent = section;
@@ -2728,6 +2738,45 @@ function renderWorkspaceSection(section) {
     '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="Başlık / ad" aria-label="Başlık"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="İçerik"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
     '<div class="workspace-items" id="workspaceItems"></div>'+
     '<p style="font-size:11px;color:var(--muted);margin-top:14px">Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.</p>';
+  if (section === "Code") {
+    const primePanel = document.createElement("section");
+    primePanel.className = "workspace-item";
+    const primeTitle = document.createElement("strong");
+    primeTitle.textContent = hasPrimeEntitlementInSession() ? "AlBiDu Code · Prime etkin" : "AlBiDu Code · Prime gerekli";
+    const primeDescription = document.createElement("p");
+    primeDescription.textContent = hasPrimeEntitlementInSession()
+      ? "Kod üretme, açıklama ve hata ayıklama isteklerini güvenli Code çalışma akışına gönderebilirsin."
+      : "Yapay zekâ destekli kod üretme ve inceleme Prime özelliğidir. Abonelik/ödeme bağlantısı henüz etkinleştirilmedi; bu ekrandan ücret alınmaz.";
+    const primeButton = document.createElement("button");
+    primeButton.type = "button";
+    primeButton.textContent = hasPrimeEntitlementInSession() ? "Prime ile AI kod yardımı" : "Prime planını görüntüle";
+    primeButton.addEventListener("click", () => {
+      if (!hasPrimeEntitlementInSession()) {
+        setStatus("Prime aboneliği henüz satın alınabilir durumda değil. Ödeme altyapısı doğrulanmadan ücret alınmayacak.");
+        return;
+      }
+      const title = $("workspaceName").value.trim();
+      const code = $("workspaceBody").value.trim();
+      if (!code && !title) {
+        setStatus("Önce kodunu veya yapmak istediğin işi yaz.");
+        $("workspaceBody").focus();
+        return;
+      }
+      $("prompt").value = [
+        "AlBiDu Code görevi: Aşağıdaki kodu veya gereksinimi incele. Gerekli düzeltmeleri, güvenlik risklerini ve testleri açıkla. Kod verilmişse düzeltilmiş eksiksiz sürümü sun.",
+        title ? "Başlık: " + title : "",
+        code ? "Kod / gereksinim:\\n" + code : ""
+      ].filter(Boolean).join("\\n\\n");
+      window.albiduPendingCodeTask = true;
+      setStatus("Prime Code isteği hazırlanıyor…");
+      sendMessage();
+    });
+    const primeActions = document.createElement("div");
+    primeActions.className = "workspace-item-actions";
+    primeActions.append(primeButton);
+    primePanel.append(primeTitle, primeDescription, primeActions);
+    $("workspaceForm").after(primePanel);
+  }
   const list=$("workspaceItems");
   if(!entries.length) list.innerHTML='<div class="workspace-empty">Henüz kayıt yok. Yukarıdaki alanı kullanarak ilk kaydını oluştur.</div>';
   entries.forEach((entry,index)=>{
@@ -2864,7 +2913,7 @@ document.querySelectorAll("[data-action]").forEach(button => {
     if (action === "photos") $("photoInput").click();
     if (action === "files") $("fileInput").click();
 
-    if (action === "upgrade") setStatus("Plan ve ödeme bağlantısı henüz etkinleştirilmedi.");
+    if (action === "upgrade") setStatus("AlBiDu Prime planı hazırlanıyor. Ödeme sağlayıcısı ve abonelik doğrulaması tamamlanmadan ödeme alınmayacak.");
     if (action === "plugins") setStatus("Eklenti bağlantıları henüz etkinleştirilmedi.");
 
     $("plusMenu").classList.remove("open");
