@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const worker = fs.readFileSync("worker/src/index.js", "utf8");
 const html = fs.readFileSync("index.html", "utf8");
 const migration = fs.readFileSync("supabase/migrations/20261227_active_task_limit.sql", "utf8");
-const remindersMigration = fs.readFileSync("supabase/migrations/20261227_reminders_tasks.sql", "utf8");
+const remindersMigration = fs.readFileSync("supabase/migrations/2026122701_reminders_tasks.sql", "utf8");
 const integrationTest = fs.readFileSync("supabase/tests/verify_task_limits.sql", "utf8");
 
 const checks = [

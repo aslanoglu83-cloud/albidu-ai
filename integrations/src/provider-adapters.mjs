@@ -14,6 +14,19 @@ function safeLimit(value, fallback=20, max=100) {
   if (!Number.isInteger(n) || n < 1 || n > max) throw new Error("Invalid result limit.");
   return n;
 }
+function safeGitHubPath(value,{required=false}={}) {
+ const path=typeof value==="string"?value:"";
+ if((required&&!path)||path.length>1024||path.startsWith("/")||path.includes("\\")||
+   /[\u0000-\u001f\u007f]/.test(path)||path.split("/").some(part=>part===".."||part===".")) {
+  throw new Error("Invalid GitHub repository path.");
+ }
+ return path;
+}
+function safeGitHubRef(value) {
+ if(value==null||value==="") return "";
+ if(typeof value!=="string"||value.length>128||/[\u0000-\u001f\u007f]/.test(value)) throw new Error("Invalid GitHub ref.");
+ return value;
+}
 function safeResponseLimit(value) {
   const n = Number(value ?? DEFAULT_MAX_RESPONSE_BYTES);
   if (!Number.isSafeInteger(n) || n < 1024 || n > MAX_CONFIGURED_RESPONSE_BYTES) throw new Error("Invalid provider response size limit.");
@@ -104,7 +117,7 @@ function makeAdapter({id,fetchImpl=globalThis.fetch,timeoutMs=DEFAULT_TIMEOUT_MS
 export function createGitHubAdapter(options={}) {
  return makeAdapter({id:"github",...options,
   health:async request=>{await request("https://api.github.com/rate_limit",{headers:{"Accept":"application/vnd.github+json","User-Agent":GITHUB_USER_AGENT}});return {ok:false,connected:false,reason:"authorization_required"};},
-  discoverTools:async()=>["list_public_repositories","get_repository","list_issues","list_pull_requests","list_workflow_runs"],
+  discoverTools:async()=>["list_public_repositories","get_repository","list_repository_contents","get_repository_file","list_issues","list_pull_requests","list_workflow_runs"],
   invoke:async({toolName,input,context,request})=>{
    const token=requireToken(context,"GitHub");
    const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28","User-Agent":GITHUB_USER_AGENT};
@@ -121,6 +134,12 @@ export function createGitHubAdapter(options={}) {
    if(!/^[A-Za-z0-9_.-]{1,100}$/.test(owner)||! /^[A-Za-z0-9_.-]{1,100}$/.test(repo)) throw new Error("Invalid GitHub repository identifier.");
    const root="https://api.github.com/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo);
    if(toolName==="get_repository") return request(root,{headers});
+   if(toolName==="list_repository_contents"||toolName==="get_repository_file") {
+    const path=safeGitHubPath(input.path,{required:toolName==="get_repository_file"});
+    const ref=safeGitHubRef(input.ref);
+    const endpoint=root+"/contents"+(path?"/"+path.split("/").map(encodeURIComponent).join("/"):"");
+    return request(endpoint+(ref?"?ref="+encodeURIComponent(ref):""),{headers});
+   }
    if(toolName==="list_issues") return request(root+"/issues?state="+encodeURIComponent(input.state||"open")+"&per_page="+safeLimit(input.limit),{headers});
    if(toolName==="list_pull_requests") return request(root+"/pulls?state="+encodeURIComponent(input.state||"open")+"&per_page="+safeLimit(input.limit),{headers});
    if(toolName==="list_workflow_runs") return request(root+"/actions/runs?per_page="+safeLimit(input.limit),{headers});
