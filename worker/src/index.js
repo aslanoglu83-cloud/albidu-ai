@@ -490,6 +490,12 @@ export default {
       });
     }
 
+    // Public, non-sensitive health probe for uptime monitoring.
+    if (requestUrl.pathname === "/health") {
+      if (request.method !== "GET") return json({ error: "GET yöntemi gerekli." }, 405);
+      return json({ ok: true, service: "albidu-ai-api", status: "healthy" });
+    }
+
     if (requestUrl.pathname === "/payments/iyzico/webhook") {
       if (request.method !== "POST") return new Response(null, { status: 405 });
       return handleIyzicoWebhook(request, env);
