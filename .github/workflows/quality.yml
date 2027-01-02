@@ -41,6 +41,8 @@ jobs:
         run: node worker/scripts/test-integration-catalog-config.mjs
       - name: Test admin production readiness
         run: node worker/scripts/test-admin-readiness.mjs
+      - name: Test production provider setup guide
+        run: node scripts/test-provider-setup-docs.mjs
       - name: Test deterministic personal memory answers
         run: node scripts/test-personal-memory-answers.mjs
       - name: Test integration encryption keyring
