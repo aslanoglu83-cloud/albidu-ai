@@ -24,6 +24,7 @@ class FakeD1 {
       },
       run: async () => {
         const [id,userId] = args, row=this.rows.get(id);
+        if (this.failRelease && !sql.startsWith("UPDATE")) return {meta:{changes:0}};
         if (!row || row.userId!==userId || row.status!=="reserved") return {meta:{changes:0}};
         if (sql.startsWith("UPDATE")) row.status="charged";
         else this.rows.delete(id);
