@@ -63,6 +63,28 @@ export async function listWorkspaceItems(db,{userId,kind=null}={}) {
  return Array.isArray(result?.results) ? result.results : [];
 }
 
+export async function listWorkspaceItemSummaries(db,{userId,kind=null,limit=20}={}) {
+ requireDb(db); requireUserId(userId);
+ if(kind!==null) requireKind(kind);
+ const safeLimit=Number(limit);
+ if(!Number.isSafeInteger(safeLimit)||safeLimit<1||safeLimit>50) throw new RangeError("Workspace summary limit must be between 1 and 50");
+ await ensureWorkspaceSchema(db);
+ const query=kind
+  ? "SELECT id,kind,title,updated_at AS updatedAt FROM workspace_items WHERE user_id=? AND kind=? ORDER BY updated_at DESC LIMIT ?"
+  : "SELECT id,kind,title,updated_at AS updatedAt FROM workspace_items WHERE user_id=? ORDER BY updated_at DESC LIMIT ?";
+ const statement=kind?db.prepare(query).bind(userId,kind,safeLimit):db.prepare(query).bind(userId,safeLimit);
+ const result=await statement.all();
+ return Array.isArray(result?.results)?result.results:[];
+}
+export async function getWorkspaceItem(db,{userId,id,kind}={}) {
+ requireDb(db); requireUserId(userId); requireKind(kind);
+ if(typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id)) throw new TypeError("Invalid workspace item ID");
+ await ensureWorkspaceSchema(db);
+ const result=await db.prepare("SELECT id,kind,title,body,updated_at AS updatedAt FROM workspace_items WHERE id=? AND user_id=? AND kind=? LIMIT 1")
+  .bind(id,userId,kind).all();
+ return result?.results?.[0]||null;
+}
+
 export async function saveWorkspaceItem(db,{userId,item}={}) {
  requireDb(db); requireUserId(userId);
  const normalized = normalizeItem(item);
