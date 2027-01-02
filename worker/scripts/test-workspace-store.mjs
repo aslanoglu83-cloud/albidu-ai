@@ -9,6 +9,7 @@ const USER_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const USER_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const ITEM_A = "11111111-1111-4111-8111-111111111111";
 const ITEM_B = "22222222-2222-4222-8222-222222222222";
+const ITEM_C = "33333333-3333-4333-8333-333333333333";
 
 class FakeD1 {
   rows = [];
@@ -53,10 +54,13 @@ const db = new FakeD1();
 const date = "2027-01-02T12:00:00.000Z";
 await saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_A,kind:"projects",title:"A project",body:"private A",updatedAt:date}});
 await saveWorkspaceItem(db,{userId:USER_B,item:{id:ITEM_B,kind:"projects",title:"B project",body:"private B",updatedAt:date}});
+await saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_C,kind:"visualizations",title:"Sales chart",body:"{}",updatedAt:date}});
 assert.equal(db.batches,1,"workspace D1 schema is initialized once");
 assert.deepEqual((await listWorkspaceItems(db,{userId:USER_A})).map(x=>x.title),["A project"]);
 assert.deepEqual((await listWorkspaceItems(db,{userId:USER_B})).map(x=>x.title),["B project"]);
 assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"library"})).length,0);
+assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"visualizations"}))[0].title,"Sales chart");
+assert.equal((await listWorkspaceItems(db,{userId:USER_B,kind:"visualizations"})).length,0,"visualization records are also account-scoped");
 
 await saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_A,kind:"projects",title:"A project updated",body:"updated body",updatedAt:"2027-01-02T13:00:00.000Z"}});
 assert.equal((await listWorkspaceItems(db,{userId:USER_A}))[0].title,"A project updated");
