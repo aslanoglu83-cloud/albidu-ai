@@ -1,13 +1,8 @@
 name: AlBiDu AI - Scheduled Production Health Check
 
 on:
-  workflow_run:
-    workflows:
-      - pages build and deployment
-    types:
-      - completed
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +17,6 @@ jobs:
     name: Check public app and Worker availability
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Check GitHub Pages application
         env:
