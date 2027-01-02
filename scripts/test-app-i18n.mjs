@@ -31,7 +31,9 @@ for (const [name, pattern] of [
   ["missing SMS provider explains email fallback", /Unable to get SMS provider/],
   ["workspace translations are exposed", /window\.albiduI18nText = key =>/],
   ["workspace rendering is refreshed on language switch", /window\.albiduRenderWorkspaceSection\(activeSection\)/],
-  ["workspace editing form state is preserved", /snapshot\.editIndex/]
+  ["workspace editing form state is preserved", /snapshot\.editIndex/],
+  ["workspace refresh does not overwrite admin mode", /classList\.contains\("admin-mode"\)/],
+  ["workspace sections have English copy", /Create projects, edit their descriptions/ ]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
