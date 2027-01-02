@@ -91,6 +91,27 @@ export default {
     const safeText = (value, max = 1000) =>
       String(value ?? "").trim().slice(0, max);
 
+    const readJpegDimensions = bytes => {
+      if (!(bytes instanceof Uint8Array) || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+      let offset = 2;
+      while (offset + 8 < bytes.length) {
+        if (bytes[offset] !== 0xff) { offset++; continue; }
+        const marker = bytes[offset + 1];
+        offset += 2;
+        if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+        if (offset + 2 > bytes.length) return null;
+        const segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+        if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+        if ([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)) {
+          const height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+          const width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+          return width > 0 && height > 0 ? {width,height} : null;
+        }
+        offset += segmentLength;
+      }
+      return null;
+    };
+
     const fetchJson = async (url, options = {}, timeoutMs = 15000) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -835,6 +856,32 @@ export default {
         const imagePrompt = safeText(body.prompt, 1800).trim();
         if (!imagePrompt) return json({ error: "Görsel açıklaması boş olamaz." }, 400);
         if (imagePrompt.length < 8) return json({ error: "Daha açıklayıcı bir görsel komutu yazın." }, 400);
+        const rawReferenceImages = body.referenceImages === undefined ? [] : body.referenceImages;
+        if (!Array.isArray(rawReferenceImages) || rawReferenceImages.length > 2) {
+          return json({error:"En fazla iki referans fotoğrafı ekleyebilirsiniz."},400);
+        }
+        const referenceImages = [];
+        for (const dataUrl of rawReferenceImages) {
+          if (typeof dataUrl !== "string" || dataUrl.length > 850000) {
+            return json({error:"Referans fotoğrafı geçersiz veya çok büyük."},400);
+          }
+          const match = /^data:image[/]jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+          if (!match || match[1].length % 4 !== 0) {
+            return json({error:"Referans fotoğrafları güvenli JPEG biçiminde olmalıdır."},400);
+          }
+          let binary;
+          try { binary = atob(match[1]); }
+          catch { return json({error:"Referans fotoğrafı çözümlenemedi."},400); }
+          if (binary.length < 100 || binary.length > 640000) {
+            return json({error:"Referans fotoğrafı boyutu izin verilen sınırın dışında."},400);
+          }
+          const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+          const dimensions = readJpegDimensions(bytes);
+          if (!dimensions || dimensions.width > 480 || dimensions.height > 480) {
+            return json({error:"Referans fotoğrafları 480×480 piksel sınırında hazırlanmalıdır."},400);
+          }
+          referenceImages.push(bytes);
+        }
         if (!env.AI || typeof env.AI.run !== "function") {
           return json({ error: "Görsel üretim servisi şu anda yapılandırılmamış." }, 503);
         }
@@ -867,10 +914,28 @@ export default {
           }, 429);
         }
         try {
-          const generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-            prompt: imagePrompt,
-            steps: 4
-          });
+          let generated;
+          if (referenceImages.length) {
+            const form = new FormData();
+            form.append("prompt", imagePrompt);
+            form.append("width", "1024");
+            form.append("height", "1024");
+            referenceImages.forEach((bytes, index) => {
+              form.append("input_image_" + index, new Blob([bytes], {type:"image/jpeg"}), "reference-" + index + ".jpg");
+            });
+            const formResponse = new Response(form);
+            generated = await env.AI.run("@cf/black-forest-labs/flux-2-klein-9b", {
+              multipart: {
+                body: formResponse.body,
+                contentType: formResponse.headers.get("content-type")
+              }
+            });
+          } else {
+            generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+              prompt: imagePrompt,
+              steps: 4
+            });
+          }
           if (!generated || typeof generated.image !== "string" ||
               generated.image.length < 100 || !/^[A-Za-z0-9+/]+={0,2}$/.test(generated.image)) {
             throw new Error("IMAGE_OUTPUT_INVALID");
