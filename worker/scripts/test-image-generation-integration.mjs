@@ -102,7 +102,28 @@ try {
   const short=await call({action:"image.generate",prompt:"tiny"});
   assert.equal(short.status,400);
   assert.equal(aiCalls,before);
-  console.log("IMAGE_GENERATION_INTEGRATION_PASSED: auth, success, quota, rollback, rate limit, prompt validation");
+
+  // Prime entitlement must receive its own higher daily image quota (10 vs Free 2).
+  user.id = "22222222-2222-4222-8222-222222222222";
+  user.app_metadata = {
+    plan: "prime",
+    subscription_status: "active",
+    current_period_end: "2099-12-31T23:59:59.000Z"
+  };
+  rateAllowed = true;
+  for (let i = 0; i < 10; i++) {
+    const primeImage = await call({action:"image.generate",prompt:"Prime quota verification image number " + (i + 1)});
+    assert.equal(primeImage.status,200,"active Prime user should be allowed through image " + (i + 1));
+    assert.equal(primeImage.body.quota.limit,10);
+    assert.equal(primeImage.body.quota.used,i + 1);
+  }
+  const primeBlocked = await call({action:"image.generate",prompt:"Prime eleventh image quota check"});
+  assert.equal(primeBlocked.status,429,"Prime must be blocked after its 10-image daily limit");
+  assert.equal(primeBlocked.body.code,"IMAGE_QUOTA_REACHED");
+  assert.equal(primeBlocked.body.limit,10);
+  assert.equal(aiCalls,before + 10,"Prime quota must block the eleventh inference");
+
+  console.log("IMAGE_GENERATION_INTEGRATION_PASSED: auth, success, Free quota 2, Prime quota 10, rollback, rate limit, prompt validation");
 } finally {
   globalThis.fetch=originalFetch;
 }
