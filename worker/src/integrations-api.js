@@ -892,7 +892,10 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
     }
     if (action === "integrations.invoke") {
       const rateLimiter = env.INTEGRATION_RATE_LIMITER;
-      if (!rateLimiter || typeof rateLimiter.limit !== "function") {
+      // The verified site owner is exempt from AlBiDu application-level
+      // integration throttling. Provider authorization, permissions, audit
+      // logging and upstream provider limits remain enforced.
+      if (!isAdmin && (!rateLimiter || typeof rateLimiter.limit !== "function")) {
         return json({ error: "Eklenti çalıştırma güvenlik sınırı henüz yapılandırılmadı." }, 503, cors);
       }
       const registry = createDefaultAdapterRegistry();
@@ -1064,6 +1067,7 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
         },
         recordAudit: row => recordAudit(env, row),
         rateLimit: async ({ userId, providerId, toolName, scope }) => {
+          if (isAdmin) return true;
           const key = scope === "tool"
             ? "tool:" + userId + ":" + providerId + ":" + toolName
             : "user:" + userId + ":" + providerId;
