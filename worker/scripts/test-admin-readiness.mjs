@@ -34,7 +34,10 @@ const configuredEnv={
   SLACK_CLIENT_ID:"slack-id",SLACK_CLIENT_SECRET:"slack-secret",
   DROPBOX_CLIENT_ID:"dropbox-id",DROPBOX_CLIENT_SECRET:"dropbox-secret"
 };
-const ready=buildAdminReadiness(configuredEnv,request,"en");
+const urlSafeKey=btoa("\\xfb\\xff".repeat(16)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+const urlSafe=buildAdminReadiness({...configuredEnv,INTEGRATION_ENCRYPTION_KEY:urlSafeKey},request,"en");
+assert.equal(statusMap(urlSafe.checks).get("integration_crypto").status,"ready","base64url encryption keys must be recognized like the credential keyring resolver");
+\nconst ready=buildAdminReadiness(configuredEnv,request,"en");
 const checks=statusMap(ready.checks);
 for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","auth","workspace","prime_schema","payments","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
   assert.equal(checks.get(id).status,"ready",id+" should be ready when its dependencies are configured");
@@ -42,7 +45,7 @@ for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","au
 assert.equal(checks.get("images").status,"external_limit_unknown");
 assert.equal(checks.get("email_recovery").status,"external_dependency");
 assert.equal(checks.get("sms_recovery").status,"not_implemented");
-assert.equal(checks.get("turnstile").status,"manual_check");
+assert.equal(checks.get("turnstile").status,"manual_check");\nassert.equal(checks.get("leaked_password_protection").status,"manual_check");
 assert.equal(checks.get("firecrawl").status,"security_disabled");
 assert.equal(checks.get("mcp").status,"security_disabled");
 assert.equal(checks.get("automation").status,"not_implemented");
