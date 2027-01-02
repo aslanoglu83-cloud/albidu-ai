@@ -31,6 +31,7 @@ for (const [name, pattern] of [
   ["Prime checkout looks up availability notice by element ID", /\$\("primeAvailabilityNotice"\)/],
   ["Prime checkout looks up payment button by element ID", /\$\("primePayButton"\)/],
   ["Prime localization uses valid querySelector lookups", /const availabilityNotice=\$\("#primeAvailabilityNotice"\)/],
+  ["Prime payment button label respects disabled state after all translations", /set\("#primePayButton",window\.albiduPrimePaymentsEnabled === true \? d\.securePayment : d\.paymentsUnavailableButton\);/],
   ["Prime disabled state is localized", /primePaymentsUnavailable:/],
   ["Prime privacy notice remains independently targetable", /id="primePrivacy"/],
   ["composer translations", /composerPlaceholder:/],
