@@ -43,6 +43,8 @@ jobs:
         run: |
           node worker/scripts/test-workspace-store.mjs
           node worker/scripts/test-workspace-api-contract.mjs
+      - name: Test owner unlimited photo upload entitlement
+        run: node scripts/test-admin-upload-entitlements.mjs
       - name: Test core interface localization
         run: |
           node --check assets/app-i18n.js
