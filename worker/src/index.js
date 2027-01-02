@@ -847,11 +847,7 @@ export default {
         }
         const limited = await imageLimiter.limit({ key: "image-generate:" + authenticatedUser.id });
         if (limited?.success !== true) return json({ error: "Çok sık görsel isteği gönderildi. Lütfen bir dakika sonra tekrar deneyin." }, 429);
-        const metadata = authenticatedUser.app_metadata || {};
-        const expiry = Date.parse(metadata.current_period_end || metadata.prime_expires_at || "");
-        const hasPrime = metadata.plan === "prime" && metadata.subscription_status === "active" &&
-          Number.isFinite(expiry) && expiry > Date.now();
-        const imageLimit = isAdmin ? 10 : (hasPrime ? 10 : 2);
+        const imageLimit = isAdmin ? 10 : (hasPrimeEntitlement(authenticatedUser) ? 10 : 2);
         let imageReservation;
         try {
           imageReservation = await reserveDailyUsage(env.DB, {
@@ -875,8 +871,9 @@ export default {
             prompt: imagePrompt,
             steps: 4
           });
-          if (!generated || typeof generated.image !== "string" || !generated.image.length) {
-            throw new Error("IMAGE_OUTPUT_EMPTY");
+          if (!generated || typeof generated.image !== "string" ||
+              generated.image.length < 100 || !/^[A-Za-z0-9+/]+={0,2}$/.test(generated.image)) {
+            throw new Error("IMAGE_OUTPUT_INVALID");
           }
           await commitDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id });
           return json({
