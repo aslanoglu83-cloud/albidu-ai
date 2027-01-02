@@ -3530,10 +3530,6 @@ function renderWorkspaceSection(section) {
       setStatus("AlBiDu Code AI isteği hazırlanıyor…");
       sendMessage();
     });
-    const primePanel = document.createElement("section");
-    primePanel.className = "workspace-item";
-    primePanel.innerHTML = '<strong>AlBiDu Code AI</strong><p>Yapay zekâ ile kod üretme, hata ayıklama ve geliştirme. Free kullanıcılar günlük sohbet kotası içinde kullanabilir; yönetici hesabına AlBiDu kotası uygulanmaz.</p>';
-    $("codeStudioAI").after(primePanel);
     preview();
   }
   const list=$("workspaceItems");
