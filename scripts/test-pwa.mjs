@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 const html=read("../index.html"),manifest=JSON.parse(read("../manifest.webmanifest")),sw=read("../sw.js");
+assert.doesNotThrow(()=>new Function(sw),"service worker must parse as valid JavaScript");
 assert.match(html,/<link rel="manifest" href="\.\/manifest.webmanifest">/);
 assert.match(html,/navigator\.serviceWorker\.register/);
 assert.equal(manifest.display,"standalone");assert.equal(manifest.scope,"./");assert.equal(manifest.start_url,"./");
