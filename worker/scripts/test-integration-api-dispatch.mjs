@@ -5,7 +5,10 @@ const worker = readFileSync("worker/src/index.js", "utf8");
 const ui = readFileSync("integrations/ui.js", "utf8");
 
 const integrationApi = readFileSync("worker/src/integrations-api.js", "utf8");
-assert.match(integrationApi, /oauthConfigurationIssue\(item\.id,env,origin\)/);\nassert.match(integrationApi, /status:configurationIssue\?"configuration_required":"connectable"/);\nassert.match(integrationApi, /dropbox: "Dropbox"/);\nassert.match(integrationApi, /api\.dropboxapi\.com\/2\/users\/get_current_account/);
+assert.match(integrationApi, /oauthConfigurationIssue\(item\.id,env,origin\)/);
+assert.match(integrationApi, /status:configurationIssue\?"configuration_required":"connectable"/);
+assert.match(integrationApi, /dropbox: "Dropbox"/);
+assert.match(integrationApi, /api\.dropboxapi\.com\/2\/users\/get_current_account/);
 assert.doesNotMatch(integrationApi, /\["oauth2",\s*"oauth2_or_app",\s*"oauth2_or_pat"/);
 
 const dispatch = worker.indexOf('if (String(body.action || "").startsWith("integrations."))');
