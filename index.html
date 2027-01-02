@@ -3450,45 +3450,80 @@ function renderWorkspaceSection(section) {
     '<div class="workspace-items" id="workspaceItems"></div>'+
     '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.")+'</p>';
   if (section === "Code") {
-    const primePanel = document.createElement("section");
-    primePanel.className = "workspace-item";
-    const primeTitle = document.createElement("strong");
-    primeTitle.textContent = hasPrimeEntitlementInSession() ? t("AlBiDu Code · Prime etkin") : t("AlBiDu Code · Prime gerekli");
-    const primeDescription = document.createElement("p");
-    primeDescription.textContent = hasPrimeEntitlementInSession()
-      ? t("Kod üretme, açıklama ve hata ayıklama isteklerini güvenli Code çalışma akışına gönderebilirsin.")
-      : t("Yapay zekâ destekli kod üretme ve inceleme Prime özelliğidir. Abonelik/ödeme bağlantısı henüz etkinleştirilmedi; bu ekrandan ücret alınmaz.");
-    const primeButton = document.createElement("button");
-    primeButton.type = "button";
-    primeButton.textContent = hasPrimeEntitlementInSession() ? t("Prime ile AI kod yardımı") : t("Prime planını görüntüle");
-    primeButton.addEventListener("click", () => {
-      if (!hasPrimeEntitlementInSession()) {
-        setStatus(t("Prime aboneliği henüz satın alınabilir durumda değil. Ödeme altyapısı doğrulanmadan ücret alınmayacak."));
-        return;
-      }
-      const title = $("workspaceName").value.trim();
-      const code = $("workspaceBody").value.trim();
-      if (!code && !title) {
-        setStatus(t("Önce kodunu veya yapmak istediğin işi yaz."));
-        $("workspaceBody").focus();
-        return;
-      }
+    const studio = document.createElement("section");
+    studio.className = "workspace-item albidu-code-studio";
+    studio.innerHTML = '<strong>AlBiDu Code · Web Studio</strong>' +
+      '<p>HTML, CSS ve JavaScript yaz; güvenli önizlemede çalıştır; projenin HTML dosyasını dışa aktar. Kod yapay zekâ yardımı Free günlük sohbet kotasına dahildir.</p>' +
+      '<div class="code-studio-editors">' +
+        '<label>HTML <textarea id="codeStudioHtml" spellcheck="false" aria-label="HTML kodu"></textarea></label>' +
+        '<label>CSS <textarea id="codeStudioCss" spellcheck="false" aria-label="CSS kodu"></textarea></label>' +
+        '<label>JavaScript <textarea id="codeStudioJs" spellcheck="false" aria-label="JavaScript kodu"></textarea></label>' +
+      '</div>' +
+      '<div class="workspace-item-actions">' +
+        '<button type="button" id="codeStudioPreview">Önizlemeyi çalıştır</button>' +
+        '<button type="button" id="codeStudioSave">Projeyi kaydet</button>' +
+        '<button type="button" id="codeStudioDownload">HTML dosyasını indir</button>' +
+        '<button type="button" id="codeStudioAI">AI ile geliştir</button>' +
+      '</div>' +
+      '<p class="code-studio-note">Önizleme izole iframe içinde çalışır. Ağ erişimi, üst pencereye erişim ve tarayıcı hesabı verileri kapalıdır. Kaydetme mevcut tarayıcı depolamasına yapılır; bulut senkronizasyonu ve canlı yayın henüz etkin değildir.</p>' +
+      '<iframe id="codeStudioPreviewFrame" title="AlBiDu Code güvenli canlı önizleme" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>';
+    $("workspaceForm").after(studio);
+    const htmlEditor = $("codeStudioHtml");
+    const cssEditor = $("codeStudioCss");
+    const jsEditor = $("codeStudioJs");
+    htmlEditor.value = '<main class="card"><h1>Merhaba AlBiDu 👋</h1><p>İlk web projen hazır. HTML, CSS ve JavaScript kodunu değiştir.</p><button id="demo">Bana tıkla</button><p id="result"></p></main>';
+    cssEditor.value = 'body{font-family:system-ui,sans-serif;background:#eef2ff;color:#18233b;padding:32px}.card{max-width:640px;margin:10vh auto;padding:32px;border-radius:20px;background:white;box-shadow:0 12px 40px #17255422}button{padding:12px 18px;border:0;border-radius:10px;background:#17345f;color:white;cursor:pointer}';
+    jsEditor.value = 'document.getElementById("demo")?.addEventListener("click",()=>{document.getElementById("result").textContent="JavaScript çalışıyor!";});';
+    const preview = () => {
+      const safeCss = cssEditor.value.replace(/<\\/style/gi, "<\\\\/style");
+      const safeJs = jsEditor.value.replace(/<\\/script/gi, "<\\\\/script");
+      const csp = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'";
+      const documentText = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + safeCss + '</style></head><body>' + htmlEditor.value + '<script>' + safeJs + '<\\/script></body></html>';
+      $("codeStudioPreviewFrame").srcdoc = documentText;
+      setStatus("Önizleme güvenli izole alanda güncellendi.");
+    };
+    $("codeStudioPreview").addEventListener("click", preview);
+    $("codeStudioSave").addEventListener("click", () => {
+      const title = $("workspaceName").value.trim() || "AlBiDu Web Projesi";
+      $("workspaceName").value = title;
+      $("workspaceBody").value = JSON.stringify({
+        format: "albidu-web-project-v1",
+        html: htmlEditor.value,
+        css: cssEditor.value,
+        js: jsEditor.value
+      }, null, 2);
+      $("workspaceForm").requestSubmit();
+    });
+    $("codeStudioDownload").addEventListener("click", () => {
+      const safeCss = cssEditor.value.replace(/<\\/style/gi, "<\\\\/style");
+      const safeJs = jsEditor.value.replace(/<\\/script/gi, "<\\\\/script");
+      const content = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + safeCss + '</style></head><body>' + htmlEditor.value + '<script>' + safeJs + '<\\/script></body></html>';
+      const url = URL.createObjectURL(new Blob([content], {type:"text/html;charset=utf-8"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = ($("workspaceName").value.trim() || "albidu-web-project").replace(/[^a-z0-9-_]/gi,"-") + ".html";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus("HTML dosyası dışa aktarıldı.");
+    });
+    $("codeStudioAI").addEventListener("click", () => {
+      const title = $("workspaceName").value.trim() || "Web projesi";
       $("prompt").value = [
-        window.albiduAppLanguage === "en"
-          ? "AlBiDu Code task: Review the following code or requirements. Explain necessary fixes, security risks and tests. If code is provided, return the complete corrected version."
-          : "AlBiDu Code görevi: Aşağıdaki kodu veya gereksinimi incele. Gerekli düzeltmeleri, güvenlik risklerini ve testleri açıkla. Kod verilmişse düzeltilmiş eksiksiz sürümü sun.",
-        title ? (window.albiduAppLanguage === "en" ? "Title: " : "Başlık: ") + title : "",
-        code ? (window.albiduAppLanguage === "en" ? "Code / requirements:\\n" : "Kod / gereksinim:\\n") + code : ""
-      ].filter(Boolean).join("\\n\\n");
+        "AlBiDu Code görevi: Bu web projesini iyileştir. Önce gereksinimi analiz et; erişilebilir, duyarlı ve güvenli HTML/CSS/JavaScript üret. Çıktıyı üç ayrı bölümde ver: HTML, CSS, JavaScript. Harici ağ bağımlılığı ekleme.",
+        "Proje: " + title,
+        "HTML:\\n" + htmlEditor.value,
+        "CSS:\\n" + cssEditor.value,
+        "JavaScript:\\n" + jsEditor.value
+      ].join("\\n\\n");
       window.albiduPendingCodeTask = true;
-      setStatus(t("Prime Code isteği hazırlanıyor…"));
+      setStatus("AlBiDu Code AI isteği hazırlanıyor…");
       sendMessage();
     });
-    const primeActions = document.createElement("div");
-    primeActions.className = "workspace-item-actions";
-    primeActions.append(primeButton);
-    primePanel.append(primeTitle, primeDescription, primeActions);
-    $("workspaceForm").after(primePanel);
+    const primePanel = document.createElement("section");
+    primePanel.className = "workspace-item";
+    primePanel.innerHTML = '<strong>AlBiDu Code AI</strong><p>Yapay zekâ ile kod üretme, hata ayıklama ve geliştirme. Free kullanıcılar günlük sohbet kotası içinde kullanabilir; yönetici hesabına AlBiDu kotası uygulanmaz.</p>';
+    $("codeStudioAI").after(primePanel);
+    preview();
   }
   const list=$("workspaceItems");
   if(!entries.length) list.innerHTML='<div class="workspace-empty">'+t("Henüz kayıt yok. Yukarıdaki alanı kullanarak ilk kaydını oluştur.")+'</div>';
@@ -3499,7 +3534,24 @@ function renderWorkspaceSection(section) {
     const body=document.createElement("p"); body.textContent=entry.body || t("İçerik yok.");
     const actions=document.createElement("div"); actions.className="workspace-item-actions";
     const edit=document.createElement("button"); edit.type="button"; edit.textContent=t("Düzenle");
-    edit.addEventListener("click",()=>{$("workspaceName").value=entry.title;$("workspaceBody").value=entry.body||"";$("workspaceForm").dataset.editIndex=String(index);$("workspaceForm").querySelector("button").textContent=t("Değişiklikleri kaydet");$("workspaceName").focus();});
+    edit.addEventListener("click",()=>{
+      $("workspaceName").value=entry.title;
+      $("workspaceBody").value=entry.body||"";
+      if(section==="Code" && entry.body){
+        try{
+          const saved=JSON.parse(entry.body);
+          if(saved?.format==="albidu-web-project-v1"){
+            $("codeStudioHtml").value=String(saved.html||"");
+            $("codeStudioCss").value=String(saved.css||"");
+            $("codeStudioJs").value=String(saved.js||"");
+            $("codeStudioPreview").click();
+          }
+        }catch{}
+      }
+      $("workspaceForm").dataset.editIndex=String(index);
+      $("workspaceForm").querySelector("button").textContent=t("Değişiklikleri kaydet");
+      $("workspaceName").focus();
+    });
     const remove=document.createElement("button"); remove.type="button"; remove.textContent=t("Sil");
     remove.addEventListener("click",()=>{if(!confirm(t("Bu kayıt silinsin mi?")))return;const fresh=readWorkspaceData();fresh[cfg.key].splice(index,1);if(writeWorkspaceData(fresh))renderWorkspaceSection(section);});
     const copy=document.createElement("button"); copy.type="button"; copy.textContent=t("Kopyala");
