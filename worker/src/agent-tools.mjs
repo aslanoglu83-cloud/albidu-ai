@@ -89,6 +89,18 @@ export function buildAgentToolset({enabledProviders=[],connections=[]}={}) {
  }
  return {tools,toolMap};
 }
+export function filterAgentToolset(toolset,allowedProviders=[]) {
+ const allowed=new Set(Array.isArray(allowedProviders)?allowedProviders:[]);
+ const tools=[],toolMap=Object.create(null);
+ for(const tool of Array.isArray(toolset?.tools)?toolset.tools:[]){
+  const name=tool?.function?.name;
+  const mapping=name?toolset?.toolMap?.[name]:null;
+  if(!mapping||!allowed.has(mapping.providerId))continue;
+  tools.push(tool);
+  toolMap[name]=mapping;
+ }
+ return {tools,toolMap};
+}
 function parseArguments(raw) {
  if(typeof raw==="string"){try{return JSON.parse(raw);}catch{throw new Error("Tool arguments were not valid JSON");}}
  return raw;
