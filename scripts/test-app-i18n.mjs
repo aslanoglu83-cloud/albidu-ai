@@ -54,7 +54,7 @@ for (const [name, pattern] of [
   ["admin dashboard can refresh on language change", /window\.albiduRenderAdminDashboard\(\)/],
   ["admin conversation selection is retained", /window\.albiduAdminSelectedConversationId/]
 ]) {
-  const target = ["task workspace rerender is race guarded","admin refresh invalidates stale task render","admin conversation selection is retained","status bar uses the selected language"].includes(name) ? html : source;
+  const target = ["task workspace rerender is race guarded","admin refresh invalidates stale task render","admin conversation selection is retained","status bar uses the selected language","Prime renewal disclosure is present in checkout","Prime privacy notice remains independently targetable"].includes(name) ? html : source;
   assert.match(target, pattern, name + " must be present");
 }
 const adminStart = html.indexOf("async function renderAdminDashboard()");
