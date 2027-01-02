@@ -11,7 +11,7 @@ assert.equal(missingChecks.get("ai").status,"needs_configuration");
 assert.equal(missingChecks.get("payments").status,"needs_configuration");
 assert.equal(missingChecks.get("google").status,"needs_configuration");
 assert.equal(missingChecks.get("dropbox").status,"needs_configuration");
-assert.equal(missingChecks.get("sms_recovery").status,"not_implemented");
+assert.equal(missingChecks.get("sms_recovery").status,"needs_configuration");
 assert.equal(missingChecks.get("turnstile").status,"manual_check");
 assert.equal(missingChecks.get("firecrawl").status,"security_disabled");
 assert.equal(missingChecks.get("mcp").status,"security_disabled");
@@ -45,7 +45,7 @@ for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","au
 }
 assert.equal(checks.get("images").status,"external_limit_unknown");
 assert.equal(checks.get("email_recovery").status,"external_dependency");
-assert.equal(checks.get("sms_recovery").status,"not_implemented");
+assert.equal(checks.get("sms_recovery").status,"needs_configuration");
 assert.equal(checks.get("turnstile").status,"manual_check");
 assert.equal(checks.get("leaked_password_protection").status,"manual_check");
 assert.equal(checks.get("firecrawl").status,"security_disabled");
