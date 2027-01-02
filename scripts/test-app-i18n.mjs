@@ -21,6 +21,8 @@ for (const [name, pattern] of [
   ["both language selectors share the saved preference", /createLanguagePicker\(\$\("\.auth-brand"\),"authLanguageSelect"/],
   ["settings panel translations", /phoneVerification:/],
   ["Prime checkout translations", /primeDescriptionLong:/],
+  ["Prime one-time payment disclosure is localized", /primeRenewalNotice:/],
+  ["Prime renewal disclosure is present in checkout", /id="primeRenewalNotice"/],
   ["composer translations", /composerPlaceholder:/],
   ["safe text-node translation helper", /function setFirstTextWithin/],
   ["settings translation is scoped to direct settings rows", /\.settings-content > \.setting-row \.setting-copy strong/],
