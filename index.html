@@ -2855,7 +2855,7 @@ async function renderAdminDashboard() {
       row.className = "admin-row";
       const info = document.createElement("div");
       const title = document.createElement("strong");
-      title.textContent = conversation.title || t("Yeni sohbet");
+      title.textContent = conversation.title || (window.albiduI18nText?.("Yeni sohbet") || "Yeni sohbet");
       const meta = document.createElement("small");
       meta.textContent = (conversation.user_email || "Üye") + " · " + formatAdminNumber(conversation.message_count) + " mesaj · " + new Date(conversation.updated_at).toLocaleString("tr-TR");
       info.append(title,meta);
