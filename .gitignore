@@ -1,0 +1,18 @@
+# Local Cloudflare Wrangler state and generated cache
+.wrangler/
+
+# Local dependencies and build/test output
+node_modules/
+coverage/
+
+# Local environment and credentials (keep example templates)
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs and operating-system metadata
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
