@@ -9,7 +9,6 @@ assert.match(html,/ragSearchForm/);
 assert.match(html,/accept="[^"]*\.pdf[^"]*\.docx/);
 assert.match(html,/extractPdfText\(file\)/);
 assert.match(html,/extractDocxText\(file\)/);
-assert.match(html,/extractDocxText\\(file\\)/);
 assert.match(html,/Taranmış belge için OCR henüz desteklenmiyor/);
 assert.match(html,/extracted.length>100000/);
 assert.match(html,/callWorkspaceApi\("rag\.ingest"/);
