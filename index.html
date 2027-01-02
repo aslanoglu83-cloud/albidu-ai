@@ -3474,11 +3474,11 @@ function renderWorkspaceSection(section) {
     htmlEditor.value = '<main class="card"><h1>Merhaba AlBiDu 👋</h1><p>İlk web projen hazır. HTML, CSS ve JavaScript kodunu değiştir.</p><button id="demo">Bana tıkla</button><p id="result"></p></main>';
     cssEditor.value = 'body{font-family:system-ui,sans-serif;background:#eef2ff;color:#18233b;padding:32px}.card{max-width:640px;margin:10vh auto;padding:32px;border-radius:20px;background:white;box-shadow:0 12px 40px #17255422}button{padding:12px 18px;border:0;border-radius:10px;background:#17345f;color:white;cursor:pointer}';
     jsEditor.value = 'document.getElementById("demo")?.addEventListener("click",()=>{document.getElementById("result").textContent="JavaScript çalışıyor!";});';
-    const preview = () => {
-      const safeCss = cssEditor.value.replace(/<\/style/gi, "<\\/style");
-      const safeJs = jsEditor.value.replace(/<\/script/gi, "<\\/script");
+    const escapeClosingTag = (value, tag) => String(value).replace(new RegExp("</" + tag, "gi"), "<" + String.fromCharCode(92) + "/" + tag);\n    const preview = () => {
+      const safeCss = escapeClosingTag(cssEditor.value, "style");
+      const safeJs = escapeClosingTag(jsEditor.value, "script");
       const csp = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'";
-      const documentText = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + safeCss + '</style></head><body>' + htmlEditor.value + '<script>' + safeJs + '<\\/script></body></html>';
+      const documentText = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + safeCss + '</style></head><body>' + htmlEditor.value + '<script>' + safeJs + "<" + "/script></body></html>";
       $("codeStudioPreviewFrame").srcdoc = documentText;
       setStatus("Önizleme güvenli izole alanda güncellendi.");
     };
@@ -3495,9 +3495,9 @@ function renderWorkspaceSection(section) {
       $("workspaceForm").requestSubmit();
     });
     $("codeStudioDownload").addEventListener("click", () => {
-      const safeCss = cssEditor.value.replace(/<\/style/gi, "<\\/style");
-      const safeJs = jsEditor.value.replace(/<\/script/gi, "<\\/script");
-      const content = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + safeCss + '</style></head><body>' + htmlEditor.value + '<script>' + safeJs + '<\\/script></body></html>';
+      const safeCss = escapeClosingTag(cssEditor.value, "style");
+      const safeJs = escapeClosingTag(jsEditor.value, "script");
+      const content = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + safeCss + '</style></head><body>' + htmlEditor.value + '<script>' + safeJs + "<" + "/script></body></html>";
       const url = URL.createObjectURL(new Blob([content], {type:"text/html;charset=utf-8"}));
       const link = document.createElement("a");
       link.href = url;
