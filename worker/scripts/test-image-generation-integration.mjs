@@ -55,7 +55,7 @@ const env={
       assert.equal(form.get("prompt").length>=8,true);
       const imageKeys = [...form.keys()].filter(key => /^input_image_\d+$/.test(key)).sort();
       assert.ok(imageKeys.length >= 2 && imageKeys.length <= 4, "two to four image references should be sent");
-      assert.match(form.get("prompt"), /two distinct people|two people/i);
+      assert.match(form.get("prompt"), /person 1 and person 2|two distinct people/i);
       assert.match(form.get("prompt"), /Identity continuity is more important/i);
       assert.match(form.get("prompt"), /Do not beautify, de-age, stylize/i);
       assert.match(form.get("prompt"), /Create this requested scene/i);
