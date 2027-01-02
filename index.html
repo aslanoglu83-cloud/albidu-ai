@@ -1388,7 +1388,8 @@ async function saveConversation() {
   }
 
   const task = async () => {
-    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration ||
+      renderGeneration !== taskWorkspaceRenderGeneration || panel.classList.contains("admin-mode")) return;
     const { error } = await supabaseClient
       .from("conversations")
       .upsert({
@@ -2960,32 +2961,36 @@ function stopTaskNotificationPolling() {
   if (badge) { badge.textContent="0"; badge.classList.add("hidden"); }
 }
 
+let taskWorkspaceRenderGeneration = 0;
 async function renderTaskWorkspace() {
+  const renderGeneration = ++taskWorkspaceRenderGeneration;
+  window.albiduActiveWorkspaceSection = "Sohbetler ve görevler";
+  const t = key => window.albiduI18nText ? window.albiduI18nText(key) : key;
   const panel = $("workspacePanel");
   panel.classList.remove("admin-mode");
   panel.classList.add("active");
   panel.classList.remove("hidden");
   $("panelToggle").textContent = window.albiduAppLanguage === "en" ? "Hide side panel" : "Yan paneli gizle";
   panel.innerHTML =
-    '<h3>Sohbetler ve görevler</h3>' +
-    '<p>Hatırlatmalarını ve yapılacak işlerini hesabında sakla. Zamanı gelen hatırlatmalar uygulama içi bildirim kutusuna düşer.</p>' +
-    '<section class="admin-section"><h4>Yeni görev / hatırlatma</h4>' +
+    '<h3>'+t("Sohbetler ve görevler")+'</h3>' +
+    '<p>'+t("Hatırlatmalarını ve yapılacak işlerini hesabında sakla. Zamanı gelen hatırlatmalar uygulama içi bildirim kutusuna düşer.")+'</p>' +
+    '<section class="admin-section"><h4>'+t("Yeni görev / hatırlatma")+'</h4>' +
     '<form class="workspace-form" id="taskCreateForm">' +
-      '<select id="taskKind"><option value="reminder">Hatırlatma</option><option value="task">Görev</option></select>' +
-      '<input id="taskTitle" maxlength="180" required placeholder="Başlık">' +
-      '<textarea id="taskDetails" maxlength="1200" placeholder="Açıklama / not (isteğe bağlı)"></textarea>' +
-      '<label>Olay / son tarih</label><input id="taskDueAt" type="datetime-local">' +
-      '<label>Bildirim zamanı (hatırlatmalar için)</label><input id="taskRemindAt" type="datetime-local">' +
-      '<select id="taskRecurrence"><option value="none">Tek seferlik</option><option value="yearly">Her yıl</option><option value="monthly">Her ay</option><option value="weekly">Her hafta</option><option value="daily">Her gün</option></select>' +
-      '<input id="taskLeadDays" type="number" min="0" max="365" value="0" placeholder="Kaç gün önce?">' +
-      '<button type="submit">Kaydet</button>' +
+      '<select id="taskKind"><option value="reminder">'+t("Hatırlatma")+'</option><option value="task">'+t("Görev")+'</option></select>' +
+      '<input id="taskTitle" maxlength="180" required placeholder="'+t("Başlık")+'">' +
+      '<textarea id="taskDetails" maxlength="1200" placeholder="'+t("Açıklama / not (isteğe bağlı)")+'"></textarea>' +
+      '<label>'+t("Olay / son tarih")+'</label><input id="taskDueAt" type="datetime-local">' +
+      '<label>'+t("Bildirim zamanı (hatırlatmalar için)")+'</label><input id="taskRemindAt" type="datetime-local">' +
+      '<select id="taskRecurrence"><option value="none">'+t("Tek seferlik")+'</option><option value="yearly">'+t("Her yıl")+'</option><option value="monthly">'+t("Her ay")+'</option><option value="weekly">'+t("Her hafta")+'</option><option value="daily">'+t("Her gün")+'</option></select>' +
+      '<input id="taskLeadDays" type="number" min="0" max="365" value="0" placeholder="'+t("Kaç gün önce?")+'">' +
+      '<button type="submit">'+t("Kaydet")+'</button>' +
     '</form></section>' +
-    '<section class="admin-section"><h4>Bildirimler</h4><div id="taskNotifications" class="workspace-items">Yükleniyor…</div></section>' +
-    '<section class="admin-section"><h4>Aktif görevler ve hatırlatmalar</h4><div id="taskQuota" class="workspace-empty">Görev kotası yükleniyor…</div><div id="taskItems" class="workspace-items">Yükleniyor…</div></section>';
+    '<section class="admin-section"><h4>'+t("Bildirimler")+'</h4><div id="taskNotifications" class="workspace-items">'+t("Yükleniyor…")+'</div></section>' +
+    '<section class="admin-section"><h4>'+t("Aktif görevler ve hatırlatmalar")+'</h4><div id="taskQuota" class="workspace-empty">'+t("Görev kotası yükleniyor…")+'</div><div id="taskItems" class="workspace-items">'+t("Yükleniyor…")+'</div></section>';
 
   if (!currentUser || !supabaseClient) {
-    $("taskNotifications").textContent = "Bildirimleri görmek için giriş yapmalısın.";
-    $("taskItems").textContent = "Görevleri görmek için giriş yapmalısın.";
+    $("taskNotifications").textContent = t("Bildirimleri görmek için giriş yapmalısın.");
+    $("taskItems").textContent = t("Görevleri görmek için giriş yapmalısın.");
     return;
   }
 
@@ -3012,41 +3017,43 @@ async function renderTaskWorkspace() {
   const isAdminAccount = String(currentUser.email || "").trim().toLowerCase() === "aslanoglu83@gmail.com";
   if (quotaBox) {
     if (isAdminAccount) {
-      quotaBox.textContent = "Yönetici hesabı: limitsiz aktif görev.";
+      quotaBox.textContent = t("Yönetici hesabı: limitsiz aktif görev.");
     } else if (activeTaskCount === null) {
-      quotaBox.textContent = "Görev kotası şu anda okunamıyor.";
+      quotaBox.textContent = t("Görev kotası şu anda okunamıyor.");
     } else {
-      quotaBox.textContent = "Aktif görev: " + activeTaskCount + "/3 · Kalan hak: " + Math.max(0,3-activeTaskCount);
+      quotaBox.textContent = window.albiduAppLanguage === "en"
+        ? "Active tasks: " + activeTaskCount + "/3 · Remaining: " + Math.max(0,3-activeTaskCount)
+        : "Aktif görev: " + activeTaskCount + "/3 · Kalan hak: " + Math.max(0,3-activeTaskCount);
     }
   }
 
   const notificationsBox = $("taskNotifications");
   notificationsBox.innerHTML = "";
   if (notificationResult.error) {
-    notificationsBox.textContent = "Bildirimler yüklenemedi: " + notificationResult.error.message;
+    notificationsBox.textContent = t("Bildirimler yüklenemedi") + ": " + notificationResult.error.message;
   } else if (!notificationResult.data?.length) {
-    notificationsBox.innerHTML = '<div class="workspace-empty">Henüz bildirim yok. Zamanı gelen hatırlatmalar burada görünecek.</div>';
+    notificationsBox.innerHTML = '<div class="workspace-empty">'+t("Henüz bildirim yok. Zamanı gelen hatırlatmalar burada görünecek.")+'</div>';
   } else {
     notificationResult.data.forEach(notification => {
       const card = document.createElement("article");
       card.className = "workspace-item";
       const title = document.createElement("strong");
-      title.textContent = notification.title + (notification.read_at ? " · Okundu" : " · Yeni");
+      title.textContent = notification.title + (notification.read_at ? " · "+t("Okundu") : " · "+t("Yeni"));
       const body = document.createElement("p");
       body.textContent = (notification.body || "") + "\n" +
-        new Date(notification.scheduled_for).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
+        new Date(notification.scheduled_for).toLocaleString(window.albiduAppLanguage === "en" ? "en-GB" : "tr-TR",{timeZone:"Europe/Istanbul"});
       card.append(title,body);
       if (!notification.read_at) {
         const actions = document.createElement("div");
         actions.className = "workspace-item-actions";
         const read = document.createElement("button");
         read.type = "button";
-        read.textContent = "Okundu işaretle";
+        read.textContent = t("Okundu işaretle");
         read.addEventListener("click", async () => {
           const result = await supabaseClient.from("user_notifications")
             .update({read_at:new Date().toISOString()})
             .eq("id",notification.id).eq("user_id",ownerId);
-          if (result.error) setStatus("Bildirim güncellenemedi: " + result.error.message);
+          if (result.error) setStatus(t("Bildirim güncellenemedi") + ": " + result.error.message);
           else renderTaskWorkspace();
         });
         actions.appendChild(read);
@@ -3059,9 +3066,9 @@ async function renderTaskWorkspace() {
   const tasksBox = $("taskItems");
   tasksBox.innerHTML = "";
   if (taskResult.error) {
-    tasksBox.textContent = "Görevler yüklenemedi: " + taskResult.error.message;
+    tasksBox.textContent = (window.albiduAppLanguage === "en" ? "Tasks could not be loaded: " : "Görevler yüklenemedi: ") + taskResult.error.message;
   } else if (!taskResult.data?.length) {
-    tasksBox.innerHTML = '<div class="workspace-empty">Henüz aktif görev veya hatırlatma yok.</div>';
+    tasksBox.innerHTML = '<div class="workspace-empty">'+t("Henüz aktif görev veya hatırlatma yok.")+'</div>';
   } else {
     taskResult.data.forEach(task => {
       const card = document.createElement("article");
@@ -3069,31 +3076,32 @@ async function renderTaskWorkspace() {
       const title = document.createElement("strong");
       title.textContent = (task.kind === "reminder" ? "◷ " : "✓ ") + task.title;
       const body = document.createElement("p");
-      const due = task.due_at ? new Date(task.due_at).toLocaleString("tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : "Tarih yok";
-      const fire = task.next_fire_at ? new Date(task.next_fire_at).toLocaleString("tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : "Zamanlanmadı";
-      body.textContent = (task.details || "") + "\nOlay / son tarih: " + due +
-        (task.kind === "reminder" ? "\nSonraki bildirim: " + fire : "") +
-        "\nTekrar: " + task.recurrence;
+      const due = task.due_at ? new Date(task.due_at).toLocaleString(window.albiduAppLanguage === "en" ? "en-GB" : "tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : t("Tarih yok");
+      const fire = task.next_fire_at ? new Date(task.next_fire_at).toLocaleString(window.albiduAppLanguage === "en" ? "en-GB" : "tr-TR",{timeZone:task.timezone || "Europe/Istanbul"}) : t("Zamanlanmadı");
+      const recurrenceLabels = {none:t("Tek seferlik"),yearly:t("Her yıl"),monthly:t("Her ay"),weekly:t("Her hafta"),daily:t("Her gün")};
+      body.textContent = (task.details || "") + "\n"+t("Olay / son tarih: ")+due +
+        (task.kind === "reminder" ? "\n"+t("Sonraki bildirim: ")+fire : "") +
+        "\n"+t("Tekrar: ")+(recurrenceLabels[task.recurrence] || task.recurrence);
       const actions = document.createElement("div");
       actions.className = "workspace-item-actions";
       const complete = document.createElement("button");
       complete.type = "button";
-      complete.textContent = "Tamamlandı";
+      complete.textContent = t("Tamamlandı");
       complete.addEventListener("click", async () => {
         const result = await supabaseClient.from("user_tasks")
           .update({status:"completed",completed_at:new Date().toISOString(),updated_at:new Date().toISOString()})
           .eq("id",task.id).eq("user_id",ownerId);
-        if (result.error) setStatus("Görev güncellenemedi: " + result.error.message);
+        if (result.error) setStatus(t("Görev güncellenemedi") + ": " + result.error.message);
         else renderTaskWorkspace();
       });
       const cancel = document.createElement("button");
       cancel.type = "button";
-      cancel.textContent = "İptal et";
+      cancel.textContent = t("İptal et");
       cancel.addEventListener("click", async () => {
         const result = await supabaseClient.from("user_tasks")
           .update({status:"cancelled",updated_at:new Date().toISOString()})
           .eq("id",task.id).eq("user_id",ownerId);
-        if (result.error) setStatus("Görev iptal edilemedi: " + result.error.message);
+        if (result.error) setStatus(t("Görev iptal edilemedi") + ": " + result.error.message);
         else renderTaskWorkspace();
       });
       actions.append(complete,cancel);
@@ -3115,7 +3123,7 @@ async function renderTaskWorkspace() {
       : 0;
     if (!title) return;
     if (kind === "reminder" && !dueRaw) {
-      setStatus("Hatırlatma için olay tarihi ve saati gerekli.");
+      setStatus(t("Hatırlatma için olay tarihi ve saati gerekli."));
       return;
     }
     const dueAt = dueRaw ? new Date(dueRaw).toISOString() : null;
@@ -3123,11 +3131,11 @@ async function renderTaskWorkspace() {
       ? (remindRaw ? new Date(remindRaw).toISOString() : dueAt)
       : null;
     if (kind === "reminder" && Date.parse(remindAt) > Date.parse(dueAt)) {
-      setStatus("Bildirim zamanı olay tarihinden sonra olamaz.");
+      setStatus(t("Bildirim zamanı olay tarihinden sonra olamaz."));
       return;
     }
     if (kind === "reminder" && Date.parse(remindAt) < Date.now() && recurrence === "none") {
-      setStatus("Bildirim zamanı geçmiş olamaz.");
+      setStatus(t("Bildirim zamanı geçmiş olamaz."));
       return;
     }
     const record = {
@@ -3140,16 +3148,19 @@ async function renderTaskWorkspace() {
       const limitReached = result.error.code === "P0001" ||
         String(result.error.message || "").includes("TASK_LIMIT_REACHED");
       setStatus(limitReached
-        ? "Aynı anda en fazla 3 aktif görev oluşturabilirsin. Yeni görev için mevcut görevlerinden birini tamamla veya iptal et."
-        : "Kayıt başarısız: " + result.error.message);
+        ? t("Aynı anda en fazla 3 aktif görev oluşturabilirsin. Yeni görev için mevcut görevlerinden birini tamamla veya iptal et.")
+        : t("Kayıt başarısız") + ": " + result.error.message);
       return;
     }
-    setStatus((kind === "reminder" ? "Hatırlatma" : "Görev") + " kaydedildi.");
+    setStatus(t(kind === "reminder" ? "Hatırlatma" : "Görev") + (window.albiduAppLanguage === "en" ? " saved." : " kaydedildi."));
     renderTaskWorkspace();
   });
 }
 
+window.albiduRenderTaskWorkspace = renderTaskWorkspace;
+
 function renderWorkspaceSection(section) {
+  if (section !== "Sohbetler ve görevler") taskWorkspaceRenderGeneration++;
   window.albiduActiveWorkspaceSection = section;
   const t = key => window.albiduI18nText ? window.albiduI18nText(key) : key;
   const panel = $("workspacePanel");
