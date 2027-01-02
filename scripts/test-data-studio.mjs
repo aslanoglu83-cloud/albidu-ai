@@ -6,8 +6,12 @@ assert.equal(csv.rows.length,2);
 assert.equal(csv.rows[0].Name,"Acme, Inc");
 assert.equal(csv.rows[1].Value,"20");
 
-const html = await (await import("node:fs/promises")).readFile(new URL("../index.html", import.meta.url), "utf8");
+const fs = await import("node:fs/promises");
+const html = await fs.readFile(new URL("../index.html", import.meta.url), "utf8");
+const i18n = await fs.readFile(new URL("../assets/app-i18n.js", import.meta.url), "utf8");
 assert.match(html, /data-section="Data Studio"/);
+assert.match(i18n, /set\(\x27\[data-section="Data Studio"\] \.nav-label\x27,d\.dataStudio\)/);
+assert.match(i18n, /"Data Studio":"Data Studio"/);
 assert.match(html, /dataStudioFile/);
 assert.match(html, /dataStudioPreview/);
 assert.match(html, /visualizations:Array\.isArray\(value\.visualizations\)/);
