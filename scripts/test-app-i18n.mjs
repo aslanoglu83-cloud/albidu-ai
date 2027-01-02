@@ -9,7 +9,11 @@ for (const [name, pattern] of [
   ["browser language suggestion", /navigator\.language/],
   ["document language metadata", /document\.documentElement\.lang\s*=\s*lang/],
   ["password recovery localization", /recoveryTitle:/],
-  ["navigation localization", /newChat:/]
+  ["navigation localization", /newChat:/],
+  ["storage reads are protected", /try\s*\{\s*return localStorage\.getItem\(KEY\)/],
+  ["storage writes are protected", /try\s*\{\s*localStorage\.setItem\(KEY, language\)/],
+  ["Prime upgrade star is preserved", /upgrade-star/],
+  ["language selector accessibility", /setAttribute\("aria-label",d\.language\)/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
