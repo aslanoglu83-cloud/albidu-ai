@@ -14,6 +14,8 @@ assert.match(i18n, /set\(\x27\[data-section="Data Studio"\] \.nav-label\x27,d\.d
 assert.match(i18n, /"Data Studio":"Data Studio"/);
 assert.match(html, /dataStudioFile/);
 assert.match(html, /dataStudioPreview/);
+assert.match(html, /dataStudioItemId/);
+assert.match(html, /albiduDataStudioLoad/);
 assert.match(html, /visualizations:Array\.isArray\(value\.visualizations\)/);
 assert.match(html, /workspace\.save/);
 assert.match(html, /window\.albiduDataStudioLoad/);
