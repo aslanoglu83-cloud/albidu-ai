@@ -267,6 +267,13 @@ try {
   assert.equal(adminImageOne.body.quotaMode,"admin_unlimited");
   assert.equal(adminImageOne.body.quota.unlimited,true);
   assert.equal(adminImageTwo.body.quota.unlimited,true);
+
+  // Admin image access bypasses the app-level per-minute limiter as well.
+  // Provider-side Cloudflare allocation and throttling remain authoritative.
+  env.INTEGRATION_RATE_LIMITER = null;
+  const adminWithoutAppLimiter = await call({action:"image.generate",prompt:"Admin unlimited image without app limiter"});
+  assert.equal(adminWithoutAppLimiter.status,200,"admin generation must not depend on the app image limiter");
+  assert.equal(adminWithoutAppLimiter.body.quota.unlimited,true);
   aiFails = true;
   const adminProviderFailure = await call({action:"image.generate",prompt:"Admin provider failure classification"});
   assert.equal(adminProviderFailure.status,502);
