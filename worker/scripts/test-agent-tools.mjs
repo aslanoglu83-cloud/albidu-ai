@@ -64,11 +64,12 @@ const limited=await runAgentToolLoop({
 });
 assert.match(limited.choices[0].message.content,/Araç sınırına ulaşıldı/);
 assert.equal(count,3);
-let workspaceInvoked=0;
+let workspaceInvoked=0,workspaceRounds=0;
 await runAgentToolLoop({
  ai:{},model:"test",input:{messages:[{role:"user",content:"Kayıtlı projelerimi listele"}]},
  toolset,runAIWithRetry:async(_ai,_model,input)=>{
-  if(input.tools?.length)return {choices:[{message:{tool_calls:[{id:"ws-1",type:"function",function:{name:"albidu_workspace_list_workspace_items",arguments:'{"kind":"projects","limit":10}'}}]}}]};
+  workspaceRounds++;
+  if(workspaceRounds===1)return {choices:[{message:{tool_calls:[{id:"ws-1",type:"function",function:{name:"albidu_workspace_list_workspace_items",arguments:'{"kind":"projects","limit":10}'}}]}}]};
   return {choices:[{message:{content:"Projeler listelendi."}}]};
  },
  invoke:async tool=>{workspaceInvoked++;assert.equal(tool.providerId,"workspace");assert.equal(tool.toolName,"list_workspace_items");assert.deepEqual(tool.input,{kind:"projects",limit:10});return [{title:"Project A"}];}
