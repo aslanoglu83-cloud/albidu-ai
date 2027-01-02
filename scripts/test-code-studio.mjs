@@ -22,6 +22,14 @@ assert.match(html, /window\.albiduPendingCodeTask = true/);
 assert.match(html, /String\.fromCharCode\(10\)/);
 assert.match(html, /HTML dosyasını indir/);
 assert.match(html, /const codeStudioTemplates/);
+const templateMatch=html.match(/const codeStudioTemplates = (\\{[\\s\\S]*?\\});\\n    const htmlEditor/);
+assert.ok(templateMatch,"starter template registry must be parseable JSON");
+const templates=JSON.parse(templateMatch[1]);
+for (const name of ["landing","todo","calculator","dashboard"]) {
+  assert.ok(templates[name]?.html && templates[name]?.css && templates[name]?.js,name+" template must include HTML, CSS and JavaScript");
+  assert.doesNotThrow(()=>new Function(templates[name].js),name+" template JavaScript must parse");
+  assert.doesNotMatch(templates[name].js,/https?:\\/\\//,name+" template must not require external network resources");
+}
 for (const template of ["landing","todo","calculator","dashboard"]) assert.ok(html.includes('"'+template+'":{'),template+" template must be present");
 assert.match(html, /Projeler hesabınıza bulutta kaydedilir; canlı web yayını ve özel sunucu çalıştırma henüz etkin değildir/);
 
