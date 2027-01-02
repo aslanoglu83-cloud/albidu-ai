@@ -814,6 +814,9 @@ let isSending = false;
 let pendingAttachments = [];
 let pendingImageAttachments = [];
 let saveQueue = Promise.resolve();
+let workspaceCloudSaveQueue = Promise.resolve();
+const workspaceCloudLoadedUsers = new Set();
+const workspaceCloudLoadingUsers = new Set();
 let conversationSaveTimer = null;
 let conversationCloudSaveError = null;
 let conversationLocalSaveError = null;
@@ -2903,13 +2906,105 @@ function readWorkspaceData() {
     return {projects:[],library:[],code:[],assistants:[]};
   }
 }
-function writeWorkspaceData(data) {
+async function callWorkspaceApi(action, payload = {}) {
+  if (!supabaseClient || !currentUser) throw new Error("Bulut çalışma alanı için giriş yapın.");
+  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+  if (sessionError) throw sessionError;
+  const token = sessionData.session?.access_token;
+  if (!token) throw new Error("Oturum süresi dolmuş. Yeniden giriş yapın.");
+  const response = await fetch(API_URL, {
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
+    body:JSON.stringify({action,...payload})
+  });
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error("Bulut çalışma alanı geçersiz yanıt verdi."); }
+  if (!response.ok) throw new Error(result?.error || "Bulut çalışma alanı isteği başarısız.");
+  return result;
+}
+
+function writeWorkspaceData(data, cloudChange = null) {
   try {
-    localStorage.setItem(workspaceStorageKey(), JSON.stringify(data));
+    const kinds = ["projects","library","code","assistants"];
+    const normalized = {};
+    for (const kind of kinds) {
+      normalized[kind] = (Array.isArray(data?.[kind]) ? data[kind] : []).map(item => ({
+        ...item,
+        id: /^[0-9a-f-]{36}$/i.test(String(item?.id || "")) ? item.id : crypto.randomUUID(),
+        title: String(item?.title || "").trim(),
+        body: typeof item?.body === "string" ? item.body : "",
+        updatedAt: typeof item?.updatedAt === "string" ? item.updatedAt : new Date().toISOString()
+      }));
+    }
+    localStorage.setItem(workspaceStorageKey(), JSON.stringify(normalized));
+    if (cloudChange && currentUser && supabaseClient) {
+      const ownerId = currentUser.id;
+      workspaceCloudSaveQueue = workspaceCloudSaveQueue.then(async () => {
+        if (currentUser?.id !== ownerId) return;
+        if (cloudChange.type === "save") {
+          await callWorkspaceApi("workspace.save", {item:cloudChange.item});
+        } else if (cloudChange.type === "delete") {
+          await callWorkspaceApi("workspace.delete", {id:cloudChange.id,kind:cloudChange.kind});
+        }
+      }).then(() => {
+        if (currentUser?.id === ownerId) setStatus("Çalışma alanı hesabınıza buluta kaydedildi.");
+      }).catch(error => {
+        if (currentUser?.id === ownerId) setStatus("Cihazda kaydedildi; bulut eşitlemesi başarısız: " + error.message);
+      });
+    }
     return true;
   } catch (error) {
     setStatus("Çalışma alanı kaydedilemedi. Tarayıcı depolama alanı dolu olabilir: " + error.message);
     return false;
+  }
+}
+
+async function loadWorkspaceFromCloud(section) {
+  const ownerId = currentUser?.id;
+  if (!ownerId || !supabaseClient || workspaceCloudLoadedUsers.has(ownerId) || workspaceCloudLoadingUsers.has(ownerId)) return;
+  workspaceCloudLoadingUsers.add(ownerId);
+  try {
+    const result = await callWorkspaceApi("workspace.list");
+    if (currentUser?.id !== ownerId || !Array.isArray(result.items)) return;
+    const kinds = ["projects","library","code","assistants"];
+    const local = readWorkspaceData();
+    const merged = {};
+    const cloudIds = new Set(result.items.map(item => item.id));
+    for (const kind of kinds) {
+      const byId = new Map();
+      for (const item of result.items.filter(row => row.kind === kind)) {
+        byId.set(item.id, {...item,updatedAt:item.updatedAt || new Date().toISOString()});
+      }
+      for (const item of local[kind]) {
+        const normalized = {...item,id:item.id || crypto.randomUUID(),updatedAt:item.updatedAt || new Date().toISOString()};
+        const existing = byId.get(normalized.id);
+        if (!existing || Date.parse(normalized.updatedAt) >= Date.parse(existing.updatedAt)) {
+          byId.set(normalized.id,normalized);
+        }
+      }
+      merged[kind] = Array.from(byId.values()).sort((a,b)=>Date.parse(b.updatedAt||0)-Date.parse(a.updatedAt||0));
+    }
+    workspaceCloudLoadedUsers.add(ownerId);
+    writeWorkspaceData(merged,false);
+    const localOnly = kinds.flatMap(kind => merged[kind]
+      .filter(item => !cloudIds.has(item.id))
+      .map(item => ({...item,kind})));
+    for (const item of localOnly) {
+      workspaceCloudSaveQueue = workspaceCloudSaveQueue.then(() => {
+        if (currentUser?.id !== ownerId) return;
+        return callWorkspaceApi("workspace.save",{item});
+      });
+    }
+    await workspaceCloudSaveQueue;
+    if (currentUser?.id === ownerId && window.albiduActiveWorkspaceSection === section) {
+      renderWorkspaceSection(section);
+      setStatus("Projeler, kitaplık, kod ve AI asistanların bulutla eşitlendi.");
+    }
+  } catch (error) {
+    if (currentUser?.id === ownerId) setStatus("Bulut çalışma alanı yüklenemedi; cihazdaki kayıtlar korunuyor: " + error.message);
+  } finally {
+    workspaceCloudLoadingUsers.delete(ownerId);
   }
 }
 function workspaceEscape(value) {
@@ -3572,7 +3667,7 @@ function renderWorkspaceSection(section) {
       $("workspaceName").focus();
     });
     const remove=document.createElement("button"); remove.type="button"; remove.textContent=t("Sil");
-    remove.addEventListener("click",()=>{if(!confirm(t("Bu kayıt silinsin mi?")))return;const fresh=readWorkspaceData();fresh[cfg.key].splice(index,1);if(writeWorkspaceData(fresh))renderWorkspaceSection(section);});
+    remove.addEventListener("click",()=>{if(!confirm(t("Bu kayıt silinsin mi?")))return;const fresh=readWorkspaceData();fresh[cfg.key].splice(index,1);if(writeWorkspaceData(fresh,{type:"delete",id:entry.id,kind:cfg.key}))renderWorkspaceSection(section);});
     const copy=document.createElement("button"); copy.type="button"; copy.textContent=t("Kopyala");
     copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(entry.body||entry.title);setStatus(t("İçerik panoya kopyalandı."));}catch{setStatus(t("Panoya kopyalama desteklenmiyor."));}});
     if(section==="AI Studio"){
@@ -3604,11 +3699,12 @@ function renderWorkspaceSection(section) {
     if(!title)return;
     const fresh=readWorkspaceData();
     const editIndex=$("workspaceForm").dataset.editIndex;
-    const record={title,body,updatedAt:new Date().toISOString()};
+    const existing=editIndex!==undefined ? fresh[cfg.key][Number(editIndex)] : null;
+    const record={id:existing?.id || crypto.randomUUID(),title,body,updatedAt:new Date().toISOString()};
     if(editIndex!==undefined) fresh[cfg.key][Number(editIndex)]=record;
     else fresh[cfg.key].unshift(record);
-    if(writeWorkspaceData(fresh)){renderWorkspaceSection(section);setStatus(cfg.title+(window.albiduAppLanguage === "en" ? " saved." : " kaydedildi."));}
-  });
+    if(writeWorkspaceData(fresh,{type:"save",item:{...record,kind:cfg.key}})){renderWorkspaceSection(section);setStatus(cfg.title+(window.albiduAppLanguage === "en" ? " saved; syncing to cloud." : " kaydedildi; buluta eşitleniyor."));}
+  });  if(currentUser && supabaseClient) void loadWorkspaceFromCloud(section);
 }
 
 window.albiduRenderWorkspaceSection = renderWorkspaceSection;
