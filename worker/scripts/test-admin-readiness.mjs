@@ -46,7 +46,8 @@ for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","au
 assert.equal(checks.get("images").status,"external_limit_unknown");
 assert.equal(checks.get("email_recovery").status,"external_dependency");
 assert.equal(checks.get("sms_recovery").status,"not_implemented");
-assert.equal(checks.get("turnstile").status,"manual_check");\nassert.equal(checks.get("leaked_password_protection").status,"manual_check");
+assert.equal(checks.get("turnstile").status,"manual_check");
+assert.equal(checks.get("leaked_password_protection").status,"manual_check");
 assert.equal(checks.get("firecrawl").status,"security_disabled");
 assert.equal(checks.get("mcp").status,"security_disabled");
 assert.equal(checks.get("automation").status,"not_implemented");
