@@ -68,4 +68,18 @@ await runAgentToolLoop({
 });
 assert.equal(workspaceInvoked,1);
 
+
+let fallbackCalls=0;
+const textFallback=await runAgentToolLoop({
+ ai:{},model:"test",input:{messages:[{role:"user",content:"normal question"}]},toolset,
+ runAIWithRetry:async(_ai,_model,input)=>{
+  fallbackCalls++;
+  if(input.tools)throw new Error("Invalid tool schema for this model");
+  return {choices:[{message:{content:"Normal text response."}}]};
+ },
+ invoke:async()=>{throw new Error("No tool should be called during fallback");}
+});
+assert.equal(fallbackCalls,2);
+assert.match(textFallback.choices[0].message.content,/Normal text response/);
+
 console.log("AI_AGENT_TOOLS_PASSED: explicit provider toggles, connection/permission filtering, schema validation, read-only tool loop and bounded calls.");
