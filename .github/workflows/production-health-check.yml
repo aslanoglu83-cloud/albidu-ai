@@ -45,6 +45,31 @@ jobs:
           grep -q 'Welcome to AlBiDu AI' /tmp/albidu-app-i18n.js
           echo "Localization bundle is reachable and contains the English core interface."
 
+      - name: Check English public guide pages
+        env:
+          GUIDE_BASE_URL: https://aslanoglu83-cloud.github.io/albidu-ai/en/guide
+          SITEMAP_URL: https://aslanoglu83-cloud.github.io/albidu-ai/sitemap.xml
+        run: |
+          set -euo pipefail
+          pages=(
+            "$GUIDE_BASE_URL/"
+            "$GUIDE_BASE_URL/how-to-write-effective-ai-prompts.html"
+            "$GUIDE_BASE_URL/how-to-verify-ai-sources.html"
+          )
+          for page in "${pages[@]}"; do
+            curl --fail --silent --show-error --location \
+              --retry 3 --retry-delay 5 --retry-all-errors --max-time 25 \
+              "$page" -o /tmp/albidu-guide-page.html
+            grep -qi '<title' /tmp/albidu-guide-page.html
+            grep -q 'hreflang="tr"' /tmp/albidu-guide-page.html
+          done
+          curl --fail --silent --show-error --location \
+            --retry 3 --retry-delay 5 --retry-all-errors --max-time 25 \
+            "$SITEMAP_URL" -o /tmp/albidu-sitemap.xml
+          grep -q '/en/guide/how-to-write-effective-ai-prompts.html' /tmp/albidu-sitemap.xml
+          grep -q '/en/guide/how-to-verify-ai-sources.html' /tmp/albidu-sitemap.xml
+          echo "English public guide pages and sitemap entries are reachable."
+
       - name: Check Cloudflare Worker health endpoint
         env:
           WORKER_HEALTH_URL: https://albidu-ai-api.aslanoglu83.workers.dev/health
