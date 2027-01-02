@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../assets/app-i18n.js", import.meta.url), "utf8");
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 for (const [name, pattern] of [
   ["Turkish locale", /\btr:\s*\{/],
   ["English locale", /\ben:\s*\{/],
@@ -33,9 +34,16 @@ for (const [name, pattern] of [
   ["workspace rendering is refreshed on language switch", /window\.albiduRenderWorkspaceSection\(activeSection\)/],
   ["workspace editing form state is preserved", /snapshot\.editIndex/],
   ["workspace refresh does not overwrite admin mode", /classList\.contains\("admin-mode"\)/],
-  ["workspace sections have English copy", /Create projects, edit their descriptions/ ]
+  ["workspace sections have English copy", /Create projects, edit their descriptions/ ],
+  ["task workspace translations are exposed", /"New task \/ reminder"/],
+  ["task workspace rerender is race guarded", /renderGeneration !== taskWorkspaceRenderGeneration/],
+  ["task form state is preserved across language changes", /taskSnapshot\.recurrence/],
+  ["selected language is applied before dynamic panel rendering", /document\.documentElement\.lang = lang;\s*window\.albiduAppLanguage = lang;/],
+  ["admin refresh invalidates stale task render", /taskWorkspaceRenderGeneration\+\+/],
+  ["workspace visibility is preserved after localization refresh", /if\(panelWasHidden\)/]
 ]) {
-  assert.match(source, pattern, name + " must be present");
+  const target = name === "task workspace rerender is race guarded" || name === "admin refresh invalidates stale task render" ? html : source;
+  assert.match(target, pattern, name + " must be present");
 }
 assert.doesNotMatch(source, /https?:\/\//, "Localization must not call an external translation service");
 console.log("Core Turkish/English localization contract checks passed.");
