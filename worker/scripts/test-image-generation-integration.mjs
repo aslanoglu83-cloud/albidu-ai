@@ -114,6 +114,7 @@ try {
   assert.match(failed.body.diagnosticId,/^[0-9a-f-]{36}$/i);
   assert.equal(failed.body.providerStatus,503);
   assert.equal(failed.body.providerCode,"MODEL_UNAVAILABLE");
+  assert.equal(failed.body.diagnosticClass,"provider_unavailable");
   assert.equal(failed.body.quotaRestored,true,"successful reservation release must be reported");
   assert.equal([...db.rows.values()].filter(x=>x.status==="reserved"&&x.type==="image").length,0,
     "failed generation must release its reservation");
