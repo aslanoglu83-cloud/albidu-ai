@@ -98,7 +98,8 @@
   function getLanguage() {
     const saved = readSavedLanguage();
     if (saved === "tr" || saved === "en") return saved;
-    return String(navigator.language || "tr").toLowerCase().startsWith("en") ? "en" : "tr";
+    const browserLanguage = String(navigator.language || "en").toLowerCase();
+    return browserLanguage.startsWith("tr") ? "tr" : "en";
   }
   function apply(language) {
     const lang = dictionaries[language] ? language : "tr";
