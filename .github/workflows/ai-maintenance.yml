@@ -69,7 +69,7 @@ jobs:
           ref: main
 
       - name: Download proposed patch
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: albidu-maintenance-${{ github.run_id }}
 
