@@ -19,7 +19,26 @@
       registeredEmail:"Kayıtlı e-posta", registeredPhone:"Kayıtlı telefon", smsCode:"SMS kodu",
       newPassword:"Yeni şifre", sendRecovery:"Kurtarma bağlantısı gönder", verifyRecovery:"Kodu doğrula ve şifreyi yenile",
       backToLogin:"Giriş ekranına dön", securityNote:"Hesap güvenliği Supabase kimlik doğrulamasıyla sağlanır.",
-      language:"Dil"
+      language:"Dil",
+      composerPlaceholder:"AlBiDu AI'ya mesaj yaz...", composerNote:"Enter: gönder · Shift + Enter: yeni satır",
+      panelTitle:"Yan panel", panelDescription:"Çalışma alanı araçları burada görüntülenir.",
+      settingsTitle:"Ayarlar", preferences:"AlBiDu AI tercihleri", theme:"Tema", appearance:"Arayüz görünümü",
+      dark:"Koyu", light:"Açık", instructions:"Asistan talimatları", responsePreferences:"Yanıt tercihlerin",
+      instructionsPlaceholder:"Asistan için talimatlar...", about:"Hakkımda", personalize:"Yanıtları kişiselleştirmek için",
+      aboutPlaceholder:"Hakkımda...", memory:"Bellek", memoryDescription:"Tercihlerin hesap ayarlarında saklanır.",
+      accountEmail:"Hesap e-postası", phoneVerification:"Telefon numarası doğrulama",
+      phoneHelp:"Telefonunuzu doğrulayarak şifre kurtarma sırasında SMS kullanabilirsiniz. Numara yalnızca SMS kodu doğrulandıktan sonra kurtarma yöntemi olarak kabul edilir.",
+      registeredPhoneSetting:"Kayıtlı telefon", notVerified:"Henüz doğrulanmadı", mobileTurkey:"Cep telefonu (Türkiye)",
+      smsVerificationCode:"SMS doğrulama kodu", smsCodePlaceholder:"SMS ile gelen kod",
+      sendSmsCode:"SMS doğrulama kodu gönder", verifyPhone:"Telefonu doğrula",
+      smsProviderRequirement:"SMS doğrulaması için Supabase Auth içinde Phone confirmations açık ve SMS sağlayıcısı yapılandırılmış olmalıdır.",
+      prime:"AlBiDu Prime", primeDescription:"Daha fazla özellik ve kullanım için üyelik planlarını incele.",
+      upgradePlan:"Planını yükselt", save:"Kaydet",
+      primeDescriptionLong:"Paketi seçin ve ödeme bilgilerinizi girin. Kart bilgileriniz AlBiDu AI tarafından alınmaz; güvenli ödeme sayfasında iyzico üzerinden tamamlanır.",
+      monthly:"Aylık", quarterly:"3 Aylık", semiannual:"6 Aylık", annual:"Yıllık",
+      firstName:"Ad", surname:"Soyad", phoneInternational:"Telefon (uluslararası format)", identityNumber:"Kimlik numarası",
+      city:"Şehir", billingAddress:"Fatura adresi", country:"Ülke", primePrivacy:"Kimlik ve adres bilgileri yalnızca ödeme sağlayıcısının zorunlu alıcı doğrulaması için iletilir; bu form kart numarası veya CVV istemez. Ödeme sistemi şu anda kapalıysa işlem başlatılmaz.",
+      cancel:"Vazgeç", securePayment:"Güvenli ödemeye geç"
     },
     en: {
       brandTagline:"The intelligent gateway to knowledge", newChat:"New", search:"Search", projects:"Projects",
@@ -37,10 +56,35 @@
       registeredEmail:"Registered email", registeredPhone:"Registered phone", smsCode:"SMS code",
       newPassword:"New password", sendRecovery:"Send recovery link", verifyRecovery:"Verify code and reset password",
       backToLogin:"Back to login", securityNote:"Your account is secured with Supabase authentication.",
-      language:"Language"
+      language:"Language",
+      composerPlaceholder:"Message AlBiDu AI...", composerNote:"Enter: send · Shift + Enter: new line",
+      panelTitle:"Side panel", panelDescription:"Workspace tools appear here.",
+      settingsTitle:"Settings", preferences:"AlBiDu AI preferences", theme:"Theme", appearance:"Appearance",
+      dark:"Dark", light:"Light", instructions:"Assistant instructions", responsePreferences:"Response preferences",
+      instructionsPlaceholder:"Instructions for the assistant...", about:"About me", personalize:"To personalize responses",
+      aboutPlaceholder:"About me...", memory:"Memory", memoryDescription:"Your preferences are stored in account settings.",
+      accountEmail:"Account email", phoneVerification:"Phone number verification",
+      phoneHelp:"Verify your phone to use SMS during password recovery. A number is accepted as a recovery method only after its SMS code is verified.",
+      registeredPhoneSetting:"Registered phone", notVerified:"Not verified yet", mobileTurkey:"Mobile phone (Türkiye)",
+      smsVerificationCode:"SMS verification code", smsCodePlaceholder:"Code sent by SMS",
+      sendSmsCode:"Send SMS verification code", verifyPhone:"Verify phone",
+      smsProviderRequirement:"SMS verification requires Phone confirmations to be enabled in Supabase Auth and an SMS provider to be configured.",
+      prime:"AlBiDu Prime", primeDescription:"Explore membership plans for more features and usage.",
+      upgradePlan:"Upgrade plan", save:"Save",
+      primeDescriptionLong:"Choose a plan and enter your billing details. AlBiDu AI does not collect card details; payment is completed securely through iyzico.",
+      monthly:"Monthly", quarterly:"3 months", semiannual:"6 months", annual:"Annual",
+      firstName:"First name", surname:"Last name", phoneInternational:"Phone (international format)", identityNumber:"National ID number",
+      city:"City", billingAddress:"Billing address", country:"Country", primePrivacy:"Identity and address details are shared only for mandatory payment-provider recipient verification. This form does not request a card number or CVV. If payments are disabled, no transaction will be started.",
+      cancel:"Cancel", securePayment:"Continue to secure payment"
     }
   };
   const $ = (selector) => document.querySelector(selector);
+  function setFirstTextWithin(node, value) {
+    if (!node || !value) return;
+    const textNode = Array.from(node.childNodes).find(child => child.nodeType === Node.TEXT_NODE);
+    if (textNode) textNode.textContent = value;
+    else node.insertBefore(document.createTextNode(value), node.firstChild);
+  }
   function readSavedLanguage() {
     try { return localStorage.getItem(KEY); }
     catch (error) { return null; }
@@ -59,6 +103,13 @@
     const d = dictionaries[lang];
     document.documentElement.lang = lang;
     const set = (selector, value) => { const node = $(selector); if (node) node.textContent = value; };
+    const setFirstText = (selector, value) => {
+      const node = $(selector);
+      if (!node) return;
+      const textNode = Array.from(node.childNodes).find(child => child.nodeType === Node.TEXT_NODE);
+      if (textNode) textNode.textContent = value;
+      else node.insertBefore(document.createTextNode(value), node.firstChild);
+    };
     set(".brand small",d.brandTagline);
     set("#newChat .nav-label",d.newChat); set("#searchToggle .nav-label",d.search);
     set('[data-section="Projeler"] .nav-label',d.projects);
@@ -99,6 +150,40 @@
     if(recoveryChoices[0]) recoveryChoices[0].lastChild.textContent=" "+d.email;
     if(recoveryChoices[1]) recoveryChoices[1].lastChild.textContent=lang==="en"?" Phone (SMS)":" Telefon (SMS)";
     set(".auth-note",d.securityNote);
+    set("#prompt",d.composerPlaceholder);
+    const composerNote=$(".composer-note"); if(composerNote) composerNote.textContent=d.composerNote;
+    set("#panelTitle",d.panelTitle); set("#panelDescription",d.panelDescription);
+    set(".settings-head h3",d.settingsTitle);
+    set(".settings-content > h4",d.preferences);
+    const settingStrong=[d.theme,d.instructions,d.about,d.memory,d.accountEmail,d.prime];
+    document.querySelectorAll(".settings-content .setting-row .setting-copy strong").forEach((node,index)=>{if(settingStrong[index])node.textContent=settingStrong[index];});
+    const settingSmall=[d.appearance,d.responsePreferences,d.personalize,d.memoryDescription,d.primeDescription];
+    document.querySelectorAll(".settings-content .setting-row .setting-copy small").forEach((node,index)=>{if(settingSmall[index])node.textContent=settingSmall[index];});
+    set("#settingTheme option[value='dark']",d.dark); set("#settingTheme option[value='light']",d.light);
+    const instructions=$("#settingInstructions"); if(instructions) instructions.placeholder=d.instructionsPlaceholder;
+    const about=$("#settingAbout"); if(about) about.placeholder=d.aboutPlaceholder;
+    set("#accountPhoneHeading",d.phoneVerification);
+    setFirstText(".account-phone-panel > .auth-help",d.phoneHelp);
+    set("#accountPhoneStatus",d.notVerified);
+    setFirstText('label[for="accountPhoneInput"]',d.mobileTurkey);
+    setFirstText('label[for="accountPhoneOtp"]',d.smsVerificationCode);
+    const phoneInput=$("#accountPhoneInput"); if(phoneInput) phoneInput.placeholder="+90 5XX XXX XX XX";
+    const otpInput=$("#accountPhoneOtp"); if(otpInput) otpInput.placeholder=d.smsCodePlaceholder;
+    set("#accountPhoneSendBtn",d.sendSmsCode); set("#accountPhoneVerifyBtn",d.verifyPhone);
+    set("#accountPhoneHelp",d.smsProviderRequirement);
+    const settingsUpgrade=$(".settings-upgrade-btn[data-action='upgrade']");
+    if(settingsUpgrade) settingsUpgrade.textContent="★ "+d.upgradePlan;
+    set("#settingsSaveStatus",d.settingsTitle); set("#settingsSave",d.save);
+    const prime=$("#primeOverlay");
+    if(prime) {
+      set("#primeTitle",d.prime);
+      set(".prime-dialog > p",d.primeDescriptionLong);
+      const planLabels=[d.monthly,d.quarterly,d.semiannual,d.annual];
+      prime.querySelectorAll(".prime-plan strong").forEach((node,index)=>{if(planLabels[index])node.textContent=planLabels[index];});
+      const fieldLabels=[d.firstName,d.surname,d.email,d.phoneInternational,d.identityNumber,d.city,d.billingAddress,d.country];
+      prime.querySelectorAll(".prime-fields label").forEach((node,index)=>setFirstTextWithin(node,fieldLabels[index]));
+      set(".prime-privacy",d.primePrivacy); set("#primeCancel",d.cancel); set("#primePayButton",d.securePayment);
+    }
     const picker=$("#appLanguageSelect");
     if(picker) {
       picker.value=lang;
