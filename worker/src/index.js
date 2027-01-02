@@ -8,6 +8,7 @@ import { classifyAIWorkerError, getAIUserFacingFailureMessage } from "./ai-error
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { listWorkspaceItems, saveWorkspaceItem, deleteWorkspaceItem } from "./workspace-store.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
+import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
 import { handleIyzicoInitialize, handleIyzicoCallback, handleIyzicoWebhook } from "./iyzico-payment-api.mjs";
@@ -1889,6 +1890,38 @@ Kurallar:
         }
       }
 
+      // Önemli aile adı kayıtlarını son 50 kayıt sınırından bağımsız oku.
+      // Sorgu daima doğrulanmış kullanıcı kimliğiyle sınırlandırılır.
+      if (persistentMemoryEnabled) {
+        try {
+          const familyMemoryUrl = new URL(`${env.SUPABASE_URL}/rest/v1/user_memories`);
+          familyMemoryUrl.search = new URLSearchParams({
+            select: "id,memory_key,memory_value,category,source,created_at,updated_at",
+            user_id: `eq.${authenticatedUser.id}`,
+            memory_key: "in.(son_name,son_full_name,son_fullname,child_name,child_full_name,oglumun_adi,oglumun_ismi,ogul_adi,ogul_ismi,oğul_adı)"
+          }).toString();
+          const familyResponse = await fetch(familyMemoryUrl, {
+            headers: supabaseHeaders,
+            signal: AbortSignal.timeout(10000)
+          });
+          if (!familyResponse.ok) throw new Error("Aile hafızası okunamadı: HTTP " + familyResponse.status);
+          const familyRows = await familyResponse.json();
+          if (Array.isArray(familyRows)) {
+            const knownKeys = new Set(persistentMemories.map(row => row.memory_key));
+            for (const row of familyRows) {
+              if (row && typeof row.memory_key === "string" &&
+                  typeof row.memory_value === "string" && !knownKeys.has(row.memory_key)) {
+                persistentMemories.push(row);
+                knownKeys.add(row.memory_key);
+              }
+            }
+          }
+        } catch (error) {
+          memoryErrors.push(String(error?.message || error));
+          console.error("FAMILY_MEMORY_LOAD_ERROR", String(error?.message || error));
+        }
+      }
+
       // Yeni hafıza çıkarımını yanıtın önüne koyma. Cloudflare waitUntil,
       // yanıt gönderildikten sonra güvenli arka plan işlemi olarak sürdürür.
       if (persistentMemoryEnabled && userIntentMessage) {
@@ -1920,6 +1953,24 @@ Kurallar:
             )
             .join("\n")
         : "Kullanıcı hafızayı devre dışı bıraktı. Hafıza kullanılmamalıdır.";
+
+      // Açık aile adı sorularında modelin tahmin yürütmesine izin verme.
+      // Gerçek bir kayıt varsa doğrudan kullan; yoksa güvenli biçimde çekimser kal.
+      const deterministicMemoryAnswer = resolveSonNameAnswer(
+        userIntentMessage || message,
+        persistentMemories,
+        persistentMemoryEnabled
+      );
+      if (deterministicMemoryAnswer) {
+        await commitQuestionQuota();
+        console.log("DETERMINISTIC_MEMORY_ANSWER", JSON.stringify({
+          userId: authenticatedUser.id,
+          enabled: persistentMemoryEnabled,
+          loaded: persistentMemories.length,
+          answerFound: deterministicMemoryAnswer.startsWith("Oğlunuzun adı ")
+        }));
+        return sse(deterministicMemoryAnswer);
+      }
 
       console.log(
         "PERSISTENT_MEMORY_STATUS",
