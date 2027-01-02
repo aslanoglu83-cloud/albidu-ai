@@ -61,6 +61,8 @@ assert.match(html.slice(adminStart, taskStart), /const t = key => window\.albidu
 assert.match(healthWorkflow, /push:\s*\n\s*branches:\s*\n\s*- main/, "Production health checks must run after main deployments");
 assert.match(healthWorkflow, /cron:\s*"\*\/15 \* \* \* \*"/, "Production health checks must also run every 15 minutes");
 assert.match(healthWorkflow, /Check English public guide pages/, "Production health checks must verify English guide delivery");
+assert.match(healthWorkflow, /id="forgotPasswordBtn"/, "Production health checks must verify the forgot-password entry point");
+assert.match(healthWorkflow, /authLanguageSelect/, "Production health checks must verify pre-login language selection");
 assert.match(healthWorkflow, /how-to-verify-ai-sources\.html/, "Production health checks must verify the source guide");
 assert.doesNotMatch(source, /https?:\/\//, "Localization must not call an external translation service");
 console.log("Core Turkish/English localization contract checks passed.");

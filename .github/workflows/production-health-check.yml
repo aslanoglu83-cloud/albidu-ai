@@ -31,7 +31,10 @@ jobs:
             "$PAGES_URL" -o /tmp/albidu-index.html
           grep -qi '<title' /tmp/albidu-index.html
           grep -q 'assets/app-i18n.js' /tmp/albidu-index.html
-          echo "GitHub Pages application is reachable and references the localization bundle."
+          grep -q 'id="authOverlay"' /tmp/albidu-index.html
+          grep -q 'id="forgotPasswordBtn"' /tmp/albidu-index.html
+          grep -qi 'turnstile' /tmp/albidu-index.html
+          echo "GitHub Pages application, sign-in overlay, password recovery and Turnstile markup are reachable."
 
       - name: Check localization bundle delivery
         env:
@@ -43,7 +46,9 @@ jobs:
             "$I18N_URL" -o /tmp/albidu-app-i18n.js
           grep -q 'albiduAppLanguage' /tmp/albidu-app-i18n.js
           grep -q 'Welcome to AlBiDu AI' /tmp/albidu-app-i18n.js
-          echo "Localization bundle is reachable and contains the English core interface."
+          grep -q 'authLanguageSelect' /tmp/albidu-app-i18n.js
+          grep -q 'recoveryTitle' /tmp/albidu-app-i18n.js
+          echo "Localization bundle is reachable and includes pre-login language selection and password recovery translations."
 
       - name: Check English public guide pages
         env:
