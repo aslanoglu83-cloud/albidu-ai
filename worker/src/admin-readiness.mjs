@@ -1,7 +1,7 @@
 export function buildAdminReadiness(env,request,language="tr") {
   const has = name => typeof env?.[name] === "string" && env[name].trim() !== "";
   const encryptionReady = (() => {
-    try { return atob(String(env?.INTEGRATION_ENCRYPTION_KEY || "")).length === 32; }
+    try { return atob(String(env?.INTEGRATION_ENCRYPTION_KEY || "").replace(/-/g,"+").replace(/_/g,"/")).length === 32; }
     catch { return false; }
   })();
   const integrationRateLimitReady = !!env?.INTEGRATION_RATE_LIMITER && typeof env.INTEGRATION_RATE_LIMITER.limit === "function";
@@ -84,6 +84,9 @@ export function buildAdminReadiness(env,request,language="tr") {
     check("sms_recovery","SMS parola sıfırlama","SMS password recovery","not_implemented",
       "SMS sağlayıcısı entegrasyonu henüz eklenmedi; SMS gönderimi etkin değil.",
       "An SMS provider integration has not been added; SMS delivery is not active."),
+    check("leaked_password_protection","Sızdırılmış parola koruması","Leaked password protection","manual_check",
+      "Supabase Dashboard → Authentication → Security bölümünde Leaked password protection etkinleştirilmeli.",
+      "Enable Leaked password protection in Supabase Dashboard → Authentication → Security."),
     check("turnstile","Turnstile CAPTCHA","Turnstile CAPTCHA","manual_check",
       "Supabase Auth CAPTCHA/Turnstile ayarı Dashboard üzerinden doğrulanmalıdır.",
       "Verify the Supabase Auth CAPTCHA/Turnstile setting in the Dashboard."),
