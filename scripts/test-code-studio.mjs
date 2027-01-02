@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const worker = await readFile(new URL("../worker/src/index.js", import.meta.url), "utf8");
+
+for (const id of [
+  "codeStudioHtml", "codeStudioCss", "codeStudioJs",
+  "codeStudioPreview", "codeStudioPreviewFrame",
+  "codeStudioSave", "codeStudioDownload", "codeStudioAI"
+]) assert.match(html, new RegExp('id="' + id + '"'));
+
+assert.match(html, /sandbox="allow-scripts"/);
+assert.match(html, /connect-src 'none'/);
+assert.match(html, /form-action 'none'/);
+assert.match(html, /frame-src 'none'/);
+assert.match(html, /escapeClosingTag/);
+assert.match(html, /String\.fromCharCode\(92\)/);
+assert.match(html, /srcdoc = documentText/);
+assert.match(html, /format: "albidu-web-project-v1"/);
+assert.match(html, /window\.albiduPendingCodeTask = true/);
+assert.match(html, /HTML:\\n/);
+assert.match(html, /HTML dosyasını indir/);
+assert.match(html, /bulut senkronizasyonu ve canlı yayın henüz etkin değildir/);
+
+assert.match(worker, /const isCodeTask = requestedTaskType === "code"/);
+assert.doesNotMatch(worker, /if \(isCodeTask && !hasPrime\)/);
+assert.match(worker, /if \(isAdmin\) return null/);
+assert.match(worker, /limit: 10/);
+
+console.log("ALBIDU_CODE_STUDIO_PASSED: isolated preview, local project save, HTML export, AI code routing and Free quota contract.");
