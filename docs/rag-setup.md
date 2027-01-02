@@ -1,6 +1,6 @@
 # AlBiDu AI RAG setup and release gates
 
-This runbook describes the first tenant-scoped RAG service. It does not enable production RAG by itself.
+This runbook describes the tenant-scoped RAG service and staged release process. The document-management UI currently supports pasted text and UTF-8 TXT/Markdown/CSV/JSON files up to 100 KB; PDF/DOCX extraction and chat answer integration remain separate release stages. This does not enable production RAG by itself.
 
 ## Architecture
 
