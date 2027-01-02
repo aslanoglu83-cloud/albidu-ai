@@ -2632,8 +2632,10 @@ async function sendMessage() {
         ].filter(Boolean);
         throw new Error(details.join("\n"));
       }
-      answerBubble.textContent = "Görselin hazır. Günlük kullanım: " +
-        (imageResult.quota?.used ?? "?") + "/" + (imageResult.quota?.limit ?? "?");
+      answerBubble.textContent = imageResult.quota?.unlimited === true
+        ? "Görselin hazır. Yönetici hesabında AlBiDu günlük kotası uygulanmaz."
+        : "Görselin hazır. Günlük kullanım: " +
+          (imageResult.quota?.used ?? "?") + "/" + (imageResult.quota?.limit ?? "?");
       const image = document.createElement("img");
       image.alt = imagePrompt;
       image.src = "data:" + (imageResult.mimeType || "image/jpeg") + ";base64," + imageResult.image;
