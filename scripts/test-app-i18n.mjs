@@ -36,7 +36,9 @@ for (const [name, pattern] of [
   ["workspace sections have English copy", /Create projects, edit their descriptions/ ],
   ["task workspace translations are exposed", /"New task \/ reminder"/],
   ["task workspace rerender is race guarded", /renderGeneration !== taskWorkspaceRenderGeneration/],
-  ["task form state is preserved across language changes", /taskSnapshot\.recurrence/]
+  ["task form state is preserved across language changes", /taskSnapshot\.recurrence/],
+  ["selected language is applied before dynamic panel rendering", /document\.documentElement\.lang = lang;\s*window\.albiduAppLanguage = lang;/],
+  ["admin refresh invalidates stale task render", /taskWorkspaceRenderGeneration\+\+/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
