@@ -14,7 +14,8 @@ assert.doesNotMatch(catchBlock, /error\?\.stack|error\?\.message\s*\|\|\s*error/
 assert.match(catchBlock, /type: errorType/);
 assert.match(catchBlock, /hasMessage: Boolean\(error\?\.message\)/);
 assert.match(catchBlock, /Tanı kodu: \$\{errorCode\}; aşama: \$\{failureStage\}/);
-assert.match(catchBlock, /Lütfen yeniden deneyin/);
+assert.match(catchBlock, /getAIUserFacingFailureMessage\(diagnostics\)/);
+assert.match(catchBlock, /Bu hata nedeniyle AlBiDu kullanım kotası düşürülmemiştir/);
 assert.doesNotMatch(catchBlock, /rawError|String\(error\?\.message/);
 
 console.log("Worker diagnostic privacy: 6 assertions passed.");
