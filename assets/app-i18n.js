@@ -195,7 +195,18 @@
     }
     const settingsUpgrade=$(".settings-upgrade-btn[data-action='upgrade']");
     if(settingsUpgrade) settingsUpgrade.textContent="★ "+d.upgradePlan;
-    set("#settingsSaveStatus",d.settingsTitle); set("#settingsSave",d.save);
+    const settingsStatus=$("#settingsSaveStatus");
+    if(settingsStatus) {
+      const settingsStatusMap = lang === "en"
+        ? {"Ayarlar":"Settings","Ayarlar yükleniyor…":"Loading settings…","Kaydetmek için giriş yapın.":"Log in to save settings.","Kaydediliyor…":"Saving…","Ayarlar hesabınıza kaydedildi.":"Settings saved to your account."}
+        : {"Settings":"Ayarlar","Loading settings…":"Ayarlar yükleniyor…","Log in to save settings.":"Kaydetmek için giriş yapın.","Saving…":"Kaydediliyor…","Settings saved to your account.":"Ayarlar hesabınıza kaydedildi."};
+      if(settingsStatusMap[settingsStatus.textContent]) settingsStatus.textContent=settingsStatusMap[settingsStatus.textContent];
+      else if(lang==="en" && settingsStatus.textContent.startsWith("Ayarlar yüklenemedi: ")) settingsStatus.textContent=settingsStatus.textContent.replace("Ayarlar yüklenemedi: ","Settings could not be loaded: ");
+      else if(lang==="en" && settingsStatus.textContent.startsWith("Kaydetme başarısız: ")) settingsStatus.textContent=settingsStatus.textContent.replace("Kaydetme başarısız: ","Save failed: ");
+      else if(lang==="tr" && settingsStatus.textContent.startsWith("Settings could not be loaded: ")) settingsStatus.textContent=settingsStatus.textContent.replace("Settings could not be loaded: ","Ayarlar yüklenemedi: ");
+      else if(lang==="tr" && settingsStatus.textContent.startsWith("Save failed: ")) settingsStatus.textContent=settingsStatus.textContent.replace("Save failed: ","Kaydetme başarısız: ");
+    }
+    set("#settingsSave",d.save);
     const prime=$("#primeOverlay");
     if(prime) {
       set("#primeTitle",d.prime);
