@@ -2042,9 +2042,17 @@ async function prepareReferenceImage(file) {
   if (!file || !/^image\/(?:jpeg|png|webp)$/i.test(file.type)) {
     throw new Error("Yalnızca JPG, PNG veya WebP fotoğrafları ekleyebilirsiniz.");
   }
-  if (file.size > 12 * 1024 * 1024) throw new Error("Her fotoğraf en fazla 12 MB olabilir.");
+  const { isAdminOwner } = await import("./assets/admin-entitlements.mjs");
+  if (!isAdminOwner(currentUser) && file.size > 12 * 1024 * 1024) {
+    throw new Error("Her fotoğraf en fazla 12 MB olabilir.");
+  }
   const bitmap = await createImageBitmap(file);
   try {
+    // This is a decoded-pixel safety guard, not an account quota. Large source
+    // files are downscaled before transmission; the owner has no raw file-size cap.
+    if (!Number.isSafeInteger(bitmap.width * bitmap.height) || bitmap.width * bitmap.height > 50000000) {
+      throw new Error("Fotoğrafın çözünürlüğü tarayıcı güvenli işleme sınırını aşıyor.");
+    }
     const scale = Math.min(1, 480 / bitmap.width, 480 / bitmap.height);
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
