@@ -77,7 +77,7 @@ const env={
       assert.equal(model,"@cf/black-forest-labs/flux-1-schnell");
       assert.equal(input.steps,4);
     }
-    if(aiFails) throw new Error("mock provider failure");
+    if(aiFails) { const error = new Error("mock provider failure"); error.status = 503; error.code = "MODEL_UNAVAILABLE"; throw error; }
     return {image:"A".repeat(180)};
   }},
   INTEGRATION_RATE_LIMITER:{limit:async()=>({success:rateAllowed})}
@@ -109,6 +109,10 @@ try {
   const failed=await call({action:"image.generate",prompt:"A detailed watercolor forest"});
   assert.equal(failed.status,502,"provider failures must be surfaced");
   assert.match(failed.body.error,/kota hakkınız geri bırakıldı/i);
+  assert.equal(failed.body.code,"IMAGE_GENERATION_FAILED");
+  assert.match(failed.body.diagnosticId,/^[0-9a-f-]{36}$/i);
+  assert.equal(failed.body.providerStatus,503);
+  assert.equal(failed.body.providerCode,"MODEL_UNAVAILABLE");
   assert.equal([...db.rows.values()].filter(x=>x.status==="reserved"&&x.type==="image").length,0,
     "failed generation must release its reservation");
   aiFails=false;
