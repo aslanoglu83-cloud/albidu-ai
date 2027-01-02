@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+const html=read("../index.html"),manifest=JSON.parse(read("../manifest.webmanifest")),sw=read("../sw.js");
+assert.match(html,/<link rel="manifest" href="\.\/manifest.webmanifest">/);
+assert.match(html,/navigator\.serviceWorker\.register/);
+assert.equal(manifest.display,"standalone");assert.equal(manifest.scope,"./");assert.equal(manifest.start_url,"./");
+assert.equal(manifest.theme_color,"#071329");assert.ok(manifest.icons.some(icon=>icon.src==="./assets/albidu-logo.webp"));
+assert.match(sw,/request\.method!=="GET"/);assert.match(sw,/url\.origin!==self\.location\.origin/);
+assert.match(sw,/url\.search/);assert.match(sw,/api\|auth\|payments\|integrations/);
+assert.match(sw,/request\.mode==="navigate"/);assert.match(sw,/self\.clients\.claim/);assert.match(sw,/cache\.addAll\(SHELL\)/);
+console.log("PWA_INSTALLABILITY_PASSED: install manifest, scoped app-shell caching and no authenticated/API response caching.");
