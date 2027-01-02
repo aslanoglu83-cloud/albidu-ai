@@ -778,6 +778,18 @@ export default {
             has("SUPABASE_URL") && has("SUPABASE_SERVICE_ROLE_KEY");
           const supabaseReady = has("SUPABASE_URL") && has("SUPABASE_PUBLISHABLE_KEY") && has("SUPABASE_SERVICE_ROLE_KEY");
           const checks = [
+            check("admin_rights","Yönetici ayrıcalıkları","Admin privileges","ready",
+              "AlBiDu günlük kullanım kotası ve uygulama görsel hız sınırı yönetici hesabına uygulanmaz; dış sağlayıcı kotaları geçerlidir.",
+              "AlBiDu daily usage quota and app image rate limit do not apply to the admin; external provider quotas still apply."),
+            check("code_studio","Code Studio","Code Studio","ready",
+              "HTML, CSS ve JavaScript web uygulaması düzenleyicisi kullanılabilir.",
+              "HTML, CSS and JavaScript web app editor is available."),
+            check("ai_studio","AI Studio","AI Studio","ready",
+              "Özel asistan profilleri oluşturulabilir ve hesapta saklanabilir.",
+              "Custom assistant profiles can be created and stored in the account."),
+            check("data_studio","Data Studio","Data Studio","ready",
+              "CSV/JSON içe aktarma ve sütun, çizgi, pasta grafik araçları kullanılabilir.",
+              "CSV/JSON import and bar, line and pie chart tools are available."),
             check("ai","AI çalışma motoru","AI runtime",env.AI?"ready":"needs_configuration",
               env.AI?"Workers AI bağlantısı mevcut; sağlayıcı günlük kotası ayrıca uygulanır.":"Workers AI binding yapılandırılmamış.",
               env.AI?"Workers AI binding is present; provider daily allocation still applies.":"Workers AI binding is not configured."),
