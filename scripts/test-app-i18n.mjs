@@ -23,6 +23,7 @@ for (const [name, pattern] of [
   ["Prime checkout translations", /primeDescriptionLong:/],
   ["Prime one-time payment disclosure is localized", /primeRenewalNotice:/],
   ["Prime renewal disclosure is present in checkout", /id="primeRenewalNotice"/],
+  ["Prime privacy notice remains independently targetable", /id="primePrivacy"/],
   ["composer translations", /composerPlaceholder:/],
   ["safe text-node translation helper", /function setFirstTextWithin/],
   ["settings translation is scoped to direct settings rows", /\.settings-content > \.setting-row \.setting-copy strong/],
