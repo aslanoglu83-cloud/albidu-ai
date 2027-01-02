@@ -1976,8 +1976,9 @@ function renderAttachments() {
     preview.src = attachment.dataUrl;
     preview.alt = attachment.name;
     const label = document.createElement("span");
-    label.textContent = attachment.name;
-    label.title = attachment.name;
+    const referenceRoles = ["1. kişi · tam fotoğraf", "2. kişi · tam fotoğraf", "1. kişi · yüz yakın planı", "2. kişi · yüz yakın planı"];
+    label.textContent = referenceRoles[index] + " — " + attachment.name;
+    label.title = referenceRoles[index] + " — " + attachment.name;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "×";
@@ -2020,8 +2021,8 @@ async function readImageAttachments(fileList) {
   const selected = Array.from(fileList || []);
   let added = 0;
   for (const file of selected) {
-    if (pendingImageAttachments.length >= 2) {
-      setStatus("Bir görsel kompozisyonunda en fazla iki referans fotoğrafı kullanılabilir.");
+    if (pendingImageAttachments.length >= 4) {
+      setStatus("Bir görsel kompozisyonunda en fazla dört referans fotoğrafı kullanılabilir. Sıra: 1. kişi tam fotoğrafı, 2. kişi tam fotoğrafı, 1. kişi yüz yakın planı, 2. kişi yüz yakın planı.");
       break;
     }
     if (pendingImageAttachments.some(item => item.name === file.name && item.size === file.size)) continue;
@@ -2034,7 +2035,7 @@ async function readImageAttachments(fileList) {
     }
   }
   renderAttachments();
-  if (added) setStatus(added + " fotoğraf eklendi. Sahneyi tarif edip gönder; AlBiDu AI fotoğrafları referans alarak yeni bir görsel oluşturacak.");
+  if (added) setStatus(added + " fotoğraf eklendi. Sıra: 1) birinci kişinin tam fotoğrafı, 2) ikinci kişinin tam fotoğrafı, 3) birinci kişinin yüz yakın planı, 4) ikinci kişinin yüz yakın planı. Son iki fotoğraf isteğe bağlıdır.");
 }
 
 let pdfJsPromise = null;
