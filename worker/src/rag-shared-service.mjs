@@ -27,11 +27,12 @@ export async function registerSharedRagSource(db,{admin=false,sourceName,canonic
 
 export async function setSharedRagSourceEnabled(db,{admin=false,adminUserId=null,sourceId,enabled}={}){
  requireDb(db);requireAdmin(admin);
+ if(typeof adminUserId!=="string"||!adminUserId.trim()||adminUserId.length>128)throw new TypeError("Administrator identity is required for source review audit");
  if(typeof sourceId!=="string"||!/^[0-9a-f-]{36}$/i.test(sourceId)||typeof enabled!=="boolean")throw new TypeError("Valid source ID and enabled flag required");
  const row=await db.prepare("SELECT id FROM rag_source_registry WHERE id=? LIMIT 1").bind(sourceId).first();
  if(!row)return {updated:false};
  const now=new Date().toISOString();
- await db.prepare("UPDATE rag_source_registry SET enabled=?,reviewed_by=?,reviewed_at=?,updated_at=? WHERE id=?").bind(enabled?1:0,clean(adminUserId,128)||"verified-admin",now,now,sourceId).run();
+ await db.prepare("UPDATE rag_source_registry SET enabled=?,reviewed_by=?,reviewed_at=?,updated_at=? WHERE id=?").bind(enabled?1:0,clean(adminUserId,128),now,now,sourceId).run();
  return {updated:true,enabled};
 }
 
