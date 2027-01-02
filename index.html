@@ -2609,20 +2609,33 @@ async function sendMessage() {
       catch { throw new Error("Görsel servisi okunabilir yanıt vermedi."); }
       if (!isCurrentRequestSession()) return;
       if (!imageResponse.ok || !imageResult.success || !imageResult.image) {
+        const providerMessages = {
+          provider_quota_exhausted: "Görsel sağlayıcısının günlük ücretsiz kullanım sınırı doldu. Bu, AlBiDu hesabınızın kotası değildir.",
+          provider_capacity: "Görsel sağlayıcısı şu anda yoğun. Biraz sonra tekrar deneyin.",
+          provider_timeout: "Görsel sağlayıcısından zamanında yanıt alınamadı. Biraz sonra tekrar deneyin.",
+          model_not_found: "Görsel modeli sağlayıcı tarafında bulunamadı veya kullanılamıyor.",
+          provider_auth_or_billing: "Görsel sağlayıcısının hesap, yetki veya plan kısıtlaması isteği engelledi.",
+          request_too_large: "Görsel isteği sağlayıcının boyut sınırını aşıyor.",
+          invalid_model_request: "Görsel isteğinin biçimi veya parametreleri sağlayıcı tarafından kabul edilmedi.",
+          provider_rate_limited: "Görsel sağlayıcısı istek hızını sınırladı. Biraz sonra tekrar deneyin."
+        };
         const details = [
-          imageResult.error || "Görsel üretilemedi.",
+          providerMessages[imageResult.diagnosticClass] || imageResult.error || "Görsel üretilemedi.",
+          imageResult.quotaMode === "admin_unlimited" ? "Yönetici hesabında AlBiDu günlük görsel kotası uygulanmaz." :
+            imageResult.quotaRestored === true ? "AlBiDu görsel kotası iade edildi." :
+            imageResult.quotaRestored === false ? "AlBiDu görsel kotası iadesi doğrulanamadı." : "",
           imageResult.diagnosticId ? "Tanı kodu: " + imageResult.diagnosticId : "",
           imageResult.diagnosticClass ? "Hata sınıfı: " + imageResult.diagnosticClass : "",
           imageResult.providerStatus ? "Sağlayıcı HTTP: " + imageResult.providerStatus : "",
           imageResult.providerCode ? "Sağlayıcı kodu: " + imageResult.providerCode : "",
-          imageResult.code ? "İşlem kodu: " + imageResult.code : "",
-          imageResult.quotaRestored === true ? "Kota iadesi: doğrulandı." :
-            imageResult.quotaRestored === false ? "Kota iadesi: doğrulanamadı." : ""
+          imageResult.code ? "İşlem kodu: " + imageResult.code : ""
         ].filter(Boolean);
         throw new Error(details.join("\n"));
       }
-      answerBubble.textContent = "Görselin hazır. Günlük kullanım: " +
-        (imageResult.quota?.used ?? "?") + "/" + (imageResult.quota?.limit ?? "?");
+      answerBubble.textContent = imageResult.quota?.unlimited === true
+        ? "Görselin hazır. Yönetici hesabında AlBiDu günlük kotası uygulanmaz."
+        : "Görselin hazır. Günlük kullanım: " +
+          (imageResult.quota?.used ?? "?") + "/" + (imageResult.quota?.limit ?? "?");
       const image = document.createElement("img");
       image.alt = imagePrompt;
       image.src = "data:" + (imageResult.mimeType || "image/jpeg") + ";base64," + imageResult.image;

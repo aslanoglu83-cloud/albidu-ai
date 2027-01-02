@@ -123,7 +123,7 @@ try {
   aiFails=true;
   const failed=await call({action:"image.generate",prompt:"A detailed watercolor forest"});
   assert.equal(failed.status,502,"provider failures must be surfaced");
-  assert.match(failed.body.error,/kota hakkınız geri bırakıldı/i);
+  assert.match(failed.body.error,/AlBiDu görsel kotası iade edildi/i);
   assert.equal(failed.body.code,"IMAGE_GENERATION_FAILED");
   assert.match(failed.body.diagnosticId,/^[0-9a-f-]{36}$/i);
   assert.equal(failed.body.providerStatus,503);
@@ -243,7 +243,27 @@ try {
   assert.equal(unknownModel.body.diagnosticClass,"model_not_found");
   assert.equal(unknownModel.body.quotaRestored,true);
 
-  console.log("IMAGE_GENERATION_INTEGRATION_PASSED: auth, text generation, two/four-photo reference generation, Free quota 2, Prime quota 10, rollback, rate limit, validation");
+  // Administrators bypass the AlBiDu daily image quota entirely, including DB quota storage.
+  // Provider-level Workers AI limits and the per-minute abuse limiter remain active.
+  user.email = "admin@example.com";
+  user.app_metadata = {};
+  env.DB = null;
+  const adminImageOne = await call({action:"image.generate",prompt:"Admin unlimited image test one"});
+  const adminImageTwo = await call({action:"image.generate",prompt:"Admin unlimited image test two"});
+  assert.equal(adminImageOne.status,200,"admin image generation must not require the app quota database");
+  assert.equal(adminImageTwo.status,200,"admin must not be blocked by the Free/Prime daily app quota");
+  assert.equal(adminImageOne.body.quotaMode,"admin_unlimited");
+  assert.equal(adminImageOne.body.quota.unlimited,true);
+  assert.equal(adminImageTwo.body.quota.unlimited,true);
+  aiFails = true;
+  const adminProviderFailure = await call({action:"image.generate",prompt:"Admin provider failure classification"});
+  assert.equal(adminProviderFailure.status,502);
+  assert.equal(adminProviderFailure.body.quotaMode,"admin_unlimited");
+  assert.equal(adminProviderFailure.body.quotaRestored,null,"admin has no app quota reservation to refund");
+  assert.match(adminProviderFailure.body.error,/Yönetici hesabında AlBiDu günlük görsel kotası uygulanmadı/);
+  aiFails = false;
+
+  console.log("IMAGE_GENERATION_INTEGRATION_PASSED: auth, admin unlimited app quota, provider failures, two/four-photo reference generation, Free quota 2, Prime quota 10, rollback, rate limit, validation");
 } finally {
   globalThis.fetch=originalFetch;
 }

@@ -983,7 +983,7 @@ export default {
         if (!env.AI || typeof env.AI.run !== "function") {
           return json({ error: "Görsel üretim servisi şu anda yapılandırılmamış." }, 503);
         }
-        if (!env.DB || typeof env.DB.prepare !== "function") {
+        if (!isAdmin && (!env.DB || typeof env.DB.prepare !== "function")) {
           return json({ error: "Görsel kullanım kotası doğrulanamıyor; işlem güvenlik nedeniyle durduruldu." }, 503);
         }
         const imageLimiter = env.INTEGRATION_RATE_LIMITER;
@@ -992,24 +992,28 @@ export default {
         }
         const limited = await imageLimiter.limit({ key: "image-generate:" + authenticatedUser.id });
         if (limited?.success !== true) return json({ error: "Çok sık görsel isteği gönderildi. Lütfen bir dakika sonra tekrar deneyin." }, 429);
-        const imageLimit = isAdmin ? 10 : (hasPrimeEntitlement(authenticatedUser) ? 10 : 2);
-        let imageReservation;
-        try {
-          imageReservation = await reserveDailyUsage(env.DB, {
-            userId: authenticatedUser.id, usageType: "image", timeZone: "UTC", limit: imageLimit
-          });
-        } catch {
-          console.error("IMAGE_QUOTA_RESERVATION_ERROR");
-          return json({ error: "Görsel kotası şu anda doğrulanamıyor. Lütfen daha sonra tekrar deneyin." }, 503);
-        }
-        if (!imageReservation.allowed) {
-          return json({
-            error: "Günlük görsel üretim kotanız doldu.",
-            code: "IMAGE_QUOTA_REACHED",
-            used: imageReservation.used,
-            limit: imageReservation.limit,
-            date: imageReservation.date
-          }, 429);
+        // Yönetici hesabı AlBiDu uygulama kotasından muaftır. Sağlayıcının kendi
+        // Cloudflare Workers AI limitleri ve güvenlik/rate limitleri yine geçerlidir.
+        const imageLimit = hasPrimeEntitlement(authenticatedUser) ? 10 : 2;
+        let imageReservation = null;
+        if (!isAdmin) {
+          try {
+            imageReservation = await reserveDailyUsage(env.DB, {
+              userId: authenticatedUser.id, usageType: "image", timeZone: "UTC", limit: imageLimit
+            });
+          } catch {
+            console.error("IMAGE_QUOTA_RESERVATION_ERROR");
+            return json({ error: "Görsel kotası şu anda doğrulanamıyor. Lütfen daha sonra tekrar deneyin." }, 503);
+          }
+          if (!imageReservation.allowed) {
+            return json({
+              error: "Günlük görsel üretim kotanız doldu.",
+              code: "IMAGE_QUOTA_REACHED",
+              used: imageReservation.used,
+              limit: imageReservation.limit,
+              date: imageReservation.date
+            }, 429);
+          }
         }
         try {
           let generated;
@@ -1041,25 +1045,32 @@ export default {
               generated.image.length < 100 || !/^[A-Za-z0-9+/]+={0,2}$/.test(generated.image)) {
             throw new Error("IMAGE_OUTPUT_INVALID");
           }
-          await commitDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id });
+          if (imageReservation) {
+            await commitDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id });
+          }
           return json({
             success: true,
             mimeType: "image/jpeg",
             image: generated.image,
-            quota: { used: imageReservation.used, limit: imageReservation.limit, remaining: Math.max(0, imageReservation.limit - imageReservation.used) }
+            quota: isAdmin
+              ? { unlimited: true, used: null, limit: null, remaining: null, label: "Yönetici — AlBiDu günlük kotası uygulanmaz" }
+              : { used: imageReservation.used, limit: imageReservation.limit, remaining: Math.max(0, imageReservation.limit - imageReservation.used) },
+            quotaMode: isAdmin ? "admin_unlimited" : "daily"
           });
         } catch (error) {
-          let quotaReservationReleased = false;
-          try {
-            quotaReservationReleased = await releaseDailyUsage(env.DB, {
-              id: imageReservation.id,
-              userId: authenticatedUser.id
-            }) === true;
-          } catch {
-            console.error("IMAGE_QUOTA_RELEASE_ERROR");
-          }
           const providerError = error && typeof error === "object" ? error : {};
           const providerInfo = getImageProviderErrorInfo(providerError);
+          let quotaReservationReleased = isAdmin ? null : false;
+          if (imageReservation) {
+            try {
+              quotaReservationReleased = await releaseDailyUsage(env.DB, {
+                id: imageReservation.id,
+                userId: authenticatedUser.id
+              }) === true;
+            } catch {
+              console.error("IMAGE_QUOTA_RELEASE_ERROR");
+            }
+          }
           const diagnosticId = crypto.randomUUID();
           const failureKind = providerInfo.failureClass === "invalid_model_output"
             ? "INVALID_MODEL_OUTPUT" : "PROVIDER_OR_RUNTIME_FAILURE";
@@ -1070,16 +1081,32 @@ export default {
             referenceCount: referenceImages.length,
             quotaReservationReleased
           }));
+          const providerMessages = {
+            provider_quota_exhausted: "Görsel sağlayıcısının günlük ücretsiz kullanım sınırı doldu. Bu, AlBiDu hesabınızın kotası değildir.",
+            provider_capacity: "Görsel sağlayıcısı şu anda yoğun. Biraz sonra tekrar deneyin.",
+            provider_timeout: "Görsel sağlayıcısından zamanında yanıt alınamadı. Biraz sonra tekrar deneyin.",
+            model_not_found: "Görsel modeli sağlayıcı tarafında bulunamadı veya kullanılamıyor. Yapılandırmanın incelenmesi gerekiyor.",
+            provider_auth_or_billing: "Görsel sağlayıcısının hesap, yetki veya plan kısıtlaması isteği engelledi.",
+            request_too_large: "Görsel isteği sağlayıcının boyut sınırını aşıyor.",
+            invalid_model_request: "Görsel isteğinin biçimi veya parametreleri sağlayıcı tarafından kabul edilmedi.",
+            provider_rate_limited: "Görsel sağlayıcısı istek hızını sınırladı. Biraz sonra tekrar deneyin."
+          };
+          const explanation = providerMessages[providerInfo.failureClass] ||
+            "Görsel üretimi sağlayıcı veya sistem kaynaklı bir nedenle tamamlanamadı.";
+          const quotaExplanation = isAdmin
+            ? " Yönetici hesabında AlBiDu günlük görsel kotası uygulanmadı."
+            : quotaReservationReleased
+              ? " AlBiDu görsel kotası iade edildi."
+              : " AlBiDu görsel kotası iadesi doğrulanamadı.";
           return json({
-            error: quotaReservationReleased
-              ? "Görsel üretimi tamamlanamadı. Kota hakkınız geri bırakıldı. Destek için tanı kodunu paylaşın: " + diagnosticId
-              : "Görsel üretimi tamamlanamadı. Kota iadesi doğrulanamadı; tekrar denemeden önce destekle iletişime geçin. Tanı kodu: " + diagnosticId,
+            error: explanation + quotaExplanation + " Tanı kodu: " + diagnosticId,
             code: "IMAGE_GENERATION_FAILED",
             diagnosticId,
             providerStatus: providerInfo.status,
             providerCode: providerInfo.code || null,
             diagnosticClass: providerInfo.failureClass,
-            quotaRestored: quotaReservationReleased
+            quotaRestored: quotaReservationReleased,
+            quotaMode: isAdmin ? "admin_unlimited" : "daily"
           }, 502);
         }
       }
