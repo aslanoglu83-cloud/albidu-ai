@@ -60,17 +60,17 @@ const env={
       assert.match(form.get("prompt"), /Do not beautify, de-age, stylize/i);
       assert.match(form.get("prompt"), /Create this requested scene/i);
       if (imageKeys.length === 2) {
+        assert.match(form.get("prompt"), /Image 0 is person 1.s full\/context reference/);
+        assert.match(form.get("prompt"), /Image 1 is person 2.s full\/context reference/);
+      } else if (imageKeys.length === 3) {
+        assert.match(form.get("prompt"), /Image 0 is the authoritative close-up facial identity reference for person 1/);
         assert.match(form.get("prompt"), /Image 1 is person 1.s full\/context reference/);
         assert.match(form.get("prompt"), /Image 2 is person 2.s full\/context reference/);
-      } else if (imageKeys.length === 3) {
-        assert.match(form.get("prompt"), /Image 1 is the authoritative close-up facial identity reference for person 1/);
+      } else {
+        assert.match(form.get("prompt"), /Image 0 is the authoritative close-up facial identity reference for person 1/);
+        assert.match(form.get("prompt"), /Image 1 is the authoritative close-up facial identity reference for person 2/);
         assert.match(form.get("prompt"), /Image 2 is person 1.s full\/context reference/);
         assert.match(form.get("prompt"), /Image 3 is person 2.s full\/context reference/);
-      } else {
-        assert.match(form.get("prompt"), /Image 1 is the authoritative close-up facial identity reference for person 1/);
-        assert.match(form.get("prompt"), /Image 2 is the authoritative close-up facial identity reference for person 2/);
-        assert.match(form.get("prompt"), /Image 3 is person 1.s full\/context reference/);
-        assert.match(form.get("prompt"), /Image 4 is person 2.s full\/context reference/);
       }
       for (const key of imageKeys) assert.equal(form.get(key)?.type,"image/jpeg");
     } else {
