@@ -1,0 +1,24 @@
+{
+  "name": "AlBiDu AI — Bilgiye Açılan Akıllı Kapı",
+  "short_name": "AlBiDu AI",
+  "description": "Bilgiye açılan akıllı kapı.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#071329",
+  "theme_color": "#071329",
+  "icons": [
+    {
+      "src": "./assets/albidu-logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ]
+}
