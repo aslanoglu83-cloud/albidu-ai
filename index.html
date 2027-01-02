@@ -1399,7 +1399,7 @@ function exportCvPdf(data) {
 }
 
 function addRagFeedbackActions(bubble, answer) {
-  if (!bubble || !currentUser || !/\\[KB\\s+\\d+\\]/i.test(String(answer||"")) || bubble.querySelector(".rag-feedback")) return;
+  if (!bubble || !currentUser || !/\[KB\s+\d+\]/i.test(String(answer||"")) || bubble.querySelector(".rag-feedback")) return;
   const panel=document.createElement("div");
   panel.className="rag-feedback";
   const answerId=crypto.randomUUID();
