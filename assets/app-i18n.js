@@ -29,7 +29,8 @@
       aboutPlaceholder:"Hakkımda...", memory:"Bellek", memoryDescription:"Tercihlerin hesap ayarlarında saklanır.",
       agentToolsHeading:"AI ajanı araç izinleri",agentToolsHelp:"Yalnızca salt okunur araçlar açılır. Asistan, seçtiğin bağlı hesaplardan yalnızca isteğinle ilgili bilgileri okuyabilir.",
       agentGithub:"GitHub depo ve iş akışı bilgilerini oku",agentGoogle:"Google Workspace e-posta, Drive ve takvimini oku",
-      agentSlack:"Slack kanal ve mesajlarını oku",agentPubmed:"PubMed bilimsel literatüründe ara",
+      agentSlack:"Slack kanal ve mesajlarını oku",agentPubmed:"PubMed bilimsel literatüründe ara",agentWorkspace:"AlBiDu projelerimi, kodlarımı ve kitaplığımı oku",
+      aiStudioDescription:"Özel asistan profilleri oluştur. Bağlı hesapların ve AlBiDu çalışma alanının salt okunur araçlarını Ayarlar > AI ajanı araç izinleri bölümünden etkinleştir.",
       accountEmail:"Hesap e-postası", phoneVerification:"Telefon numarası doğrulama",
       phoneHelp:"Telefonunuzu doğrulayarak şifre kurtarma sırasında SMS kullanabilirsiniz. Numara yalnızca SMS kodu doğrulandıktan sonra kurtarma yöntemi olarak kabul edilir.",
       registeredPhoneSetting:"Kayıtlı telefon", notVerified:"Henüz doğrulanmadı", mobileTurkey:"Cep telefonu (Türkiye)",
@@ -73,7 +74,8 @@
       aboutPlaceholder:"About me...", memory:"Memory", memoryDescription:"Your preferences are stored in account settings.",
       agentToolsHeading:"AI agent tool permissions",agentToolsHelp:"Only read-only tools are enabled. The assistant can read relevant information only from the connected accounts you select.",
       agentGithub:"Read GitHub repository and workflow information",agentGoogle:"Read Google Workspace email, Drive and calendar",
-      agentSlack:"Read Slack channels and messages",agentPubmed:"Search scientific literature in PubMed",
+      agentSlack:"Read Slack channels and messages",agentPubmed:"Search scientific literature in PubMed",agentWorkspace:"Read my AlBiDu projects, code and library",
+      aiStudioDescription:"Create custom assistant profiles. Enable read-only tools for connected accounts and your AlBiDu workspace under Settings > AI agent tool permissions.",
       accountEmail:"Account email", phoneVerification:"Phone number verification",
       phoneHelp:"Verify your phone to use SMS during password recovery. A number is accepted as a recovery method only after its SMS code is verified.",
       registeredPhoneSetting:"Registered phone", notVerified:"Not verified yet", mobileTurkey:"Mobile phone (Türkiye)",
@@ -212,7 +214,7 @@
     const instructions=$("#settingInstructions"); if(instructions) instructions.placeholder=d.instructionsPlaceholder;
     const about=$("#settingAbout"); if(about) about.placeholder=d.aboutPlaceholder;
     set("#agentToolsHeading",d.agentToolsHeading); set("#agentToolsHelp",d.agentToolsHelp);
-    const agentToolLabels=[d.agentGithub,d.agentGoogle,d.agentSlack,d.agentPubmed];
+    const agentToolLabels=[d.agentGithub,d.agentGoogle,d.agentSlack,d.agentPubmed,d.agentWorkspace];
     document.querySelectorAll(".agent-tool-permissions label").forEach((node,index)=>{const input=node.querySelector("input");if(input&&agentToolLabels[index]){node.textContent="";node.append(input,document.createTextNode(" "+agentToolLabels[index]));}});
     set("#accountPhoneHeading",d.phoneVerification);
     setFirstText(".account-phone-panel > .auth-help",d.phoneHelp);
