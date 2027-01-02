@@ -16,5 +16,9 @@ assert.match(html, /validateNewPassword\(password\)/, "New passwords must use th
 assert.match(html, /id="authCaptcha"/, "Recovery must retain the shared CAPTCHA widget");
 assert.match(html, /recoveryBackBtn/, "Recovery view must provide a return path");
 
+assert.match(html, /Unable to get SMS provider/, "SMS provider failures must be recognized");
+assert.match(html, /SMS sağlayıcısı Supabase projesinde yapılandırılmamış/, "Missing SMS provider must show actionable Turkish guidance");
+assert.match(html, /e-posta ile şifre kurtarmayı kullanabilirsiniz/, "Email recovery must be offered as fallback when SMS is unavailable");
+
 console.log("Password recovery regression tests passed.");
 console.log("Covered: recovery UI, email reset link, phone OTP, account-creation prevention, password policy, callback and CAPTCHA.");
