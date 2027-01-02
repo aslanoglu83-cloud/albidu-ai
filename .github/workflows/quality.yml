@@ -29,6 +29,10 @@ jobs:
 
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
+      - name: Test core interface localization
+        run: |
+          node --check assets/app-i18n.js
+          node scripts/test-app-i18n.mjs
       - name: Test public publisher content and SEO
         run: node scripts/test-public-publisher-site.mjs
       - name: Test privacy consent manager and EU locales
