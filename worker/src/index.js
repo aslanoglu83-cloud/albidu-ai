@@ -29,6 +29,30 @@ const MAX_MEMORY_LENGTH = 3000;
 const MAX_PERSISTENT_MEMORIES = 50;
 const MAX_MEMORY_VALUE = 500;
 
+async function runImageInferenceWithRetry(infer, options = {}) {
+  const attempts = Math.max(1, Math.min(2, Number(options.attempts) || 2));
+  const delayMs = Math.max(0, Math.min(1000, Number(options.delayMs) || 500));
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await infer();
+    } catch (error) {
+      lastError = error;
+      const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+      const code = String(error?.code ?? error?.error?.code ?? error?.cause?.code ?? "");
+      const message = String(error?.message || "");
+      const retryableStatus = status === 408 || status === 425 || status === 429 ||
+        (Number.isInteger(status) && status >= 500 && status <= 504);
+      const retryableCode = code === "MODEL_UNAVAILABLE" || code === "SERVICE_UNAVAILABLE" ||
+        code === "CAPACITY_EXCEEDED";
+      const retryableMessage = /temporar|service unavailable|capacity|overload|fetch failed|network error/i.test(message);
+      if (!(retryableStatus || retryableCode || retryableMessage) || attempt + 1 >= attempts) break;
+      await new Promise(resolve => setTimeout(resolve, delayMs * (attempt + 1)));
+    }
+  }
+  throw lastError || new Error("Image inference failed.");
+}
+
 export default {
   async fetch(request, env, ctx) {
     const requestUrl = new URL(request.url);
@@ -917,25 +941,28 @@ export default {
         try {
           let generated;
           if (referenceImages.length) {
-            const form = new FormData();
-            form.append("prompt", buildImageReferencePrompt(imagePrompt, referenceImages.length));
-            form.append("width", "1024");
-            form.append("height", "1024");
-            orderImageReferences(referenceImages).forEach((bytes, index) => {
-              form.append("input_image_" + index, new Blob([bytes], {type:"image/jpeg"}), "reference-" + index + ".jpg");
-            });
-            const formResponse = new Response(form);
-            generated = await runAIWithRetry(env.AI, "@cf/black-forest-labs/flux-2-klein-9b", {
-              multipart: {
-                body: formResponse.body,
-                contentType: formResponse.headers.get("content-type")
-              }
+            generated = await runImageInferenceWithRetry(async () => {
+              // Multipart streams are one-shot. Rebuild the form on every attempt.
+              const form = new FormData();
+              form.append("prompt", buildImageReferencePrompt(imagePrompt, referenceImages.length));
+              form.append("width", "1024");
+              form.append("height", "1024");
+              orderImageReferences(referenceImages).forEach((bytes, index) => {
+                form.append("input_image_" + index, new Blob([bytes], {type:"image/jpeg"}), "reference-" + index + ".jpg");
+              });
+              const formResponse = new Response(form);
+              return env.AI.run("@cf/black-forest-labs/flux-2-klein-9b", {
+                multipart: {
+                  body: formResponse.body,
+                  contentType: formResponse.headers.get("content-type")
+                }
+              });
             }, { attempts: 2, delayMs: 500 });
           } else {
-            generated = await runAIWithRetry(env.AI, "@cf/black-forest-labs/flux-1-schnell", {
+            generated = await runImageInferenceWithRetry(() => env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
               prompt: imagePrompt,
               steps: 4
-            }, { attempts: 2, delayMs: 500 });
+            }), { attempts: 2, delayMs: 500 });
           }
           if (!generated || typeof generated.image !== "string" ||
               generated.image.length < 100 || !/^[A-Za-z0-9+/]+={0,2}$/.test(generated.image)) {
