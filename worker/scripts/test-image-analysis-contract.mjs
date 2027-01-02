@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import worker from "../src/index.js";
+
+const notices = readFileSync(new URL("../../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
+assert.match(notices,/Gemma 4 26B A4B Instruct/);
+assert.match(notices,/Apache License 2.0/);
+assert.match(notices,/IMAGE_ANALYSIS_ENABLED=true/);
 
 const originalFetch = globalThis.fetch;
 const adminId = "11111111-1111-4111-8111-111111111111";
