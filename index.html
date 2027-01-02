@@ -272,6 +272,7 @@ button{cursor:pointer;color:inherit}
 .attachment-chip{display:flex;align-items:center;gap:7px;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:11px;color:var(--text)}
 .attachment-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
 .attachment-chip button{border:0;background:transparent;color:var(--muted);font-size:15px;padding:0 2px}
+.attachment-image-thumb{width:42px;height:42px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
 .input-row{display:flex;align-items:flex-end;gap:8px}
 .composer textarea{
   display:block;flex:1;min-width:0;resize:none;
@@ -801,6 +802,7 @@ let currentMessages = [];
 let activeConversationId = null;
 let isSending = false;
 let pendingAttachments = [];
+let pendingImageAttachments = [];
 let saveQueue = Promise.resolve();
 let conversationSaveTimer = null;
 let conversationCloudSaveError = null;
@@ -1946,7 +1948,7 @@ async function readAssistantResponse(response, onText) {
 function renderAttachments() {
   const box = $("attachmentList");
   box.innerHTML = "";
-  box.classList.toggle("hidden", pendingAttachments.length === 0);
+  box.classList.toggle("hidden", pendingAttachments.length + pendingImageAttachments.length === 0);
   pendingAttachments.forEach((attachment, index) => {
     const chip = document.createElement("div");
     chip.className = "attachment-chip";
@@ -1965,6 +1967,73 @@ function renderAttachments() {
     chip.append(label, remove);
     box.appendChild(chip);
   });
+  pendingImageAttachments.forEach((attachment, index) => {
+    const chip = document.createElement("div");
+    chip.className = "attachment-chip";
+    const preview = document.createElement("img");
+    preview.className = "attachment-image-thumb";
+    preview.src = attachment.dataUrl;
+    preview.alt = attachment.name;
+    const label = document.createElement("span");
+    label.textContent = attachment.name;
+    label.title = attachment.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", attachment.name + " fotoğrafını kaldır");
+    remove.addEventListener("click", () => {
+      pendingImageAttachments.splice(index, 1);
+      renderAttachments();
+      setStatus("Fotoğraf kaldırıldı.");
+    });
+    chip.append(preview, label, remove);
+    box.appendChild(chip);
+  });
+}
+
+async function prepareReferenceImage(file) {
+  if (!file || !/^image\/(?:jpeg|png|webp)$/i.test(file.type)) {
+    throw new Error("Yalnızca JPG, PNG veya WebP fotoğrafları ekleyebilirsiniz.");
+  }
+  if (file.size > 12 * 1024 * 1024) throw new Error("Her fotoğraf en fazla 12 MB olabilir.");
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 480 / bitmap.width, 480 / bitmap.height);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", {alpha:false});
+    if (!context) throw new Error("Fotoğraf hazırlama alanı oluşturulamadı.");
+    context.drawImage(bitmap, 0, 0, width, height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+    if (dataUrl.length > 850000) throw new Error("Fotoğraf güvenli aktarım sınırını aşıyor.");
+    return {name:file.name,size:file.size,dataUrl,width,height};
+  } finally {
+    bitmap.close?.();
+  }
+}
+
+async function readImageAttachments(fileList) {
+  const selected = Array.from(fileList || []);
+  let added = 0;
+  for (const file of selected) {
+    if (pendingImageAttachments.length >= 2) {
+      setStatus("Bir görsel kompozisyonunda en fazla iki referans fotoğrafı kullanılabilir.");
+      break;
+    }
+    if (pendingImageAttachments.some(item => item.name === file.name && item.size === file.size)) continue;
+    try {
+      const prepared = await prepareReferenceImage(file);
+      pendingImageAttachments.push(prepared);
+      added++;
+    } catch (error) {
+      setStatus(file.name + ": " + (error.message || "Fotoğraf okunamadı."));
+    }
+  }
+  renderAttachments();
+  if (added) setStatus(added + " fotoğraf eklendi. Sahneyi tarif edip gönder; AlBiDu AI fotoğrafları referans alarak yeni bir görsel oluşturacak.");
 }
 
 let pdfJsPromise = null;
@@ -2332,10 +2401,15 @@ async function readTextAttachments(fileList) {
 async function sendMessage() {
   const input = $("prompt");
   const prompt = input.value.trim();
-  if ((!prompt && !pendingAttachments.length) || isSending) return;
+  if ((!prompt && !pendingAttachments.length && !pendingImageAttachments.length) || isSending) return;
+  if (pendingImageAttachments.length && !prompt) {
+    setStatus("Fotoğraflarla yeni bir görsel oluşturmak için istediğiniz sahneyi açıklayın.");
+    input.focus();
+    return;
+  }
 
   const isPdfExportCommand = /(?:pdf.*(?:dışa aktar|indir|kaydet|oluştur)|(?:dışa aktar|indir|kaydet|oluştur).*pdf)/i.test(prompt);
-  if (isPdfExportCommand && !pendingAttachments.length) {
+  if (isPdfExportCommand && !pendingAttachments.length && !pendingImageAttachments.length) {
     const latestAssistant = [...currentMessages].reverse().find(item =>
       item.role === "assistant" &&
       typeof item.content === "string" &&
@@ -2374,7 +2448,7 @@ async function sendMessage() {
   }
 
   const previousHistory = currentMessages.slice(-20);
-  const attachmentNames = pendingAttachments.map(item => item.name);
+  const attachmentNames = [...pendingAttachments.map(item => item.name), ...pendingImageAttachments.map(item => item.name)];
   const attachmentContext = pendingAttachments.length
     ? "\n\nEKLENEN DOSYALAR:\n" + pendingAttachments.map((item, index) =>
         "[DOSYA " + (index + 1) + ": " + item.name + "]\n" +
@@ -2390,7 +2464,8 @@ async function sendMessage() {
   window.albiduPendingCodeTask = false;
   let sourceContext = null;
   const displayPrompt = (prompt || "Eklenen dosyaları incele.") +
-    (attachmentNames.length ? "\n\n📎 " + attachmentNames.join(", ") : "");
+    (pendingAttachments.length ? "\n\n📎 " + pendingAttachments.map(item => item.name).join(", ") : "") +
+    (pendingImageAttachments.length ? "\n\n🖼️ Referans fotoğrafları: " + pendingImageAttachments.map(item => item.name).join(", ") : "");
   const personalContext = [
     userSettings.instructions
       ? "Kullanıcının asistan talimatları (her zaman uygulanır):\n" + userSettings.instructions
@@ -2445,7 +2520,7 @@ async function sendMessage() {
 
     const isTaskIntent = /\b(?:hatırlat|hatırlatma|hatırlatıcı|unutma|görev(?: oluştur| ekle| planla)|görev\s+listem(?:e)?|yapılacaklar(?:\s+listem(?:e)?)?|iş\s+listem(?:e)?)\b/i.test(prompt);
 
-    if (isTaskIntent && !pendingAttachments.length) {
+    if (isTaskIntent && !pendingAttachments.length && !pendingImageAttachments.length) {
       const taskResponse = await fetch(API_URL, {
         method:"POST",
         headers:{
@@ -2512,7 +2587,7 @@ async function sendMessage() {
       return;
     }
 
-    const imageRequest = /^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i.test(prompt);
+    const imageRequest = pendingImageAttachments.length > 0 || /^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i.test(prompt);
     if (imageRequest) {
       const imagePrompt = prompt.replace(/^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i, "").trim();
       if (imagePrompt.length < 8) throw new Error("Nasıl bir görsel istediğinizi en az birkaç kelimeyle açıklayın.");
@@ -2520,7 +2595,7 @@ async function sendMessage() {
       const imageResponse = await fetch(API_URL, {
         method:"POST",
         headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
-        body:JSON.stringify({action:"image.generate",prompt:imagePrompt})
+        body:JSON.stringify({action:"image.generate",prompt:imagePrompt,referenceImages:pendingImageAttachments.map(item=>item.dataUrl)})
       });
       let imageResult = {};
       try { imageResult = await imageResponse.json(); }
@@ -2543,6 +2618,7 @@ async function sendMessage() {
       if (!isCurrentRequestSession()) return;
       setStatus("Görsel oluşturuldu. Kalıcı görsel kitaplığı ve fotoğraf düzenleme sonraki aşamada eklenecek.");
       pendingAttachments = [];
+      pendingImageAttachments = [];
       renderAttachments();
       return;
     }
@@ -2587,6 +2663,7 @@ async function sendMessage() {
     if (lastMessage?.role === "assistant") lastMessage.content = answer;
     addAssistantExportAction(answerBubble, answer);
     pendingAttachments = [];
+    pendingImageAttachments = [];
     renderAttachments();
     await saveConversation();
     if (!isCurrentRequestSession()) return;
@@ -3620,7 +3697,7 @@ document.querySelectorAll("[data-action]").forEach(button => {
   $(id).addEventListener("change", event => {
     const files = Array.from(event.target.files || []);
     if (files.length) {
-      setStatus("Görsel seçildi. Görsel analizi henüz etkinleştirilmedi; şu anda metin belgeleri destekleniyor.");
+      await readImageAttachments(files);
     }
     event.target.value = "";
   });
