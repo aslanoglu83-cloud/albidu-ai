@@ -65,9 +65,10 @@ async function runImageInferenceWithRetry(infer, options = {}) {
       return await infer();
     } catch (error) {
       lastError = error;
-      const status = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
-      const code = String(error?.code ?? error?.error?.code ?? error?.cause?.code ?? "");
-      const message = String(error?.message || "");
+      const providerInfo = getImageProviderErrorInfo(error);
+      const status = providerInfo.status;
+      const code = providerInfo.code;
+      const message = String(error?.message || error?.error?.message || error?.errors?.[0]?.message || "");
       const retryableStatus = status === 408 || status === 425 || status === 429 ||
         (Number.isInteger(status) && status >= 500 && status <= 504);
       const retryableCode = code === "MODEL_UNAVAILABLE" || code === "SERVICE_UNAVAILABLE" ||
