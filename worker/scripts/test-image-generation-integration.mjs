@@ -60,12 +60,12 @@ const env={
       assert.match(form.get("prompt"), /preserve facial identity/i);
       assert.match(form.get("prompt"), /SCENE REQUEST:/i);
       if (imageKeys.length === 2) {
-        assert.match(form.get("prompt"), /input_image_0 is person 1.s full\/context reference/);
-        assert.match(form.get("prompt"), /input_image_1 is person 2.s full\/context reference/);
+        assert.match(form.get("prompt"), /Image 1 is person 1.s full\/context reference/);
+        assert.match(form.get("prompt"), /Image 2 is person 2.s full\/context reference/);
       } else {
-        assert.match(form.get("prompt"), /input_image_2 is a face close-up of person 1/);
+        assert.match(form.get("prompt"), /Image 3 is a close-up of person 1.s face/);
         if (imageKeys.length === 4) {
-          assert.match(form.get("prompt"), /input_image_3 is a face close-up of person 2/);
+          assert.match(form.get("prompt"), /Image 4 is a close-up of person 2.s face/);
         }
       }
       for (const key of imageKeys) assert.equal(form.get(key)?.type,"image/jpeg");
