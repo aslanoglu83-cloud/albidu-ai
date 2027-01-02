@@ -1734,7 +1734,7 @@ async function runPasswordRecovery(action){
   const b=action==="send"?$("recoverySendBtn"):$("recoveryVerifyBtn");const label=b.textContent;
   b.disabled=true;b.textContent="İşleniyor…";setAuthMessage("");
   try{if(action==="send")await sendPasswordRecovery();else await verifyPasswordRecovery();}
-  catch(e){console.error("PASSWORD_RECOVERY_ERROR",e);setAuthMessage(e.message||"Şifre kurtarma tamamlanamadı.");}
+  catch(e){console.error("PASSWORD_RECOVERY_ERROR",e);const phoneRecovery=recoveryMethod()==="phone"||recoveryMode==="phone-verify";setAuthMessage(phoneRecovery?getPhoneVerificationErrorMessage(e):(e.message||"Şifre kurtarma tamamlanamadı."));}
   finally{resetAuthCaptcha();if(!b.classList.contains("hidden")){b.disabled=false;if(b.textContent==="İşleniyor…")b.textContent=label;}}
 }
 
