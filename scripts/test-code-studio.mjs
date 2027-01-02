@@ -6,7 +6,7 @@ const worker = await readFile(new URL("../worker/src/index.js", import.meta.url)
 
 for (const id of [
   "codeStudioHtml", "codeStudioCss", "codeStudioJs",
-  "codeStudioPreview", "codeStudioPreviewFrame",
+  "codeStudioPreview", "codeStudioPreviewFrame", "codeStudioPublish", "codeStudioVersions", "codeStudioUnpublish", "codeStudioPublicLink",
   "codeStudioSave", "codeStudioDownload", "codeStudioAI", "codeStudioTemplate", "codeStudioLoadTemplate"
 ]) assert.match(html, new RegExp('id="' + id + '"'));
 
@@ -31,7 +31,11 @@ for (const name of ["landing","todo","calculator","dashboard"]) {
   assert.ok(!templates[name].js.includes("http://") && !templates[name].js.includes("https://"),name+" template must not require external network resources");
 }
 for (const template of ["landing","todo","calculator","dashboard"]) assert.ok(html.includes('"'+template+'":{'),template+" template must be present");
-assert.match(html, /Projeler hesabınıza bulutta kaydedilir; canlı web yayını ve özel sunucu çalıştırma henüz etkin değildir/);
+assert.match(html, /code\.publish\.create/);
+assert.match(html, /code\.publish\.versions/);
+assert.match(html, /code\.publish\.restore/);
+assert.match(html, /code\.publish\.remove/);
+assert.match(html, /CSP sandbox/);
 
 assert.match(worker, /const isCodeTask = requestedTaskType === "code"/);
 assert.doesNotMatch(worker, /if \(isCodeTask && !hasPrime\)/);

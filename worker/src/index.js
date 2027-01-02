@@ -7,6 +7,7 @@ import { runAIWithRetry, runAIWithResearchFallback } from "./ai-runtime.mjs";
 import { classifyAIWorkerError, getAIUserFacingFailureMessage } from "./ai-error-diagnostics.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { listWorkspaceItems, saveWorkspaceItem, deleteWorkspaceItem } from "./workspace-store.mjs";
+import { publishSite, unpublishSite, listPublishedSites, getPublishedSiteBySlug, listPublishedSiteVersions, restorePublishedSiteVersion } from "./published-sites.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
@@ -630,6 +631,22 @@ export default {
       }, ready ? 200 : 503);
     }
 
+    const publicSiteMatch = requestUrl.pathname.match(/^\/p\/([a-f0-9]{24})$/i);
+    if (publicSiteMatch) {
+      if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed",{status:405,headers:{"Allow":"GET, HEAD","Cache-Control":"no-store"}});
+      if (!env.DB || typeof env.DB.prepare!=="function" || typeof env.DB.batch!=="function") return new Response("Publishing service unavailable",{status:503,headers:{"Cache-Control":"no-store"}});
+      try {
+        const site=await getPublishedSiteBySlug(env.DB,publicSiteMatch[1].toLowerCase());
+        if(!site)return new Response("Published site not found",{status:404,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+        const safeCss=String(site.css||"").replace(/<\/style/gi,"<\\/style");
+        const safeJs=String(site.js||"").replace(/<\/script/gi,"<\\/script");
+        const safeTitle=String(site.title||"AlBiDu published site").replace(/[&<>"]/g,"");
+        const documentText='<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeTitle+'</title><style>'+safeCss+'</style></head><body>'+site.html+'<script>'+safeJs+'</script></body></html>';
+        const headers={"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Content-Security-Policy":"sandbox allow-scripts; default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"};
+        return new Response(request.method==="HEAD"?null:documentText,{status:200,headers});
+      }catch(error){console.error("PUBLISHED_SITE_READ_ERROR",safeText(error?.message||"unknown",120));return new Response("Publishing service unavailable",{status:503,headers:{"Cache-Control":"no-store"}});}
+    }
+
     if (requestUrl.pathname === "/payments/iyzico/webhook") {
       if (request.method !== "POST") return new Response(null, { status: 405 });
       return handleIyzicoWebhook(request, env);
@@ -901,6 +918,24 @@ export default {
           cors,
           isAdmin
         });
+      }
+
+      const codeAction=safeText(body.action,60);
+      if(codeAction.startsWith("code.publish.")){
+        if(!env.DB||typeof env.DB.prepare!=="function"||typeof env.DB.batch!=="function")return json({error:"Yayınlama veritabanı kullanılamıyor.",code:"PUBLISH_DB_UNAVAILABLE"},503);
+        if(!isAdmin){const limiter=env.CHAT_RATE_LIMITER;if(!limiter||typeof limiter.limit!=="function")return json({error:"Yayınlama güvenlik sınırı yapılandırılmamış.",code:"PUBLISH_RATE_LIMITER_UNAVAILABLE"},503);const limited=await limiter.limit({key:"code-publish:"+authenticatedUser.id});if(limited?.success!==true)return json({error:"Çok sık yayın isteği gönderildi. Bir dakika sonra tekrar deneyin.",code:"PUBLISH_RATE_LIMITED"},429);}
+        try{
+          if(codeAction==="code.publish.create"){
+            const project={projectId:safeText(body.projectId,50),title:typeof body.title==="string"?body.title:"",html:typeof body.html==="string"?body.html:"",css:typeof body.css==="string"?body.css:"",js:typeof body.js==="string"?body.js:""};
+            const site=await publishSite(env.DB,{userId:authenticatedUser.id,project});
+            return json({success:true,site:{...site,publicUrl:requestUrl.origin+"/p/"+site.slug}});
+          }
+          if(codeAction==="code.publish.remove"){const unpublished=await unpublishSite(env.DB,{userId:authenticatedUser.id,projectId:safeText(body.projectId,50)});return json({success:true,unpublished});}
+          if(codeAction==="code.publish.list"){const sites=await listPublishedSites(env.DB,{userId:authenticatedUser.id});return json({success:true,sites:sites.map(site=>({...site,publicUrl:requestUrl.origin+"/p/"+site.slug}))});}
+          if(codeAction==="code.publish.versions"){const versions=await listPublishedSiteVersions(env.DB,{userId:authenticatedUser.id,projectId:safeText(body.projectId,50)});return json({success:true,versions});}
+          if(codeAction==="code.publish.restore"){const site=await restorePublishedSiteVersion(env.DB,{userId:authenticatedUser.id,projectId:safeText(body.projectId,50),version:Number(body.version)});return json({success:true,site:{...site,publicUrl:requestUrl.origin+"/p/"+site.slug}});}
+          return json({error:"Bilinmeyen Code Studio yayınlama işlemi."},400);
+        }catch(error){console.error("CODE_PUBLISH_API_ERROR",codeAction,safeText(error?.message||"unknown",140));const status=error instanceof TypeError||error instanceof RangeError?400:/ownership conflict|version not found/i.test(String(error?.message||""))?404:500;return json({error:status===400?error.message:status===404?"Proje veya sürüm bulunamadı.":"Yayınlama işlemi tamamlanamadı.",code:"CODE_PUBLISH_FAILED"},status);}
       }
 
       // Account-scoped cloud workspace storage. Every query is bound to the
