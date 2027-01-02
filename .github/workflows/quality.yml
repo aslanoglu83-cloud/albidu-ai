@@ -48,7 +48,9 @@ jobs:
       - name: Test account phone verification
         run: node scripts/test-account-phone-verification.mjs
       - name: Test Worker health endpoint
-        run: node worker/scripts/test-worker-health.mjs
+        run: |
+          node worker/scripts/test-worker-health.mjs
+          node worker/scripts/test-chat-rate-limit.mjs
       - name: Test chat persistence and local recovery
         run: node scripts/test-conversation-persistence.mjs
       - name: Test admin Worker API security
