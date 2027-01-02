@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createGitHubAdapter,createGoogleWorkspaceAdapter,createDropboxAdapter,createCloudflareAdapter,createFirecrawlAdapter,createPubMedAdapter,createSlackAdapter,createSupabaseAdapter} from "../src/provider-adapters.mjs";
-function mockFetch(handler){const calls=[];return {calls,fetch:async(url,init={})=>{assert.equal(init.redirect,"error","Provider requests must reject redirects.");calls.push({url:String(url),init});return handler(String(url),init);}};}
+function mockFetch(handler){const calls=[];return {calls,fetch:async(url,init={})=>{assert.equal(init.redirect,"manual","Provider requests must not follow redirects automatically.");calls.push({url:String(url),init});return handler(String(url),init);}};}
 const ok=(body={ok:true})=>({ok:true,status:200,headers:{get:()=>null},text:async()=>JSON.stringify(body)});
 const ctx={userId:"u1",credentials:{accessToken:"token-12345678",apiKey:"firecrawl-key-123"}};
 const integrationUi=readFileSync(new URL("../ui.js",import.meta.url),"utf8");
