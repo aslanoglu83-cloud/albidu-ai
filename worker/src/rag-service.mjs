@@ -37,10 +37,7 @@ export async function ingestRagDocument(env,{userId,source,text}={}){
  if(existing?.status==="indexed"&&existing.content_hash===contentHash)return {documentId:existing.id,chunkCount:existing.chunk_count,alreadyIndexed:true};
  const oldChunks=existing?.id?await env.DB.prepare("SELECT id FROM rag_chunks WHERE document_id=? AND user_id=?").bind(existing.id,userId).all():{results:[]};
  const oldIds=(oldChunks?.results||[]).map(row=>row.id).filter(Boolean);
- if(oldIds.length){
-  if(typeof env.RAG_VECTORIZE.deleteByIds!=="function")throw new Error("Vector index does not support safe re-index cleanup");
-  await env.RAG_VECTORIZE.deleteByIds(oldIds);
- }
+ if(oldIds.length&&typeof env.RAG_VECTORIZE.deleteByIds!=="function")throw new Error("Vector index does not support safe re-index cleanup");
  const chunks=chunkRagText(normalizedText);
  if(chunks.length>100)throw new RangeError("A document may contain at most 100 chunks");
  const embeddingResult=await env.AI.run(EMBEDDING_MODEL,{text:chunks.map(chunk=>chunk.content)});
@@ -59,6 +56,7 @@ export async function ingestRagDocument(env,{userId,source,text}={}){
  const chunkStatements=rows.map(row=>env.DB.prepare("INSERT INTO rag_chunks(id,document_id,user_id,chunk_index,content,char_start,char_end,content_hash,embedding_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(row.id,documentId,userId,row.chunkIndex,row.content,row.charStart,row.charEnd,row.contentHash,row.id,now));
  await env.DB.batch([documentStatement,deleteOldFts,deleteOld,...chunkStatements]);
  try{
+  if(oldIds.length)await env.RAG_VECTORIZE.deleteByIds(oldIds);
   await env.RAG_VECTORIZE.upsert(rows.map((row,index)=>({id:row.id,values:vectors[index],metadata:{user_id:userId,document_id:documentId,chunk_id:row.id,language:metadata.language,source_type:metadata.sourceType}})));
   const ftsStatements=rows.map(row=>env.DB.prepare("INSERT INTO rag_chunks_fts(chunk_id,user_id,document_id,title,source_name,content) VALUES(?,?,?,?,?,?)").bind(row.id,userId,documentId,metadata.title,metadata.sourceName,row.content));
   await env.DB.batch(ftsStatements);
