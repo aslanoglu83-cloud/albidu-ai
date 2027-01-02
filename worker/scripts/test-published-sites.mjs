@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {publishSite,unpublishSite,listPublishedSites,getPublishedSiteBySlug,listPublishedSiteVersions,restorePublishedSiteVersion} from "../src/published-sites.mjs";
+import worker from "../src/index.js";
 const A="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",B="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",P="11111111-1111-4111-8111-111111111111";
 class FakeD1{
  sites=[];versions=[];batches=0;
@@ -26,6 +27,19 @@ assert.equal(await unpublishSite(db,{userId:A,projectId:P}),true);
 assert.equal(await getPublishedSiteBySlug(db,one.slug),null);
 const restored=await restorePublishedSiteVersion(db,{userId:A,projectId:P,version:1});
 assert.equal(restored.version,3);assert.equal((await getPublishedSiteBySlug(db,one.slug)).html,"<h1>one</h1>");
+const publicResponse=await worker.fetch(new Request("https://worker.test/p/"+one.slug),{DB:db},{});
+assert.equal(publicResponse.status,200);
+assert.match(publicResponse.headers.get("content-type"),/text\/html/);
+const csp=publicResponse.headers.get("content-security-policy")||"";
+assert.match(csp,/sandbox allow-scripts/);
+assert.match(csp,/connect-src 'none'/);
+assert.doesNotMatch(csp,/allow-same-origin/);
+assert.equal(publicResponse.headers.get("cache-control"),"no-store");
+assert.match(await publicResponse.text(),/<h1>one<\/h1>/);
+const headResponse=await worker.fetch(new Request("https://worker.test/p/"+one.slug,{method:"HEAD"}),{DB:db},{});
+assert.equal(headResponse.status,200);
+assert.equal(await headResponse.text(),"");
+
 await assert.rejects(publishSite(db,{userId:A,project:{projectId:P,title:"Large",html:"x".repeat(160001)}}),/160 KB/);
 await assert.rejects(listPublishedSites(db,{userId:"invalid"}),/Valid user ID/);
 console.log("PUBLISHED_SITES_TESTS_PASSED");
