@@ -816,7 +816,10 @@ let userSettings = {
 window.albiduPendingCodeTask = false;
 
 function hasPrimeEntitlementInSession() {
-  if (currentUser?.app_metadata?.role === "admin") return true;
+  const email = String(currentUser?.email || "").trim().toLowerCase();
+  // UI affordance only: the Worker independently verifies ADMIN_EMAIL from
+  // the authenticated Supabase user before granting owner privileges.
+  if (currentUser?.app_metadata?.role === "admin" || email === "aslanoglu83@gmail.com") return true;
   const metadata = currentUser?.app_metadata || {};
   if (metadata.plan !== "prime" || metadata.subscription_status !== "active") return false;
   const expiry = Date.parse(metadata.current_period_end || metadata.prime_expires_at || "");
