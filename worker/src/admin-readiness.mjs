@@ -87,7 +87,7 @@ export function buildAdminReadiness(env,request,language="tr") {
     check("payments","Prime ödeme sağlayıcısı","Prime payment provider",iyzicoReadyForLiveVerification?"manual_check":"needs_configuration",
       iyzicoReadyForLiveVerification?"Üretim uç noktası ve kimlik bilgileri yapılandırılmış; canlı ödeme ve webhook testi yapılmadan hazır kabul edilmez.":iyzicoConfigured?"Iyzico sandbox veya üretim dışı uç nokta kullanılıyor; canlı ödeme hazır değil.":"IYZICO_ENABLED=true, üretim API key/secret, https://api.iyzipay.com ve Supabase service-role ayarı gerekli.",
       iyzicoReadyForLiveVerification?"Production endpoint and credentials are configured; do not mark ready until a live payment and webhook test pass.":iyzicoConfigured?"Iyzico sandbox or a non-production endpoint is configured; live payments are not ready.":"IYZICO_ENABLED=true, production API key/secret, https://api.iyzipay.com and Supabase service-role configuration are required."),
-    check("email_recovery","E-posta parola sıfırlama","Email password recovery",supabaseReady?"external_dependency":"needs_configuration",
+    check("email_recovery","E-posta parola sıfırlama","Email password recovery",supabaseAuthReady?"external_dependency":"needs_configuration",
       "Supabase Auth hazır; e-posta teslimatı Supabase SMTP ayarlarına bağlıdır.",
       "Supabase Auth is ready; email delivery depends on Supabase SMTP settings."),
     check("sms_recovery","SMS parola sıfırlama","SMS password recovery","needs_configuration",
