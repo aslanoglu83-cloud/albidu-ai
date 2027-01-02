@@ -3862,9 +3862,12 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           })
         );
 
-        const safeAnswer =
+        let safeAnswer =
           checkedAnswer ||
           "Araştırma yanıtı modelden alınamadı. Kaynaklardan sonuç çıkarılmadı; lütfen isteği yeniden deneyin.";
+        if (privateKnowledgeResults.length) {
+          safeAnswer = validatePrivateKnowledgeCitations(safeAnswer,privateKnowledgeResults).answer;
+        }
 
         const newsClaimVerificationText = isNewsRequest
           ? [
@@ -3922,6 +3925,8 @@ ${conversationMemoryInstructions}
 KULLANICININ KİŞİSEL TALİMATLARI:
 ${personalInstructions || "Kullanıcı özel bir talimat belirtmedi."}
 Bu talimatlara sistem ve güvenlik kurallarıyla çelişmediği sürece uy.
+
+${privateKnowledgeContext ? "KULLANICININ ÖZEL BİLGİ TABANI:\n" + privateKnowledgeContext : ""}
 
 SOHBET GEÇMİŞİ KULLANIMI:
 - Önceki sohbet mesajlarını mutlaka dikkate al.
