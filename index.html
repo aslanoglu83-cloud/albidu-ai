@@ -2972,7 +2972,7 @@ async function loadWorkspaceFromCloud(section) {
   try {
     const result = await callWorkspaceApi("workspace.list", {}, ownerId);
     if (currentUser?.id !== ownerId || !Array.isArray(result.items)) return;
-    const kinds = ["projects","library","code","assistants"];
+    const kinds = ["projects","library","code","assistants","visualizations"];
     const local = readWorkspaceData();
     const merged = {};
     const localToSync = [];
@@ -3571,7 +3571,7 @@ function renderWorkspaceSection(section) {
       '<p>CSV veya JSON verini yükle; sütunları seç; sütun, çizgi veya pasta grafik oluştur ve hesabına kaydet.</p>'+
       '<label>Grafik adı <input id="dataStudioTitle" maxlength="160" value="Yeni veri grafiği"></label>'+
       '<label>CSV / JSON dosyası <input id="dataStudioFile" type="file" accept=".csv,.json,text/csv,application/json"></label>'+
-      '<label>Veri <textarea id="dataStudioInput" maxlength="90000" rows="9" spellcheck="false" placeholder="Tarih,Satış\nOcak,120\nŞubat,180"></textarea></label>'+
+      '<label>Veri <textarea id="dataStudioInput" maxlength="90000" rows="9" spellcheck="false" placeholder="Tarih,Satış&#10;Ocak,120&#10;Şubat,180"></textarea></label>'+
       '<div class="data-studio-controls">'+
         '<label>Grafik türü <select id="dataStudioType"><option value="bar">Sütun</option><option value="line">Çizgi</option><option value="pie">Pasta</option></select></label>'+
         '<label>Etiket sütunu <select id="dataStudioLabel"></select></label>'+
@@ -3616,7 +3616,7 @@ function renderWorkspaceSection(section) {
         throw error;
       }
     };
-    dataInput.value="Ay,Satış\nOcak,120\nŞubat,180\nMart,150\nNisan,240";
+    dataInput.value=["Ay,Satış","Ocak,120","Şubat,180","Mart,150","Nisan,240"].join(String.fromCharCode(10));
     $("dataStudioRender").addEventListener("click",()=>{draw().catch(()=>{});});
     fileInput.addEventListener("change",async()=>{
       const file=fileInput.files?.[0]; if(!file)return;
