@@ -10,6 +10,7 @@ import { listWorkspaceItems, listWorkspaceItemSummaries, getWorkspaceItem, saveW
 import { publishSite, unpublishSite, listPublishedSites, getPublishedSiteBySlug, listPublishedSiteVersions, restorePublishedSiteVersion } from "./published-sites.mjs";
 import { buildAgentToolset, filterAgentToolset, runAgentToolLoop } from "./agent-tools.mjs";
 import { ingestRagDocument, searchRagKnowledge, listRagDocuments, deleteRagDocument, saveRagFeedback } from "./rag-service.mjs";
+import { registerSharedRagSource, setSharedRagSourceEnabled, ingestSharedRagDocument, searchSharedRagKnowledge, listSharedRagInventory, deleteSharedRagDocument } from "./rag-shared-service.mjs";
 import { isPrivateKnowledgeRequest, buildPrivateKnowledgeContext, validatePrivateKnowledgeCitations } from "./rag-chat.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
@@ -984,7 +985,9 @@ export default {
 
       const ragAction = safeText(body.action,60);
       if (ragAction.startsWith("rag.")) {
-        if (env.RAG_ENABLED !== "true") return json({error:"Bilgi tabanı henüz etkinleştirilmedi.",code:"RAG_NOT_ENABLED"},503);
+        const sharedAdminAction = ragAction.startsWith("rag.shared.") && isAdmin;
+        if (ragAction.startsWith("rag.shared.") && !isAdmin) return json({error:"Admin authorization required",code:"RAG_ADMIN_REQUIRED"},403);
+        if (!sharedAdminAction && env.RAG_ENABLED !== "true") return json({error:"RAG is not enabled",code:"RAG_NOT_ENABLED"},503);
         if (!isAdmin) {
           const limiter=env.CHAT_RATE_LIMITER;
           if(!limiter||typeof limiter.limit!=="function")return json({error:"Bilgi tabanı hız sınırı yapılandırılmamış.",code:"RAG_RATE_LIMIT_UNAVAILABLE"},503);
@@ -1012,6 +1015,12 @@ export default {
             const result=await saveRagFeedback(env.DB,{userId:authenticatedUser.id,answerId:body.answerId,type:body.type,correction:body.correction});
             return json({success:true,...result});
           }
+          if(ragAction==="rag.shared.source.register"){const result=await registerSharedRagSource(env.DB,{admin:isAdmin,sourceName:body.sourceName,canonicalUrl:body.canonicalUrl,sourceType:body.sourceType,licenseStatus:body.licenseStatus,licenseReference:body.licenseReference,language:body.language});return json({success:true,source:result});}
+          if(ragAction==="rag.shared.source.enable"){const result=await setSharedRagSourceEnabled(env.DB,{admin:isAdmin,adminUserId:authenticatedUser.id,sourceId:body.sourceId,enabled:body.enabled===true});return json({success:true,...result});}
+          if(ragAction==="rag.shared.ingest"){const result=await ingestSharedRagDocument(env,{admin:isAdmin,sourceId:body.sourceId,title:body.title,sourceDate:body.sourceDate,text:body.text});return json({success:true,...result});}
+          if(ragAction==="rag.shared.search"){const result=await searchSharedRagKnowledge(env,{query:body.query,limit:body.limit,rerank:body.rerank!==false});return json({success:true,...result});}
+          if(ragAction==="rag.shared.inventory"){const result=await listSharedRagInventory(env.DB,{admin:isAdmin});return json({success:true,...result});}
+          if(ragAction==="rag.shared.delete"){const result=await deleteSharedRagDocument(env,{admin:isAdmin,documentId:body.documentId});return json({success:true,...result});}
           return json({error:"Bilinmeyen bilgi tabanı işlemi."},400);
         } catch(error) {
           console.error("RAG_API_ERROR",ragAction,safeText(error?.message||"unknown",160));
