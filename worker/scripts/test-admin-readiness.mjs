@@ -45,6 +45,8 @@ for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","au
   assert.equal(checks.get(id).status,"ready",id+" should be ready when its dependencies are configured");
 }
 assert.equal(checks.get("images").status,"external_limit_unknown");
+assert.equal(checks.get("image_model_license").status,"manual_check");
+assert.match(checks.get("image_model_license").detail,/commercial SaaS use of FLUX\.2 Klein 9B has not been verified/);
 assert.equal(checks.get("email_recovery").status,"external_dependency");
 assert.equal(checks.get("sms_recovery").status,"needs_configuration");
 assert.equal(checks.get("turnstile").status,"manual_check");
