@@ -35,6 +35,8 @@ jobs:
           grep -q 'const PRIME_PAYMENTS_UI_ENABLED = false' /tmp/albidu-index.html
           grep -q 'primeFields.classList.toggle("hidden",!paymentsEnabled)' /tmp/albidu-index.html
           grep -q 'window.albiduPrimePaymentsEnabled !== true' /tmp/albidu-index.html
+          grep -q 'const availabilityNotice=$("primeAvailabilityNotice")' /tmp/albidu-index.html
+          grep -q 'const payButton=$("primePayButton")' /tmp/albidu-index.html
           grep -qi 'turnstile' /tmp/albidu-index.html
           echo "GitHub Pages application, sign-in overlay, password recovery and Turnstile markup are reachable."
 
@@ -52,6 +54,8 @@ jobs:
           grep -q 'recoveryTitle' /tmp/albidu-app-i18n.js
           grep -q 'primeRenewalNotice' /tmp/albidu-app-i18n.js
           grep -q 'primePaymentsUnavailable' /tmp/albidu-app-i18n.js
+          grep -q 'const availabilityNotice=$("#primeAvailabilityNotice")' /tmp/albidu-app-i18n.js
+          grep -q 'set("#primePayButton",window.albiduPrimePaymentsEnabled === true ? d.securePayment : d.paymentsUnavailableButton)' /tmp/albidu-app-i18n.js
           echo "Localization bundle is reachable and includes pre-login language selection, password recovery and Prime payment disclosures."
 
       - name: Check English public guide pages
