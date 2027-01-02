@@ -97,6 +97,8 @@ jobs:
           node worker/scripts/test-memory-safety.mjs
           node worker/scripts/test-worker-log-privacy.mjs
           node worker/scripts/test-daily-quota.mjs
+          node worker/scripts/test-image-generation-contract.mjs
+          node worker/scripts/test-image-generation-integration.mjs
           node worker/scripts/test-prime-entitlements.mjs
           node worker/scripts/test-payment-schema.mjs
           node worker/scripts/test-iyzico-security.mjs
