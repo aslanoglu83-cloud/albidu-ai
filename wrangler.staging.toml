@@ -1,0 +1,55 @@
+name = "albidu-ai-staging-api"
+main = "worker/src/index.js"
+account_id = "481122db2a9dbf02f62b1b7ce9391097"
+compatibility_date = "2026-12-21"
+workers_dev = true
+preview_urls = false
+keep_vars = true
+
+[vars]
+RAG_ENABLED = "false"
+RAG_CHAT_ENABLED = "false"
+ADMIN_EMAIL = "aslanoglu83@gmail.com"
+INTEGRATION_ENV = "staging"
+INTEGRATION_APP_URL = "https://aslanoglu83-cloud.github.io/albidu-ai/"
+INTEGRATION_APP_ORIGIN = "https://aslanoglu83-cloud.github.io"
+INTEGRATION_OAUTH_REDIRECT_URI = "https://albidu-ai-staging-api.aslanoglu83.workers.dev/integrations/oauth/callback"
+IYZICO_ENABLED = "false"
+IYZICO_WEBHOOK_V3_ENABLED = "false"
+WORKER_PUBLIC_URL = "https://albidu-ai-staging-api.aslanoglu83.workers.dev"
+APP_ORIGIN = "https://aslanoglu83-cloud.github.io/albidu-ai"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+migrations_dir = "migrations"
+database_name = "albidu-ai-staging-db"
+database_id = "9f86b53b-2bf3-4b66-bcac-8302e17dd7db"
+
+[[vectorize]]
+binding = "RAG_VECTORIZE"
+index_name = "albidu-rag-staging"
+
+[[ratelimits]]
+name = "INTEGRATION_RATE_LIMITER"
+namespace_id = "2026122904"
+
+[ratelimits.simple]
+limit = 30
+period = 60
+
+[[ratelimits]]
+name = "CHAT_RATE_LIMITER"
+namespace_id = "2026122902"
+
+[ratelimits.simple]
+limit = 60
+period = 60
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true

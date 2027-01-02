@@ -37,7 +37,7 @@ The metadata index must exist before inserting vectors. Do not point staging at 
 Review the additive migration, then apply it to the dedicated staging D1 database first:
 
 ~~~sh
-npx wrangler d1 migrations apply albidu-ai-db --remote --config wrangler.staging.toml
+npx wrangler d1 migrations apply albidu-ai-staging-db --remote --config wrangler.staging.toml
 ~~~
 
 Confirm the migration history and the rag_documents, rag_chunks, rag_chunks_fts, and rag_feedback objects before testing. Never apply this command to production as part of an ordinary code merge.
