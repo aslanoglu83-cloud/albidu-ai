@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { buildImageReferencePrompt } from "../src/image-prompt.mjs";
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const ui = await readFile(new URL("../../index.html", import.meta.url), "utf8");
 assert.match(worker, /image\.generate/);
@@ -21,4 +22,21 @@ assert.match(ui, /referenceImages:/);
 assert.match(ui, /readImageAttachments/);
 assert.match(ui, /1\. kişi · yüz yakın planı/);
 assert.match(ui, /2\. kişi · yüz yakın planı/);
+assert.match(ui, /pendingImageAttachments\.splice\(index\)/);
+assert.match(ui, /kişi eşleşmelerinin karışmaması için kaldırıldı/);
+
+const one = buildImageReferencePrompt("portrait in a garden", 1);
+assert.match(one, /Image 1 as the identity reference/);
+assert.match(one, /portrait in a garden/);
+const two = buildImageReferencePrompt("two people at sunset", 2);
+assert.match(two, /Image 1 is person 1.s full\/context reference/);
+assert.match(two, /Image 2 is person 2.s full\/context reference/);
+assert.doesNotMatch(two, /Image 3 is a close-up/);
+const four = buildImageReferencePrompt("two people riding a horse", 4);
+assert.match(four, /Image 3 is a close-up of person 1.s face/);
+assert.match(four, /Image 4 is a close-up of person 2.s face/);
+assert.match(four, /Use the two people from Images 1 and 2/);
+assert.match(four, /two people riding a horse/);
+assert.throws(() => buildImageReferencePrompt(" ", 1), /non-empty scene prompt/);
+assert.throws(() => buildImageReferencePrompt("scene", 5), /between one and four/);
 console.log("IMAGE_GENERATION_CONTRACT_PASSED");
