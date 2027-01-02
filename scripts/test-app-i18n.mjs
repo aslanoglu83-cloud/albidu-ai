@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../assets/app-i18n.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const healthWorkflow = await readFile(new URL("../.github/workflows/production-health-check.yml", import.meta.url), "utf8");
 for (const [name, pattern] of [
   ["Turkish locale", /\btr:\s*\{/],
   ["English locale", /\ben:\s*\{/],
@@ -51,5 +52,7 @@ const adminStart = html.indexOf("async function renderAdminDashboard()");
 const taskStart = html.indexOf("let taskWorkspaceRenderGeneration", adminStart);
 assert.ok(adminStart >= 0 && taskStart > adminStart, "Admin dashboard source block must be present");
 assert.doesNotMatch(html.slice(adminStart, taskStart), /\bt\(/, "Admin dashboard must not call the workspace-local translation helper");
+assert.match(healthWorkflow, /push:\s*\n\s*branches:\s*\n\s*- main/, "Production health checks must run after main deployments");
+assert.match(healthWorkflow, /cron:\s*"\*\/15 \* \* \* \*"/, "Production health checks must also run every 15 minutes");
 assert.doesNotMatch(source, /https?:\/\//, "Localization must not call an external translation service");
 console.log("Core Turkish/English localization contract checks passed.");
