@@ -40,7 +40,7 @@ function getImageProviderErrorInfo(error) {
   ].filter(value => value && typeof value === "object");
   const first = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim() !== "");
   const messages = candidates.map(item => String(item.message || item.detail || item.title || "")).filter(Boolean);
-  const embeddedCode = messages.map(message => message.match(/(?:^|\\b)(\\d{4})\\s*:/)?.[1]).find(Boolean);
+  const embeddedCode = messages.map(message => message.match(/(?:^|\b)(\d{4})\s*:/)?.[1]).find(Boolean);
   const code = safeImageDiagnosticCode(first(...candidates.flatMap(item => [item.code, item.error_code, item.type]), embeddedCode));
   // Workers AI sometimes exposes its internal numeric code without an HTTP status.
   // Map documented codes so capacity errors can be retried and account quota errors are not.
