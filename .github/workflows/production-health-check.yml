@@ -76,7 +76,7 @@ jobs:
             const manifest=JSON.parse(readFileSync("/tmp/albidu-manifest.json","utf8"));
             const sw=readFileSync("/tmp/albidu-sw.js","utf8");
             if(manifest.display!=="standalone"||manifest.start_url!=="./"||manifest.scope!=="./") throw new Error("PWA manifest contract failed.");
-            if(!sw.includes("albidu-shell-v1")||!/self\\.addEventListener\\(\\\\"fetch\\\\"/.test(sw)) throw new Error("PWA service worker was not delivered.");
+            if(!sw.includes("albidu-shell-v1")||!/self\.addEventListener\("fetch"/.test(sw)) throw new Error("PWA service worker was not delivered.");
             console.log("Installable PWA manifest and service worker are reachable.");
           '
 
