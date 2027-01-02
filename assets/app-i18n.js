@@ -41,8 +41,16 @@
     }
   };
   const $ = (selector) => document.querySelector(selector);
+  function readSavedLanguage() {
+    try { return localStorage.getItem(KEY); }
+    catch (error) { return null; }
+  }
+  function saveLanguage(language) {
+    try { localStorage.setItem(KEY, language); return true; }
+    catch (error) { return false; }
+  }
   function getLanguage() {
-    const saved = localStorage.getItem(KEY);
+    const saved = readSavedLanguage();
     if (saved === "tr" || saved === "en") return saved;
     return String(navigator.language || "tr").toLowerCase().startsWith("en") ? "en" : "tr";
   }
@@ -66,7 +74,12 @@
     set("#settingsOpen .nav-label",d.settings); set("#collapseSidebar .nav-label",d.collapse);
     const logout=$("#logoutBtn"); if(logout) logout.title=d.logout;
     const userEmail=$("#userEmail"); if(userEmail && /Oturum kontrol ediliyor|Checking session/.test(userEmail.textContent)) userEmail.textContent=d.checking;
-    set(".upgrade-top-btn", "★ "+d.upgrade); set("#shareBtn",d.share);
+    const upgrade = $(".upgrade-top-btn");
+    if (upgrade) {
+      upgrade.innerHTML = '<span class="upgrade-star" aria-hidden="true">★</span> ' + d.upgrade;
+      upgrade.setAttribute("aria-label", lang === "en" ? "Upgrade your AlBiDu Prime plan" : "AlBiDu Prime planını yükselt");
+    }
+    set("#shareBtn",d.share);
     const panel=$("#panelToggle"); if(panel && !panel.dataset.userToggled) panel.textContent=d.showPanel;
     set(".welcome h1",d.welcomeTitle); set(".welcome p",d.welcomeBody);
     document.querySelectorAll(".suggestions button").forEach((button,index)=>{ if(d.suggestions[index]) button.textContent=d.suggestions[index]; });
@@ -86,7 +99,12 @@
     if(recoveryChoices[0]) recoveryChoices[0].lastChild.textContent=" "+d.email;
     if(recoveryChoices[1]) recoveryChoices[1].lastChild.textContent=lang==="en"?" Phone (SMS)":" Telefon (SMS)";
     set(".auth-note",d.securityNote);
-    const picker=$("#appLanguageSelect"); if(picker) picker.value=lang;
+    const picker=$("#appLanguageSelect");
+    if(picker) {
+      picker.value=lang;
+      picker.setAttribute("aria-label",d.language);
+      picker.title=d.language;
+    }
     window.albiduAppLanguage=lang;
   }
   function init() {
@@ -99,7 +117,7 @@
       select.style.cssText="background:#122545;color:#edf4ff;border:1px solid #263d60;border-radius:10px;padding:8px 9px;max-width:116px";
       select.innerHTML='<option value="tr">Türkçe</option><option value="en">English</option>';
       actions.prepend(select);
-      select.addEventListener("change",()=>{localStorage.setItem(KEY,select.value);apply(select.value);});
+      select.addEventListener("change",()=>{saveLanguage(select.value);apply(select.value);});
     }
     apply(getLanguage());
     ["#loginTab","#registerTab"].forEach(selector=>$(selector)?.addEventListener("click",()=>setTimeout(()=>apply(getLanguage()),0)));
