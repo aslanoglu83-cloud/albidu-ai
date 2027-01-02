@@ -7,6 +7,7 @@ const statusMap = checks => new Map(checks.map(check => [check.id,check]));
 const missing = buildAdminReadiness({},request,"tr");
 const missingChecks=statusMap(missing.checks);
 assert.equal(missingChecks.get("admin_rights").status,"ready");
+assert.match(missingChecks.get("admin_rights").detail,/ham fotoğraf dosya boyutu sınırı uygulanmaz/);
 assert.equal(missingChecks.get("ai").status,"needs_configuration");
 assert.equal(missingChecks.get("payments").status,"needs_configuration");
 assert.equal(missingChecks.get("google").status,"needs_configuration");
