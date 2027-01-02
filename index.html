@@ -3577,22 +3577,22 @@ function renderWorkspaceSection(section) {
     const studio=document.createElement("section");
     studio.className="workspace-item data-studio";
     studio.innerHTML=
-      '<strong>AlBiDu Data Studio</strong>'+
-      '<p>CSV veya JSON verini yükle; sütunları seç; sütun, çizgi veya pasta grafik oluştur ve hesabına kaydet.</p>'+
-      '<label>Grafik adı <input id="dataStudioTitle" maxlength="160" value="Yeni veri grafiği"></label>'+
-      '<label>CSV / JSON dosyası <input id="dataStudioFile" type="file" accept=".csv,.json,text/csv,application/json"></label>'+
-      '<label>Veri <textarea id="dataStudioInput" maxlength="90000" rows="9" spellcheck="false" placeholder="Tarih,Satış&#10;Ocak,120&#10;Şubat,180"></textarea></label>'+
+      '<strong>'+t("AlBiDu Data Studio")+'</strong>'+
+      '<p>'+t("CSV veya JSON verini yükle; sütunları seç; sütun, çizgi veya pasta grafik oluştur ve hesabına kaydet.")+'</p>'+
+      '<label>'+t("Grafik adı")+' <input id="dataStudioTitle" maxlength="160" value="'+t(t("Yeni veri grafiği"))+'"></label>'+
+      '<label>'+t("CSV / JSON dosyası")+' <input id="dataStudioFile" type="file" accept=".csv,.json,text/csv,application/json"></label>'+
+      '<label>'+t("Veri")+' <textarea id="dataStudioInput" maxlength="90000" rows="9" spellcheck="false" placeholder="Tarih,Satış&#10;Ocak,120&#10;Şubat,180"></textarea></label>'+
       '<div class="data-studio-controls">'+
-        '<label>Grafik türü <select id="dataStudioType"><option value="bar">Sütun</option><option value="line">Çizgi</option><option value="pie">Pasta</option></select></label>'+
-        '<label>Etiket sütunu <select id="dataStudioLabel"></select></label>'+
-        '<label>Değer sütunu <select id="dataStudioValue"></select></label>'+
+        '<label>'+t("Grafik türü")+' <select id="dataStudioType"><option value="bar">'+t("Sütun")+'</option><option value="line">'+t("Çizgi")+'</option><option value="pie">'+t("Pasta")+'</option></select></label>'+
+        '<label>'+t("Etiket sütunu")+' <select id="dataStudioLabel"></select></label>'+
+        '<label>'+t("Değer sütunu")+' <select id="dataStudioValue"></select></label>'+
       '</div>'+
       '<input id="dataStudioItemId" type="hidden">'+
       '<div class="workspace-item-actions">'+
-        '<button type="button" id="dataStudioRender">Grafik oluştur</button>'+
-        '<button type="button" id="dataStudioSave">Grafiği kaydet</button>'+
+        '<button type="button" id="dataStudioRender">'+t("Grafik oluştur")+'</button>'+
+        '<button type="button" id="dataStudioSave">'+t("Grafiği kaydet")+'</button>'+
       '</div>'+
-      '<p id="dataStudioStatus" class="data-studio-note" role="status">Örnek veri yükleniyor…</p>'+
+      '<p id="dataStudioStatus" class="data-studio-note" role="status">'+t("Örnek veri yükleniyor…")+'</p>'+
       '<div id="dataStudioPreview" class="data-studio-preview" aria-live="polite"></div>';
     $("workspaceForm").after(studio);
     const dataInput=$("dataStudioInput"), fileInput=$("dataStudioFile");
@@ -3656,7 +3656,7 @@ function renderWorkspaceSection(section) {
         if(existingIndex>=0)data.visualizations[existingIndex]=record;else data.visualizations.unshift(record);
         if(writeWorkspaceData(data,{type:"save",item:{...record,kind:"visualizations"}})){
           renderWorkspaceSection("Data Studio");
-          setStatus("Grafik hesabınıza buluta kaydedildi.");
+          setStatus(t("Grafik hesabınıza buluta kaydedildi."));
         }
       }catch(error){$("dataStudioStatus").textContent=error.message;}
     });
