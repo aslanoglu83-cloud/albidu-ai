@@ -33,6 +33,7 @@ jobs:
           grep -q 'assets/app-i18n.js' /tmp/albidu-index.html
           grep -q 'id="authOverlay"' /tmp/albidu-index.html
           grep -q 'id="forgotPasswordBtn"' /tmp/albidu-index.html
+          grep -q 'id="primeRenewalNotice"' /tmp/albidu-index.html
           grep -qi 'turnstile' /tmp/albidu-index.html
           echo "GitHub Pages application, sign-in overlay, password recovery and Turnstile markup are reachable."
 
@@ -48,7 +49,8 @@ jobs:
           grep -q 'Welcome to AlBiDu AI' /tmp/albidu-app-i18n.js
           grep -q 'authLanguageSelect' /tmp/albidu-app-i18n.js
           grep -q 'recoveryTitle' /tmp/albidu-app-i18n.js
-          echo "Localization bundle is reachable and includes pre-login language selection and password recovery translations."
+          grep -q 'primeRenewalNotice' /tmp/albidu-app-i18n.js
+          echo "Localization bundle is reachable and includes pre-login language selection, password recovery and Prime renewal disclosure."
 
       - name: Check English public guide pages
         env:
