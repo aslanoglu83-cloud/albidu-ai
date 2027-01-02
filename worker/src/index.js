@@ -905,13 +905,15 @@ export default {
 
       // Protect normal chat and task inference from bursts. Image generation,
       // integrations and admin APIs have their own dedicated rate-limit policies.
-      const chatLimiter = env.CHAT_RATE_LIMITER;
-      if (!chatLimiter || typeof chatLimiter.limit !== "function") {
-        return json({ error: "Sohbet güvenlik sınırı yapılandırılmamış.", code: "CHAT_RATE_LIMITER_UNAVAILABLE" }, 503);
-      }
-      const chatLimited = await chatLimiter.limit({ key: "chat-api:" + authenticatedUser.id });
-      if (chatLimited?.success !== true) {
-        return json({ error: "Çok sık istek gönderildi. Lütfen bir dakika bekleyip tekrar deneyin.", code: "CHAT_RATE_LIMITED" }, 429);
+      if (safeText(body.action, 60) !== "image.generate") {
+        const chatLimiter = env.CHAT_RATE_LIMITER;
+        if (!chatLimiter || typeof chatLimiter.limit !== "function") {
+          return json({ error: "Sohbet güvenlik sınırı yapılandırılmamış.", code: "CHAT_RATE_LIMITER_UNAVAILABLE" }, 503);
+        }
+        const chatLimited = await chatLimiter.limit({ key: "chat-api:" + authenticatedUser.id });
+        if (chatLimited?.success !== true) {
+          return json({ error: "Çok sık istek gönderildi. Lütfen bir dakika bekleyip tekrar deneyin.", code: "CHAT_RATE_LIMITED" }, 429);
+        }
       }
 
       failureStage = "quota_and_request_routing";
