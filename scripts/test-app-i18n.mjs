@@ -39,7 +39,8 @@ for (const [name, pattern] of [
   ["task workspace rerender is race guarded", /renderGeneration !== taskWorkspaceRenderGeneration/],
   ["task form state is preserved across language changes", /taskSnapshot\.recurrence/],
   ["selected language is applied before dynamic panel rendering", /document\.documentElement\.lang = lang;\s*window\.albiduAppLanguage = lang;/],
-  ["admin refresh invalidates stale task render", /taskWorkspaceRenderGeneration\+\+/]
+  ["admin refresh invalidates stale task render", /taskWorkspaceRenderGeneration\+\+/],
+  ["workspace visibility is preserved after localization refresh", /if\(panelWasHidden\)/]
 ]) {
   const target = name === "task workspace rerender is race guarded" || name === "admin refresh invalidates stale task render" ? html : source;
   assert.match(target, pattern, name + " must be present");
