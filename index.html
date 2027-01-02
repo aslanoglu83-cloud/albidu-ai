@@ -363,6 +363,15 @@ button{cursor:pointer;color:inherit}
 @media(max-width:760px){.workspace-panel.admin-mode{width:min(92vw,520px);flex-basis:min(92vw,520px)}}
 .workspace-panel h3{margin:0 0 8px}
 .workspace-panel p{color:var(--muted);font-size:13px;line-height:1.6}
+.workspace-panel.code-studio-active{width:min(920px,76vw);flex-basis:min(920px,76vw)}
+.albidu-code-studio{display:grid;gap:12px}
+.code-studio-editors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.code-studio-editors label{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:12px;font-weight:700}
+.code-studio-editors textarea{width:100%;min-width:0;min-height:190px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:9px;background:#071329;color:#edf4ff;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
+.code-studio-note{font-size:11px!important}
+.albidu-code-studio iframe{display:block;width:100%;height:390px;border:1px solid var(--line);border-radius:12px;background:#fff}
+@media(max-width:900px){.workspace-panel.code-studio-active{width:min(900px,94vw);flex-basis:min(900px,94vw)}}
+@media(max-width:760px){.code-studio-editors{grid-template-columns:1fr}.code-studio-editors textarea{min-height:140px}.albidu-code-studio iframe{height:320px}}
 .settings-overlay{
   position:fixed;inset:0;z-index:50;background:#020817dc;
   display:none;place-items:center;padding:18px
@@ -3132,7 +3141,7 @@ async function renderTaskWorkspace() {
   window.albiduActiveWorkspaceSection = "Sohbetler ve görevler";
   const t = key => window.albiduI18nText ? window.albiduI18nText(key) : key;
   const panel = $("workspacePanel");
-  panel.classList.remove("admin-mode");
+  panel.classList.remove("admin-mode","code-studio-active");
   panel.classList.add("active");
   panel.classList.remove("hidden");
   $("panelToggle").textContent = window.albiduAppLanguage === "en" ? "Hide side panel" : "Yan paneli gizle";
@@ -3336,7 +3345,7 @@ function renderWorkspaceSection(section) {
   const config = {
     "Projeler":{key:"projects",title:t("Projeler"),description:t("Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla."),placeholder:t("Proje açıklaması ve hedefleri…"),button:t("Proje oluştur")},
     "Kitaplığımız":{key:"library",title:t("Kitaplığımız"),description:t("Notlarını, metinlerini ve çalışma materyallerini kaydet."),placeholder:t("Kaydetmek istediğin metin veya not…"),button:t("Kitaplığa kaydet")},
-    "Code":{key:"code",title:t("Code"),description:t("Kod parçacıklarını oluştur, düzenle, kopyala ve sakla. Yapay zekâ destekli kod geliştirme için aktif Prime aboneliği gerekir."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")}
+    "Code":{key:"code",title:t("Code"),description:t("HTML, CSS ve JavaScript projeleri oluştur, güvenli önizlemede çalıştır ve dışa aktar."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")}
   };
   const panelHeading = panel.querySelector("#panelTitle");
   if (panelHeading) panelHeading.textContent = t(section);
@@ -3450,6 +3459,7 @@ function renderWorkspaceSection(section) {
     '<div class="workspace-items" id="workspaceItems"></div>'+
     '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.")+'</p>';
   if (section === "Code") {
+    panel.classList.add("code-studio-active");
     const studio = document.createElement("section");
     studio.className = "workspace-item albidu-code-studio";
     studio.innerHTML = '<strong>AlBiDu Code · Web Studio</strong>' +
@@ -3532,7 +3542,7 @@ function renderWorkspaceSection(section) {
     const item=document.createElement("article");
     item.className="workspace-item";
     const title=document.createElement("strong"); title.textContent=entry.title;
-    const body=document.createElement("p"); body.textContent=entry.body || t("İçerik yok.");
+    const body=document.createElement("p"); body.textContent=section==="Code" && String(entry.body||"").includes('"format": "albidu-web-project-v1"') ? "HTML/CSS/JavaScript web projesi · Düzenle ile çalışma alanına yükle." : (entry.body || t("İçerik yok."));
     const actions=document.createElement("div"); actions.className="workspace-item-actions";
     const edit=document.createElement("button"); edit.type="button"; edit.textContent=t("Düzenle");
     edit.addEventListener("click",()=>{
