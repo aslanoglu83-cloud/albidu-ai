@@ -26,5 +26,3 @@ assert.equal(ids.size,50);
 assert.ok(sources.size>=6,"evaluation should cover at least six distinct source documents");
 assert.equal(data.questions.filter(x=>!x.abstain).length,48);
 console.log("ALBIDU_RAG_EVAL_DATASET_PASSED: 50 unique cases, 48 answerable and 2 abstention cases; all expected source files exist.");
-
-[executed on device: DESKTOP-UANQ3JH (62d89306-3d35-4567-96f8-aecc1dbafc8a)]
