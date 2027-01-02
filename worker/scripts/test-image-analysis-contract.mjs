@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import worker from "../src/index.js";
+
+const notices = readFileSync(new URL("../../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
+assert.match(notices,/Gemma 4 26B A4B Instruct/);
+assert.match(notices,/Apache License 2.0/);
+assert.match(notices,/IMAGE_ANALYSIS_ENABLED=true/);
 
 const originalFetch = globalThis.fetch;
 const adminId = "11111111-1111-4111-8111-111111111111";
@@ -20,8 +26,7 @@ async function invoke(payload, options = {}) {
     SUPABASE_URL:"https://test-project.supabase.co",
     SUPABASE_PUBLISHABLE_KEY:"sb_publishable_test",
     ADMIN_EMAIL:"owner@example.test",
-    IMAGE_ANALYSIS_ENABLED:options.enabled === false ? "false" : "true",
-    IMAGE_ANALYSIS_META_LICENSE_ACCEPTED:options.license === false ? "false" : "true",
+    IMAGE_ANALYSIS_ENABLED:options.enabled === true ? "true" : "false",
     AI:{run:async(model,input)=>{
       calls.push({model,input});
       if(options.aiError) throw new Error("temporary model capacity");
@@ -48,7 +53,7 @@ async function invoke(payload, options = {}) {
 
 try {
   const image = makeJpeg();
-  let response = await invoke({prompt:"Fotoğraftaki yazıları oku ve özetle.",images:[image]});
+  let response = await invoke({prompt:"Fotoğraftaki yazıları oku ve özetle.",images:[image]},{enabled:true});
   assert.equal(response.status,200);
   let result = await response.json();
   assert.equal(result.success,true);
@@ -56,28 +61,30 @@ try {
   assert.equal(result.imageCount,1);
   assert.equal(result.quotaMode,"admin_unlimited");
   assert.equal(calls.length,1);
-  assert.equal(calls[0].model,"@cf/meta/llama-3.2-11b-vision-instruct");
+  assert.equal(calls[0].model,"@cf/google/gemma-4-26b-a4b-it");
   assert.deepEqual(calls[0].input.messages[1].content[1],{type:"image_url",image_url:{url:image}});
+  assert.equal(calls[0].input.max_completion_tokens,1400);
+  assert.equal(calls[0].input.chat_template_kwargs.enable_thinking,false);
 
-  response = await invoke({prompt:"",images:[image]},{license:false});
+  response = await invoke({prompt:"",images:[image]},{enabled:false});
   assert.equal(response.status,503);
   assert.equal((await response.json()).code,"IMAGE_ANALYSIS_NOT_CONFIGURED");
-  assert.equal(calls.length,0,"model must not be called before license acceptance");
+  assert.equal(calls.length,0,"model must not be called until the owner explicitly enables image analysis");
 
-  response = await invoke({prompt:"İncele",images:["https://example.com/photo.jpg"]});
+  response = await invoke({prompt:"İncele",images:["https://example.com/photo.jpg"]},{enabled:true});
   assert.equal(response.status,400);
   assert.equal((await response.json()).code,"IMAGE_ANALYSIS_IMAGE_FORMAT_INVALID");
   assert.equal(calls.length,0);
 
-  response = await invoke({prompt:"İncele",images:[]});
+  response = await invoke({prompt:"İncele",images:[]},{enabled:true});
   assert.equal(response.status,400);
   assert.equal((await response.json()).code,"IMAGE_ANALYSIS_IMAGE_COUNT_INVALID");
 
-  response = await invoke({prompt:"İncele",images:[image,image,image,image,image]});
+  response = await invoke({prompt:"İncele",images:[image,image,image,image,image]},{enabled:true});
   assert.equal(response.status,400);
   assert.equal((await response.json()).code,"IMAGE_ANALYSIS_IMAGE_COUNT_INVALID");
 
-  response = await invoke({prompt:"İncele",images:[image]},{aiError:true});
+  response = await invoke({prompt:"İncele",images:[image]},{enabled:true,aiError:true});
   assert.equal(response.status,502);
   assert.equal((await response.json()).code,"IMAGE_ANALYSIS_FAILED");
 
