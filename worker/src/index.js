@@ -1001,14 +1001,18 @@ export default {
         if (!isAdmin && (!env.DB || typeof env.DB.prepare !== "function")) {
           return json({ error: "Görsel kullanım kotası doğrulanamıyor; işlem güvenlik nedeniyle durduruldu." }, 503);
         }
-        const imageLimiter = env.INTEGRATION_RATE_LIMITER;
-        if (!imageLimiter || typeof imageLimiter.limit !== "function") {
-          return json({ error: "Görsel üretim güvenlik sınırı yapılandırılmamış." }, 503);
+        // Yönetici hesabında AlBiDu günlük kotası ve uygulama düzeyindeki görsel
+        // hız sınırı uygulanmaz. Harici AI sağlayıcısının kendi limitleri geçerlidir.
+        if (!isAdmin) {
+          const imageLimiter = env.INTEGRATION_RATE_LIMITER;
+          if (!imageLimiter || typeof imageLimiter.limit !== "function") {
+            return json({ error: "Görsel üretim güvenlik sınırı yapılandırılmamış." }, 503);
+          }
+          const limited = await imageLimiter.limit({ key: "image-generate:" + authenticatedUser.id });
+          if (limited?.success !== true) {
+            return json({ error: "Çok sık görsel isteği gönderildi. Lütfen bir dakika sonra tekrar deneyin." }, 429);
+          }
         }
-        const limited = await imageLimiter.limit({ key: "image-generate:" + authenticatedUser.id });
-        if (limited?.success !== true) return json({ error: "Çok sık görsel isteği gönderildi. Lütfen bir dakika sonra tekrar deneyin." }, 429);
-        // Yönetici hesabı AlBiDu uygulama kotasından muaftır. Sağlayıcının kendi
-        // Cloudflare Workers AI limitleri ve güvenlik/rate limitleri yine geçerlidir.
         const imageLimit = hasPrimeEntitlement(authenticatedUser) ? 10 : 2;
         let imageReservation = null;
         if (!isAdmin) {
