@@ -2970,26 +2970,25 @@ async function loadWorkspaceFromCloud(section) {
     const kinds = ["projects","library","code","assistants"];
     const local = readWorkspaceData();
     const merged = {};
-    const cloudIds = new Set(result.items.map(item => item.id));
+    const localToSync = [];
     for (const kind of kinds) {
       const byId = new Map();
-      for (const item of result.items.filter(row => row.kind === kind)) {
+      const cloudRows = result.items.filter(row => row.kind === kind);
+      for (const item of cloudRows) {
         byId.set(item.id, {...item,updatedAt:item.updatedAt || new Date().toISOString()});
       }
       for (const item of local[kind]) {
         const normalized = {...item,id:item.id || crypto.randomUUID(),updatedAt:item.updatedAt || new Date().toISOString()};
         const existing = byId.get(normalized.id);
-        if (!existing || Date.parse(normalized.updatedAt) >= Date.parse(existing.updatedAt)) {
+        if (!existing || Date.parse(normalized.updatedAt) > Date.parse(existing.updatedAt)) {
           byId.set(normalized.id,normalized);
+          localToSync.push({...normalized,kind});
         }
       }
       merged[kind] = Array.from(byId.values()).sort((a,b)=>Date.parse(b.updatedAt||0)-Date.parse(a.updatedAt||0));
     }
     writeWorkspaceData(merged,false);
-    const localOnly = kinds.flatMap(kind => merged[kind]
-      .filter(item => !cloudIds.has(item.id))
-      .map(item => ({...item,kind})));
-    for (const item of localOnly) {
+    for (const item of localToSync) {
       workspaceCloudSaveQueue = workspaceCloudSaveQueue.then(() => {
         if (currentUser?.id !== ownerId) return;
         return callWorkspaceApi("workspace.save",{item});
