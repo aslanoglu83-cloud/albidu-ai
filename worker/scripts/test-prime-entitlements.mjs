@@ -14,9 +14,9 @@ assert.equal(hasPrimeEntitlement(null,now),false);
 
 const worker=readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
 assert.match(worker,/hasPrimeEntitlement\(authenticatedUser\)/);
-assert.match(worker,/PRIME_REQUIRED/);
-assert.match(worker,/if \(isCodeTask && !hasPrime\)/);
+assert.doesNotMatch(worker,/PRIME_REQUIRED/);
+assert.doesNotMatch(worker,/if \(isCodeTask && !hasPrime\)/);
 const html=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
-assert.match(html,/AlBiDu Code · Prime gerekli/);
+assert.match(html,/AlBiDu Code · Web Studio/);
 assert.match(html,/window\.albiduPendingCodeTask/);
-console.log("Prime entitlement and Code gate: 12 assertions passed.");
+console.log("Prime image entitlement and Free Code access: assertions passed.");
