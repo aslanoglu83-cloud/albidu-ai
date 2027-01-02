@@ -248,11 +248,12 @@
     if(prime) {
       set("#primeTitle",d.prime);
       set(".prime-dialog > p",d.primeDescriptionLong);
+      set("#primeRenewalNotice",d.primeRenewalNotice);
       const planLabels=[d.monthly,d.quarterly,d.semiannual,d.annual];
       prime.querySelectorAll(".prime-plan strong").forEach((node,index)=>{if(planLabels[index])node.textContent=planLabels[index];});
       const fieldLabels=[d.firstName,d.surname,d.email,d.phoneInternational,d.identityNumber,d.city,d.billingAddress,d.country];
       prime.querySelectorAll(".prime-fields label").forEach((node,index)=>setFirstTextWithin(node,fieldLabels[index]));
-      set(".prime-privacy",d.primePrivacy); set("#primeCancel",d.cancel); set("#primePayButton",d.securePayment);
+      set("#primePrivacy",d.primePrivacy); set("#primeCancel",d.cancel); set("#primePayButton",d.securePayment);
     }
     const currentStatus=$("#status");
     if(currentStatus?.textContent && typeof window.albiduTranslateMessage === "function") {
