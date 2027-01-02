@@ -102,7 +102,7 @@ export function filterAgentToolset(toolset,allowedProviders=[]) {
  return {tools,toolMap};
 }
 function parseArguments(raw) {
- if(typeof raw==="string"){try{return JSON.parse(raw);}catch{throw new Error("Tool arguments were not valid JSON");}}
+ if(typeof raw==="string"){if(raw.length>12000)throw new Error("Tool arguments exceed the 12 KB limit");try{return JSON.parse(raw);}catch{throw new Error("Tool arguments were not valid JSON");}}
  return raw;
 }
 function boundedToolContent(value) {
