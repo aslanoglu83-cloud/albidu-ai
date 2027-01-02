@@ -29,6 +29,33 @@ const MAX_MEMORY_LENGTH = 3000;
 const MAX_PERSISTENT_MEMORIES = 50;
 const MAX_MEMORY_VALUE = 500;
 
+function safeImageDiagnosticCode(value) {
+  return String(value ?? "").slice(0, 80).replace(/[^A-Za-z0-9_.-]/g, "");
+}
+
+function getImageProviderErrorInfo(error) {
+  const candidates = [
+    error, error?.cause, error?.error, error?.errors?.[0],
+    error?.response?.data, error?.response?.data?.errors?.[0]
+  ].filter(value => value && typeof value === "object");
+  const first = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim() !== "");
+  const statusValue = Number(first(...candidates.flatMap(item => [item.status, item.statusCode, item.response?.status])));
+  const status = Number.isInteger(statusValue) && statusValue >= 100 && statusValue <= 599 ? statusValue : null;
+  const code = safeImageDiagnosticCode(first(...candidates.flatMap(item => [item.code, item.error_code, item.type])));
+  const messages = candidates.map(item => String(item.message || item.detail || item.title || "")).filter(Boolean);
+  const message = messages.join(" ").toLowerCase();
+  let failureClass = "unknown_provider_failure";
+  if (/IMAGE_OUTPUT_INVALID/.test(messages.join(" "))) failureClass = "invalid_model_output";
+  else if (status === 401 || status === 403 || /unauthori[sz]ed|forbidden|authentication|billing|payment required/.test(message)) failureClass = "provider_auth_or_billing";
+  else if (status === 404 || /no route for that uri|unknown model|model not found/.test(message)) failureClass = "model_not_found";
+  else if (status === 400 || /user input error|invalid input|unsupported field|bad request/.test(message)) failureClass = "invalid_model_request";
+  else if (status === 429 || /rate.?limit|too many requests|capacity exceeded/.test(message)) failureClass = "provider_rate_limited";
+  else if (status === 408 || /timed? ?out|timeout|aborterror/.test(message)) failureClass = "provider_timeout";
+  else if ((status !== null && status >= 500) || /temporar|service unavailable|overload|upstream error|internal error/.test(message)) failureClass = "provider_unavailable";
+  const name = safeImageDiagnosticCode(first(...candidates.map(item => item.name))) || "Error";
+  return { status, code, failureClass, name };
+}
+
 async function runImageInferenceWithRetry(infer, options = {}) {
   const attempts = Math.max(1, Math.min(2, Number(options.attempts) || 2));
   const delayMs = Math.max(0, Math.min(1000, Number(options.delayMs) || 500));
@@ -986,17 +1013,14 @@ export default {
             console.error("IMAGE_QUOTA_RELEASE_ERROR");
           }
           const providerError = error && typeof error === "object" ? error : {};
-          const providerStatusValue = Number(providerError.status ?? providerError.statusCode ?? providerError.response?.status);
-          const providerStatus = Number.isInteger(providerStatusValue) && providerStatusValue >= 100 && providerStatusValue <= 599
-            ? providerStatusValue : null;
-          const providerCode = safeText(providerError.code ?? providerError.error?.code ?? providerError.cause?.code ?? "", 80)
-            .replace(/[^A-Za-z0-9_.-]/g, "");
-          const errorName = safeText(providerError.name || "Error", 60).replace(/[^A-Za-z0-9_.-]/g, "");
+          const providerInfo = getImageProviderErrorInfo(providerError);
           const diagnosticId = crypto.randomUUID();
-          const failureKind = String(providerError.message || "").includes("IMAGE_OUTPUT_INVALID")
+          const failureKind = providerInfo.failureClass === "invalid_model_output"
             ? "INVALID_MODEL_OUTPUT" : "PROVIDER_OR_RUNTIME_FAILURE";
           console.error("IMAGE_GENERATION_ERROR", JSON.stringify({
-            diagnosticId, failureKind, errorName, providerStatus, providerCode,
+            diagnosticId, failureKind, providerFailureClass: providerInfo.failureClass,
+            errorName: providerInfo.name, providerStatus: providerInfo.status,
+            providerCode: providerInfo.code || null,
             referenceCount: referenceImages.length,
             quotaReservationReleased
           }));
@@ -1006,8 +1030,9 @@ export default {
               : "Görsel üretimi tamamlanamadı. Kota iadesi doğrulanamadı; tekrar denemeden önce destekle iletişime geçin. Tanı kodu: " + diagnosticId,
             code: "IMAGE_GENERATION_FAILED",
             diagnosticId,
-            providerStatus,
-            providerCode: providerCode || null,
+            providerStatus: providerInfo.status,
+            providerCode: providerInfo.code || null,
+            diagnosticClass: providerInfo.failureClass,
             quotaRestored: quotaReservationReleased
           }, 502);
         }
