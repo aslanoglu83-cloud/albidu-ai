@@ -6,11 +6,14 @@ const connections=[
  {id:"slack-1",provider_id:"slack",status:"connected",granted_permissions:["channels.read"]},
  {id:"gh-pending",provider_id:"github",status:"pending",granted_permissions:["repo.read.public"]}
 ];
-const toolset=buildAgentToolset({enabledProviders:["github","google-workspace","slack","pubmed","unknown"],connections});
+const toolset=buildAgentToolset({enabledProviders:["github","google-workspace","slack","pubmed","workspace","unknown"],connections});
 assert.ok(toolset.tools.some(t=>t.function.name==="albidu_github_get_repository"));
 assert.ok(toolset.tools.some(t=>t.function.name==="albidu_google_workspace_search_gmail"));
 assert.ok(toolset.tools.some(t=>t.function.name==="albidu_slack_list_channels"));
 assert.ok(toolset.tools.some(t=>t.function.name==="albidu_pubmed_search_literature"));
+assert.ok(toolset.tools.some(t=>t.function.name==="albidu_workspace_list_workspace_items"));
+assert.ok(toolset.tools.some(t=>t.function.name==="albidu_workspace_get_workspace_item"));
+assert.equal(toolset.toolMap.albidu_workspace_get_workspace_item.connectionId,null);
 assert.ok(!toolset.tools.some(t=>t.function.name==="albidu_google_workspace_list_drive_files"));
 assert.equal(toolset.toolMap.albidu_github_get_repository.connectionId,"gh-1");
 assert.equal(buildAgentToolset({enabledProviders:["github"],connections:[]}).tools.length,0);
@@ -54,4 +57,15 @@ const limited=await runAgentToolLoop({
 });
 assert.match(limited.choices[0].message.content,/Araç sınırına ulaşıldı/);
 assert.equal(count,3);
+let workspaceInvoked=0;
+await runAgentToolLoop({
+ ai:{},model:"test",input:{messages:[{role:"user",content:"Kayıtlı projelerimi listele"}]},
+ toolset,runAIWithRetry:async(_ai,_model,input)=>{
+  if(input.tools?.length)return {choices:[{message:{tool_calls:[{id:"ws-1",type:"function",function:{name:"albidu_workspace_list_workspace_items",arguments:'{"kind":"projects","limit":10}'}}]}}]};
+  return {choices:[{message:{content:"Projeler listelendi."}}]};
+ },
+ invoke:async tool=>{workspaceInvoked++;assert.equal(tool.providerId,"workspace");assert.equal(tool.toolName,"list_workspace_items");assert.deepEqual(tool.input,{kind:"projects",limit:10});return [{title:"Project A"}];}
+});
+assert.equal(workspaceInvoked,1);
+
 console.log("AI_AGENT_TOOLS_PASSED: explicit provider toggles, connection/permission filtering, schema validation, read-only tool loop and bounded calls.");
