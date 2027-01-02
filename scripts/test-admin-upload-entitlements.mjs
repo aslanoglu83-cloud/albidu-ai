@@ -12,6 +12,6 @@ const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
 assert.match(html,/await import\("\.\/assets\/admin-entitlements\.mjs"\)/);
 assert.match(html,/!isAdminOwner\(currentUser\) && file\.size > 12 \* 1024 \* 1024/);
 assert.match(html,/bitmap\.width \* bitmap\.height > 50000000/);
-assert.match(html,/dataUrl\.length > 850000/);
+assert.match(html,/dataUrl\.length > 1400000/);
 
 console.log("ADMIN_UPLOAD_ENTITLEMENTS_PASSED: owner bypasses the per-photo raw byte cap; non-admin and decoded-pixel/request safety guards remain.");
