@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import Worker from "../src/index.js";
 
 class FakeD1 {
-  constructor() { this.rows = new Map(); }
+  constructor() { this.rows = new Map(); this.failRelease = false; }
   async batch(items) { assert.equal(items.length, 2); return [{success:true},{success:true}]; }
   prepare(sql) {
     return { sql, bind: (...args) => ({
@@ -24,6 +24,7 @@ class FakeD1 {
       },
       run: async () => {
         const [id,userId] = args, row=this.rows.get(id);
+        if (this.failRelease && !sql.startsWith("UPDATE")) return {meta:{changes:0}};
         if (!row || row.userId!==userId || row.status!=="reserved") return {meta:{changes:0}};
         if (sql.startsWith("UPDATE")) row.status="charged";
         else this.rows.delete(id);
@@ -113,8 +114,18 @@ try {
   assert.match(failed.body.diagnosticId,/^[0-9a-f-]{36}$/i);
   assert.equal(failed.body.providerStatus,503);
   assert.equal(failed.body.providerCode,"MODEL_UNAVAILABLE");
+  assert.equal(failed.body.quotaRestored,true,"successful reservation release must be reported");
   assert.equal([...db.rows.values()].filter(x=>x.status==="reserved"&&x.type==="image").length,0,
     "failed generation must release its reservation");
+
+  // A release operation that reports zero changes must never be described as a refund.
+  db.failRelease=true;
+  const refundNotConfirmed=await call({action:"image.generate",prompt:"A detailed watercolor mountain"});
+  assert.equal(refundNotConfirmed.status,502);
+  assert.equal(refundNotConfirmed.body.quotaRestored,false);
+  assert.match(refundNotConfirmed.body.error,/iadesi doğrulanamadı/i);
+  db.failRelease=false;
+  for (const [id,row] of db.rows) if(row.status==="reserved"&&row.type==="image") db.rows.delete(id);
   aiFails=false;
 
   const second=await call({action:"image.generate",prompt:"A red vintage bicycle in a studio"});
@@ -127,7 +138,7 @@ try {
   const rateLimited=await call({action:"image.generate",prompt:"A lighthouse on a cliff"});
   assert.equal(rateLimited.status,429);
   assert.equal(rateLimited.body.error.includes("Çok sık"),true);
-  assert.equal(aiCalls,3,"rate limited and quota blocked requests must not call AI");
+  assert.equal(aiCalls,4,"rate limited and quota blocked requests must not call AI");
 
   const before=aiCalls;
   const short=await call({action:"image.generate",prompt:"tiny"});

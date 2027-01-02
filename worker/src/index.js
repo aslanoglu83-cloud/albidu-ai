@@ -949,8 +949,15 @@ export default {
             quota: { used: imageReservation.used, limit: imageReservation.limit, remaining: Math.max(0, imageReservation.limit - imageReservation.used) }
           });
         } catch (error) {
-          try { await releaseDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id }); }
-          catch { console.error("IMAGE_QUOTA_RELEASE_ERROR"); }
+          let quotaReservationReleased = false;
+          try {
+            quotaReservationReleased = await releaseDailyUsage(env.DB, {
+              id: imageReservation.id,
+              userId: authenticatedUser.id
+            }) === true;
+          } catch {
+            console.error("IMAGE_QUOTA_RELEASE_ERROR");
+          }
           const providerError = error && typeof error === "object" ? error : {};
           const providerStatusValue = Number(providerError.status ?? providerError.statusCode ?? providerError.response?.status);
           const providerStatus = Number.isInteger(providerStatusValue) && providerStatusValue >= 100 && providerStatusValue <= 599
@@ -964,14 +971,17 @@ export default {
           console.error("IMAGE_GENERATION_ERROR", JSON.stringify({
             diagnosticId, failureKind, errorName, providerStatus, providerCode,
             referenceCount: referenceImages.length,
-            quotaReservationReleased: true
+            quotaReservationReleased
           }));
           return json({
-            error: "Görsel üretimi tamamlanamadı. Kota hakkınız geri bırakıldı. Destek için tanı kodunu paylaşın: " + diagnosticId,
+            error: quotaReservationReleased
+              ? "Görsel üretimi tamamlanamadı. Kota hakkınız geri bırakıldı. Destek için tanı kodunu paylaşın: " + diagnosticId
+              : "Görsel üretimi tamamlanamadı. Kota iadesi doğrulanamadı; tekrar denemeden önce destekle iletişime geçin. Tanı kodu: " + diagnosticId,
             code: "IMAGE_GENERATION_FAILED",
             diagnosticId,
             providerStatus,
-            providerCode: providerCode || null
+            providerCode: providerCode || null,
+            quotaRestored: quotaReservationReleased
           }, 502);
         }
       }
