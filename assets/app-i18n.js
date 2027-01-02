@@ -266,6 +266,7 @@
         dueAt:$("#taskDueAt")?.value||"",remindAt:$("#taskRemindAt")?.value||"",
         recurrence:$("#taskRecurrence")?.value||"none",leadDays:$("#taskLeadDays")?.value||"0"
       }:null;
+      const panelWasHidden=$("#workspacePanel")?.classList.contains("hidden")===true;
       const renderResult=activeSection==="Sohbetler ve görevler"
         ? window.albiduRenderTaskWorkspace?.()
         : window.albiduRenderWorkspaceSection(activeSection);
@@ -277,13 +278,22 @@
           $("#workspaceForm").querySelector("button").textContent=window.albiduI18nText?.("Değişiklikleri kaydet")||"Değişiklikleri kaydet";
         }
       }
-      if(taskSnapshot && renderResult && typeof renderResult.then==="function") {
+      if(activeSection!=="Sohbetler ve görevler" && panelWasHidden) {
+        $("#workspacePanel")?.classList.add("hidden");
+        $("#panelToggle").textContent=d.showPanel;
+      }
+      if(activeSection==="Sohbetler ve görevler" && renderResult && typeof renderResult.then==="function") {
         renderResult.then(()=>{
-          if(!$("#taskCreateForm")) return;
-          $("#taskKind").value=taskSnapshot.kind; $("#taskTitle").value=taskSnapshot.title;
-          $("#taskDetails").value=taskSnapshot.details; $("#taskDueAt").value=taskSnapshot.dueAt;
-          $("#taskRemindAt").value=taskSnapshot.remindAt; $("#taskRecurrence").value=taskSnapshot.recurrence;
-          $("#taskLeadDays").value=taskSnapshot.leadDays;
+          if(taskSnapshot && $("#taskCreateForm")) {
+            $("#taskKind").value=taskSnapshot.kind; $("#taskTitle").value=taskSnapshot.title;
+            $("#taskDetails").value=taskSnapshot.details; $("#taskDueAt").value=taskSnapshot.dueAt;
+            $("#taskRemindAt").value=taskSnapshot.remindAt; $("#taskRecurrence").value=taskSnapshot.recurrence;
+            $("#taskLeadDays").value=taskSnapshot.leadDays;
+          }
+          if(panelWasHidden) {
+            $("#workspacePanel")?.classList.add("hidden");
+            $("#panelToggle").textContent=d.showPanel;
+          }
         });
       }
     }
