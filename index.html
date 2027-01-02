@@ -3695,7 +3695,7 @@ function renderWorkspaceSection(section) {
         '<input id="ragDocDate" type="date" aria-label="Belge tarihi">'+
         '<select id="ragDocLanguage" aria-label="Belge dili"><option value="tr">Türkçe</option><option value="en">English</option><option value="und">Belirtilmedi</option></select>'+
         '<select id="ragDocLicense" aria-label="Kullanım izni"><option value="owned">Kendi belgem</option><option value="user_attested">Kullanma iznim olduğunu beyan ediyorum</option><option value="licensed">Lisanslı</option><option value="public_domain">Kamu malı</option></select>'+
-        '<label>Metin dosyası (.txt, .md, .csv, .json; en fazla 100 KB) <input id="ragDocFile" type="file" accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"></label>'+
+        '<label>Belge dosyası (.txt, .md, .csv, .json, .pdf, .docx; en fazla 100 KB) <input id="ragDocFile" type="file" accept=".txt,.md,.csv,.json,.pdf,.docx,text/plain,text/markdown,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>'+
         '<textarea id="ragDocText" maxlength="100000" rows="7" required placeholder="Belge metnini buraya yapıştır…"></textarea>'+
         '<button type="submit" id="ragIngestButton">Bilgi tabanına ekle</button>'+
       '</form>'+
@@ -3745,8 +3745,23 @@ function renderWorkspaceSection(section) {
     $("ragDocFile").addEventListener("change",async()=>{
       const file=$("ragDocFile").files?.[0];if(!file)return;
       if(file.size>100000){status.textContent="Dosya 100 KB sınırını aşıyor.";return;}
-      try{$("ragDocText").value=await file.text();if(!$("ragDocTitle").value)$("ragDocTitle").value=file.name.replace(/\.[^.]+$/,"");}
-      catch(error){status.textContent="Dosya okunamadı: "+error.message;}
+      const extension=(file.name.split(".").pop()||"").toLowerCase();
+      const allowed=["txt","md","csv","json","pdf","docx"];
+      if(!allowed.includes(extension)){status.textContent="Desteklenmeyen dosya türü. TXT, MD, CSV, JSON, PDF ve DOCX kullanın.";return;}
+      const input=$("ragDocFile");input.disabled=true;status.textContent="Belge metni güvenli sınırlar içinde çıkarılıyor…";
+      try{
+        let extracted="";
+        if(extension==="pdf")extracted=await extractPdfText(file);
+        else if(extension==="docx")extracted=await extractDocxText(file);
+        else extracted=await file.text();
+        extracted=String(extracted||"").replace(/\u0000/g,"").trim();
+        if(!extracted){throw new Error(extension==="pdf"?"PDF içinden metin çıkarılamadı. Taranmış belge için OCR henüz desteklenmiyor.":"Belgede okunabilir metin bulunamadı.");}
+        if(extracted.length>100000){throw new Error("Çıkarılan metin 100.000 karakter sınırını aşıyor. Belgeyi küçültüp yeniden deneyin.");}
+        $("ragDocText").value=extracted;
+        if(!$("ragDocTitle").value)$("ragDocTitle").value=file.name.replace(/\.[^.]+$/,"");
+        status.textContent=extension==="pdf"?"PDF metni çıkarıldı. Sayfa işaretleri metinde korunur.":extension==="docx"?"Word metni çıkarıldı.":"Metin dosyası okundu.";
+      }catch(error){status.textContent="Belge okunamadı: "+String(error?.message||error);}
+      finally{input.disabled=false;}
     });
     ingestForm.addEventListener("submit",async event=>{
       event.preventDefault();if(!ragAvailable)return;
