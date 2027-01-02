@@ -49,8 +49,8 @@ export function buildAdminReadiness(env,request,language="tr") {
   const supabaseReady = has("SUPABASE_URL") && has("SUPABASE_PUBLISHABLE_KEY") && has("SUPABASE_SERVICE_ROLE_KEY");
   const checks = [
     check("admin_rights","Yönetici ayrıcalıkları","Admin privileges","ready",
-      "AlBiDu günlük kullanım kotası ve uygulama görsel hız sınırı yönetici hesabına uygulanmaz; dış sağlayıcı kotaları geçerlidir.",
-      "AlBiDu daily usage quota and app image rate limit do not apply to the admin; external provider quotas still apply."),
+      "AlBiDu günlük kullanım kotası, uygulama görsel hız sınırı ve yöneticiye özel ham fotoğraf dosya boyutu sınırı uygulanmaz; tarayıcı güvenlik ve model başına referans sınırları ile dış sağlayıcı kotaları geçerlidir.",
+      "AlBiDu daily usage quota, app image rate limit and owner raw photo file-size cap do not apply; browser safety, per-request model reference limits and external provider quotas still apply."),
     check("code_studio","Code Studio","Code Studio","ready",
       "HTML, CSS ve JavaScript web uygulaması düzenleyicisi kullanılabilir.",
       "HTML, CSS and JavaScript web app editor is available."),
