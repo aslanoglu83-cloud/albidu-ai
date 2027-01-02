@@ -35,6 +35,8 @@ jobs:
         run: node scripts/test-ai-studio.mjs
       - name: Test Data Studio charts
         run: node scripts/test-data-studio.mjs
+      - name: Test integration provider configuration status
+        run: node worker/scripts/test-integration-catalog-config.mjs
       - name: Test account-scoped cloud workspace storage
         run: |
           node worker/scripts/test-workspace-store.mjs

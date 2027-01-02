@@ -8,7 +8,7 @@
     { id: "supabase", name: "Supabase", detail: "Yalnızca proje metaverisi. SQL ve veritabanı yazma işlemleri kapalı.", group: "Geliştirme", tokenAuth: true, statusLabel: "API anahtarıyla güvenli bağlantı", actionLabel: "API anahtarıyla bağla" },
     { id: "cloudflare", name: "Cloudflare", detail: "Hesap ve Worker envanteri. Dağıtım ve DNS yazma kapalı.", group: "Geliştirme", tokenAuth: true, statusLabel: "API token ile güvenli bağlantı", actionLabel: "API token ile bağla" },
     { id: "firecrawl", name: "Firecrawl", detail: "Devre dışı: SSRF, DNS ve yönlendirme güvenlik kontrolleri tamamlanana kadar sayfa çıkarımı yapılmaz.", group: "Araştırma", statusLabel: "Güvenlik incelemesi", actionLabel: "Güvenlik nedeniyle kapalı" },
-    { id: "dropbox", name: "Dropbox", detail: "Hesap ve dosya/klasör metaverisi; dosya içeriği okuma, yükleme ve paylaşım kapalı. OAuth staging migration ve istemci ayarı bekleniyor.", group: "Dosyalar", oauth: false, statusLabel: "OAuth yapılandırması bekleniyor", actionLabel: "OAuth kurulumu bekliyor" },
+    { id: "dropbox", name: "Dropbox", detail: "Hesap ve dosya/klasör metaverisi; dosya içeriği okuma, yükleme ve paylaşım kapalı.", group: "Dosyalar", oauth: true, statusLabel: "OAuth yapılandırması bekleniyor", actionLabel: "Dropbox hesabını bağla" },
     { id: "pubmed", name: "PubMed", detail: "NCBI üzerinden herkese açık biyomedikal literatür araması.", group: "Araştırma", public: true },
     { id: "automation", name: "n8n · Make · Zapier", detail: "Hazırlanıyor: n8n, Make ve Zapier iş akışı çalıştırma henüz sunulmuyor.", group: "Otomasyon", statusLabel: "Geliştirme aşamasında", actionLabel: "Hazırlanıyor" },
     { id: "mcp-servers", name: "Özel MCP sunucuları", detail: "Yalnızca yönetici onaylı bağlantı kaydı; dış ağ çağrıları ve araç çalıştırma kapalı.", group: "Geliştirici araçları", statusLabel: "Yönetici onayı ve güvenlik incelemesi bekliyor", actionLabel: "Onay bekliyor" },
@@ -757,11 +757,12 @@
           : connected ? "Bağlı"
           : pending ? "Yetkilendirme bekleniyor"
           : revoked ? "Bağlantı iptal edildi"
+          : serverStatus === "configuration_required" ? "Sunucu yapılandırması gerekli"
           : serverStatus === "connectable" && provider.oauth ? "Bağlı değil"
           : provider.statusLabel || (serverStatus === "planned" ? "Geliştirme aşamasında" : "Durum doğrulanamadı");
         top.append(make("span", "integration-status" + (connected ? " connected" : ""), status));
         card.append(top);
-        card.append(make("p", "", provider.detail));
+        card.append(make("p", "", serverCatalogItem?.configurationIssue || provider.detail));
         const button = make("button", "", provider.public || serverStatus === "available" ? "Kullanılabilir" : connected ? "Bağlandı" : pending ? "Yetkilendirme bekleniyor" : provider.oauth && serverStatus === "connectable" ? "Hesabı bağla" : provider.tokenAuth && serverStatus === "connectable" ? provider.actionLabel : (provider.actionLabel || "Hazırlanıyor"));
         button.type = "button";
         button.disabled = provider.public || serverStatus === "available" || connected || (!provider.oauth && !provider.tokenAuth) || serverStatus !== "connectable";

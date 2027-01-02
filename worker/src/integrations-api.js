@@ -14,7 +14,8 @@ import { readBoundedResponseText } from "../../integrations/src/response-utils.m
 const PROVIDER_NAMES = Object.freeze({
   "google-workspace": "Google Workspace",
   github: "GitHub",
-  slack: "Slack"
+  slack: "Slack",
+  dropbox: "Dropbox"
 });
 const OAUTH_PROVIDERS_ALLOWED = new Set(Object.keys(PROVIDER_NAMES));
 const encoder = new TextEncoder();
@@ -90,6 +91,27 @@ function oauthConfig(providerId, env) {
   if (!clientId || !clientSecret) throw new Error(providerId + " OAuth credentials are not configured.");
   return { clientId, clientSecret };
 }
+
+function integrationRateLimitIssue(env) {
+  return !env.INTEGRATION_RATE_LIMITER || typeof env.INTEGRATION_RATE_LIMITER.limit !== "function"
+    ? "Entegrasyon istek sınırı yapılandırılmamış."
+    : null;
+}
+function integrationEncryptionIssue(env) {
+  try { resolveIntegrationKeyring(env); return null; }
+  catch { return "Entegrasyon şifreleme anahtarı yapılandırılmamış."; }
+}
+function oauthConfigurationIssue(providerId, env, origin) {
+  const prefix = providerId === "google-workspace" ? "GOOGLE" : providerId.toUpperCase();
+  if (!env[prefix + "_CLIENT_ID"] || !env[prefix + "_CLIENT_SECRET"]) {
+    return providerId + " OAuth Client ID/Secret yapılandırılmamış.";
+  }
+  if (!env.INTEGRATION_OAUTH_REDIRECT_URI) return "OAuth callback adresi yapılandırılmamış.";
+  if (env.INTEGRATION_OAUTH_REDIRECT_URI !== origin + "/integrations/oauth/callback") {
+    return "OAuth callback adresi bu Worker ile eşleşmiyor.";
+  }
+  return integrationRateLimitIssue(env) || integrationEncryptionIssue(env);
+}
 function appRedirect(env, params) {
   const raw = env.INTEGRATION_APP_URL;
   if (!raw) throw new Error("Integration app redirect is not configured.");
@@ -144,16 +166,19 @@ async function verifyProviderToken(providerId, accessToken) {
   const endpoints = {
     "google-workspace": "https://www.googleapis.com/oauth2/v3/userinfo",
     github: "https://api.github.com/user",
-    slack: "https://slack.com/api/auth.test"
+    slack: "https://slack.com/api/auth.test",
+    dropbox: "https://api.dropboxapi.com/2/users/get_current_account"
   };
   const response = await fetch(endpoints[providerId], {
+    method: providerId === "dropbox" ? "POST" : "GET",
     headers: {
       Authorization: "Bearer " + accessToken,
       Accept: providerId === "github" ? "application/vnd.github+json" : "application/json",
       ...(providerId === "github" ? {
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "AlBiDu-AI"
-      } : {})
+      } : {}),
+      ...(providerId === "dropbox" ? {"Content-Type":"application/json"} : {})
     },
     redirect: "manual",
     signal: AbortSignal.timeout(12000)
@@ -186,11 +211,15 @@ async function verifyProviderToken(providerId, accessToken) {
   if (providerId === "google-workspace" && !profile.sub) throw new Error("Google identity could not be verified.");
   if (providerId === "github" && !profile.id) throw new Error("GitHub identity could not be verified.");
   if (providerId === "slack" && !profile.team_id) throw new Error("Slack workspace identity could not be verified.");
+  if (providerId === "dropbox" && !profile.account_id) throw new Error("Dropbox account identity could not be verified.");
   if (providerId === "google-workspace") {
     return { ref: String(profile.sub), displayName: profile.email || "Google Workspace" };
   }
   if (providerId === "github") {
     return { ref: String(profile.id), displayName: "GitHub · " + String(profile.login || "Hesap").slice(0, 60) };
+  }
+  if (providerId === "dropbox") {
+    return { ref: String(profile.account_id), displayName: "Dropbox · " + String(profile.name?.display_name || "Hesap").slice(0, 60) };
   }
   return {
     ref: String(profile.team_id) + ":" + String(profile.user_id || profile.bot_id || "workspace"),
@@ -375,12 +404,21 @@ export async function handleIntegrationsApi({ request, env, user, body, cors = {
   const action = String(body?.action || "");
   try {
     if (action === "integrations.catalog") {
+      const origin = new URL(request.url).origin;
+      const sharedIssue = integrationRateLimitIssue(env) || integrationEncryptionIssue(env);
       return json({
         success: true,
-        integrations: INTEGRATION_CATALOG.map(item => ({
-          ...item,
-          status: item.id === "pubmed" ? "available" : OAUTH_PROVIDERS_ALLOWED.has(item.id) ? "connectable" : item.status
-        }))
+        integrations: INTEGRATION_CATALOG.map(item => {
+          if (item.id === "pubmed") return {...item,status:"available",configurationIssue:null};
+          if (OAUTH_PROVIDERS_ALLOWED.has(item.id)) {
+            const configurationIssue = oauthConfigurationIssue(item.id,env,origin);
+            return {...item,status:configurationIssue?"configuration_required":"connectable",configurationIssue};
+          }
+          if (["supabase","cloudflare"].includes(item.id)) {
+            return {...item,status:sharedIssue?"configuration_required":"connectable",configurationIssue:sharedIssue};
+          }
+          return {...item,configurationIssue:null};
+        })
       }, 200, cors);
     }
     if (action === "integrations.admin.status") {
