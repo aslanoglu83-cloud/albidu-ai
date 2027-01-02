@@ -2662,11 +2662,18 @@ async function verifyAccountPhoneOtp() {
   $("accountPhoneSendBtn").classList.remove("hidden");
   $("accountPhoneHelp").textContent="Telefon numaranız doğrulandı. Şifre kurtarmada SMS yöntemini kullanabilirsiniz.";
 }
+function getPhoneVerificationErrorMessage(error) {
+  const message=String(error?.message||"");
+  if(/Unable to get SMS provider|SMS provider/i.test(message)) {
+    return "SMS sağlayıcısı Supabase projesinde yapılandırılmamış. Telefon doğrulaması şu anda kullanılamıyor. Supabase Dashboard > Authentication > Providers > Phone bölümünde bir SMS sağlayıcısı yapılandırılmalı. Sağlayıcı etkinleştirilmeden SMS gönderilemez. Şimdilik e-posta ile şifre kurtarmayı kullanabilirsiniz.";
+  }
+  return message||"Telefon doğrulama işlemi tamamlanamadı.";
+}
 async function runAccountPhoneAction(action) {
   const button=action==="send"?$("accountPhoneSendBtn"):$("accountPhoneVerifyBtn");
   const label=button.textContent;button.disabled=true;button.textContent="İşleniyor…";
   try{if(action==="send")await sendAccountPhoneOtp();else await verifyAccountPhoneOtp();}
-  catch(error){console.error("ACCOUNT_PHONE_ERROR",error);$("accountPhoneHelp").textContent=error.message||"Telefon doğrulama işlemi tamamlanamadı.";}
+  catch(error){console.error("ACCOUNT_PHONE_ERROR",error);$("accountPhoneHelp").textContent=getPhoneVerificationErrorMessage(error);}
   finally{if(!button.classList.contains("hidden")){button.disabled=false;if(button.textContent==="İşleniyor…")button.textContent=label;}}
 }
 async function saveUserSettings() {
