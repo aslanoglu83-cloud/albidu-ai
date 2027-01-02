@@ -2505,7 +2505,7 @@ async function sendMessage() {
         (item.truncated ? "\n[Dosya içeriği aktarım sınırında kısaltıldı.]" : "")
       ).join("\n\n")
     : "";
-  let effectivePrompt = (prompt || "Eklediğim dosyaları incele ve özetle.") + attachmentContext;
+  let effectivePrompt = (prompt || (pendingImageAttachments.length ? "Eklediğim fotoğrafları incele." : "Eklediğim dosyaları incele ve özetle.")) + attachmentContext;
   let boundedPrompt = effectivePrompt.length > 15000
     ? effectivePrompt.slice(0, 15000) + "\n[Dosya içeriği 15.000 karakterlik güvenli aktarım sınırında kısaltıldı.]"
     : effectivePrompt;
@@ -2636,6 +2636,7 @@ async function sendMessage() {
       return;
     }
 
+    const imageRequest = /^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i.test(prompt);
     if (pendingImageAttachments.length > 0 && !imageRequest) {
       setStatus("Fotoğraflar inceleniyor…");
       const analysisResponse = await fetch(API_URL, {
@@ -2667,7 +2668,6 @@ async function sendMessage() {
       return;
     }
 
-    const imageRequest = /^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i.test(prompt);
     if (imageRequest) {
       const imagePrompt = prompt.replace(/^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i, "").trim();
       if (imagePrompt.length < 8) throw new Error("Nasıl bir görsel istediğinizi en az birkaç kelimeyle açıklayın.");
