@@ -3,8 +3,11 @@ import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const worker = await readFile(new URL("../worker/src/index.js", import.meta.url), "utf8");
+const i18n = await readFile(new URL("../assets/app-i18n.js", import.meta.url), "utf8");
 
 assert.match(html, /data-section="AI Studio"/);
+assert.match(i18n, /set\(\x27\[data-section="AI Studio"\] \.nav-label\x27,d\.aiStudio\)/);
+assert.match(i18n, /"Asistanı etkinleştir":"Activate assistant"/);
 assert.match(html, /"AI Studio":\{key:"assistants"/);
 assert.match(html, /assistants:Array\.isArray\(value\.assistants\)/);
 assert.match(html, /Asistanı etkinleştir/);
