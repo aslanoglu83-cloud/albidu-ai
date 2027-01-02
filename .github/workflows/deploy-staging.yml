@@ -1,0 +1,126 @@
+name: AlBiDu AI - Verified Staging Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "worker/**"
+      - "wrangler.staging.toml"
+      - "scripts/**"
+      - ".github/workflows/deploy-staging.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: albidu-worker-staging
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate before staging deployment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Block un-applied D1 migration changes
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          if git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- migrations | grep -q .; then
+            echo "::error::A D1 migration changed. Apply and verify the migration against staging separately before deploying Worker code."
+            exit 1
+          fi
+
+      - name: Validate frontend and Worker source
+        run: |
+          node scripts/validate.mjs
+          test -f worker/src/index.js
+          for file in worker/src/*.mjs; do node --check "$file"; done
+          node --check worker/src/index.js
+
+      - name: Run RAG regression suite
+        run: |
+          node worker/scripts/test-rag-core.mjs
+          node worker/scripts/test-rag-chat.mjs
+          node worker/scripts/test-rag-document-management.mjs
+          node worker/scripts/test-rag-api-contract.mjs
+          node worker/scripts/test-rag-eval-dataset.mjs
+          node worker/scripts/test-worker-health.mjs
+          node worker/scripts/test-admin-readiness.mjs
+
+      - name: Validate staging Worker bundle and bindings
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.staging.toml
+
+  deploy:
+    name: Deploy validated code to staging
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Verify Cloudflare deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::GitHub Actions secret CLOUDFLARE_API_TOKEN is missing or empty."
+            exit 1
+          fi
+
+      - name: Deploy staging Worker
+        id: deploy_staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@4 deploy --config wrangler.staging.toml
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify staging health and readiness
+        run: |
+          set -euo pipefail
+          BASE="https://albidu-ai-staging-api.aslanoglu83.workers.dev"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error "$BASE/health" -o /tmp/albidu-staging-health.json &&
+               curl --fail --silent --show-error "$BASE/ready" -o /tmp/albidu-staging-ready.json &&
+               node --input-type=module -e '
+                 import { readFileSync } from "node:fs";
+                 const health = JSON.parse(readFileSync("/tmp/albidu-staging-health.json", "utf8"));
+                 const ready = JSON.parse(readFileSync("/tmp/albidu-staging-ready.json", "utf8"));
+                 const checks = ready.checks || {};
+                 if (health.ok !== true || health.service !== "albidu-ai-api" || health.status !== "healthy") process.exit(1);
+                 if (ready.ok !== true || ready.status !== "ready" || Object.values(checks).some(value => value !== true)) process.exit(1);
+               '; then
+              echo "Staging Worker health and readiness passed."
+              exit 0
+            fi
+            echo "Staging verification attempt $attempt/12 failed; waiting 5 seconds."
+            sleep 5
+          done
+          echo "::error::Staging Worker failed post-deploy health/readiness verification."
+          exit 1
+
+      - name: Automatically roll back failed staging deployment
+        if: failure() && steps.deploy_staging.outputs.deployed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "Staging verification failed. Restoring the previously uploaded Worker version."
+          npx --yes wrangler@4 rollback --config wrangler.staging.toml --message "Automatic rollback: AlBiDu staging health check failed"
+          echo "Staging rollback command completed."
