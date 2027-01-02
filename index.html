@@ -2965,7 +2965,7 @@ async function renderTaskWorkspace() {
   panel.classList.remove("admin-mode");
   panel.classList.add("active");
   panel.classList.remove("hidden");
-  $("panelToggle").textContent = "Yan paneli gizle";
+  $("panelToggle").textContent = window.albiduAppLanguage === "en" ? "Hide side panel" : "Yan paneli gizle";
   panel.innerHTML =
     '<h3>Sohbetler ve görevler</h3>' +
     '<p>Hatırlatmalarını ve yapılacak işlerini hesabında sakla. Zamanı gelen hatırlatmalar uygulama içi bildirim kutusuna düşer.</p>' +
@@ -3203,7 +3203,7 @@ function renderWorkspaceSection(section) {
         const card = document.createElement("article");
         card.className = "workspace-item";
         const title = document.createElement("strong");
-        title.textContent = conversation.title || "Yeni sohbet";
+        title.textContent = conversation.title || t("Yeni sohbet");
         const preview = document.createElement("p");
         const lastMessage = Array.isArray(conversation.messages)
           ? [...conversation.messages].reverse().find(message => message.role === "user" || message.role === "assistant")
@@ -3229,7 +3229,7 @@ function renderWorkspaceSection(section) {
             renderWorkspaceSection(section);
             setStatus(index >= 0 ? t("Sohbet sabitlemesi kaldırıldı.") : t("Sohbet sabitlendi."));
           } catch (error) {
-            setStatus("Sohbet sabitlenemedi: " + error.message);
+            setStatus((window.albiduAppLanguage === "en" ? "Could not pin chat: " : "Sohbet sabitlenemedi: ") + error.message);
           }
         });
         actions.append(open, pin);
@@ -3295,9 +3295,11 @@ function renderWorkspaceSection(section) {
         return;
       }
       $("prompt").value = [
-        "AlBiDu Code görevi: Aşağıdaki kodu veya gereksinimi incele. Gerekli düzeltmeleri, güvenlik risklerini ve testleri açıkla. Kod verilmişse düzeltilmiş eksiksiz sürümü sun.",
-        title ? "Başlık: " + title : "",
-        code ? "Kod / gereksinim:\\n" + code : ""
+        window.albiduAppLanguage === "en"
+          ? "AlBiDu Code task: Review the following code or requirements. Explain necessary fixes, security risks and tests. If code is provided, return the complete corrected version."
+          : "AlBiDu Code görevi: Aşağıdaki kodu veya gereksinimi incele. Gerekli düzeltmeleri, güvenlik risklerini ve testleri açıkla. Kod verilmişse düzeltilmiş eksiksiz sürümü sun.",
+        title ? (window.albiduAppLanguage === "en" ? "Title: " : "Başlık: ") + title : "",
+        code ? (window.albiduAppLanguage === "en" ? "Code / requirements:\\n" : "Kod / gereksinim:\\n") + code : ""
       ].filter(Boolean).join("\\n\\n");
       window.albiduPendingCodeTask = true;
       setStatus(t("Prime Code isteği hazırlanıyor…"));
