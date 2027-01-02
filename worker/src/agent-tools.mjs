@@ -72,7 +72,7 @@ function validateValue(schema,value,path) {
 }
 export function buildAgentToolset({enabledProviders=[],connections=[]}={}) {
  const enabled=new Set(Array.isArray(enabledProviders)?enabledProviders.filter(id=>ALLOWED_PROVIDERS.has(id)):[]);
- const tools=[],toolMap={};
+ const tools=[],toolMap=Object.create(null);
  for(const providerId of enabled){
   const provider=PROVIDERS[providerId];
   const connection=(providerId==="pubmed"||providerId==="workspace")?null:connections.find(row=>row?.provider_id===providerId&&row?.status==="connected"&&typeof row.id==="string");
@@ -111,7 +111,18 @@ export async function runAgentToolLoop({ai,model,input,toolset,invoke,runAIWithR
  const limit=Math.max(1,Math.min(MAX_TOOL_CALLS,Number(maxToolCalls)||MAX_TOOL_CALLS));
  const messages=[...(Array.isArray(input?.messages)?input.messages:[])];
  let totalCalls=0;
- let result=await runAIWithRetry(ai,model,{...input,messages,tools:toolset.tools,stream:false});
+ const inferWithTools = async () => {
+  try {
+   return await runAIWithRetry(ai,model,{...input,messages,tools:toolset.tools,stream:false});
+  } catch(error) {
+   const message=String(error?.message||error||"");
+   if(!/(?:tool|function.?call|schema|unsupported parameter|invalid argument)/i.test(message)) throw error;
+   const plainInput={...input,messages,stream:false};
+   delete plainInput.tools;
+   return runAIWithRetry(ai,model,plainInput);
+  }
+ };
+ let result=await inferWithTools();
  for(let round=0;round<limit;round++){
   const {message,calls}=structuredCalls(result);
   if(!calls.length)return result;
@@ -133,7 +144,7 @@ export async function runAgentToolLoop({ai,model,input,toolset,invoke,runAIWithR
    }
    messages.push({role:"tool",tool_call_id:call.id,content});
   }
-  result=await runAIWithRetry(ai,model,{...input,messages,tools:toolset.tools,stream:false});
+  result=await inferWithTools();
  }
  const {message,calls}=structuredCalls(result);
  if(calls.length){
@@ -142,7 +153,9 @@ export async function runAgentToolLoop({ai,model,input,toolset,invoke,runAIWithR
    messages.push({role:"assistant",content:typeof message?.content==="string"?message.content:null,tool_calls:safeCalls});
    for(const call of safeCalls)messages.push({role:"tool",tool_call_id:call.id,content:boundedToolContent({ok:false,error:"The read-only tool-call limit for this message has been reached. Answer using the results already collected."})});
   }
-  return runAIWithRetry(ai,model,{...input,messages,tools:[],stream:false});
+  const plainInput={...input,messages,stream:false};
+  delete plainInput.tools;
+  return runAIWithRetry(ai,model,plainInput);
  }
  return result;
 }
