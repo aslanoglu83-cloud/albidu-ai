@@ -1,0 +1,128 @@
+name: AlBiDu AI - Scheduled RAG Infrastructure Audit
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: albidu-rag-infrastructure-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit staging RAG infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Validate RAG contracts and evaluation dataset
+        run: |
+          node scripts/validate.mjs
+          node worker/scripts/test-rag-core.mjs
+          node worker/scripts/test-rag-api-contract.mjs
+          node worker/scripts/test-rag-chat.mjs
+          node worker/scripts/test-rag-document-management.mjs
+          node worker/scripts/test-rag-eval-dataset.mjs
+
+      - name: Verify Cloudflare audit credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is missing."
+            exit 1
+          fi
+
+      - name: Verify staging Worker health and readiness
+        run: |
+          set -euo pipefail
+          BASE="https://albidu-ai-staging-api.aslanoglu83.workers.dev"
+          curl --fail --silent --show-error --max-time 20 "$BASE/health" -o /tmp/health.json
+          curl --fail --silent --show-error --max-time 20 "$BASE/ready" -o /tmp/ready.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const health = JSON.parse(readFileSync("/tmp/health.json", "utf8"));
+            const ready = JSON.parse(readFileSync("/tmp/ready.json", "utf8"));
+            if (health.ok !== true || health.status !== "healthy") throw new Error("Staging Worker health failed");
+            if (ready.ok !== true || ready.status !== "ready" || Object.values(ready.checks || {}).some(value => value !== true)) {
+              throw new Error("Staging Worker readiness failed");
+            }
+            console.log("Staging Worker health and dependency readiness passed.");
+          '
+
+      - name: Verify applied staging RAG migration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT COUNT(*) AS applied FROM d1_migrations WHERE name='0002_rag_knowledge_base.sql';" --json > /tmp/rag-migration.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const raw = JSON.parse(readFileSync("/tmp/rag-migration.json", "utf8"));
+            const rows = raw?.[0]?.results || raw?.results || [];
+            if (Number(rows[0]?.applied) !== 1) throw new Error("RAG D1 migration is not recorded as applied");
+            console.log("Staging RAG D1 migration is applied.");
+          '
+
+      - name: Audit staging RAG data counts
+        id: rag_data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT 'documents' AS kind, COUNT(*) AS count FROM rag_documents UNION ALL SELECT 'chunks', COUNT(*) FROM rag_chunks UNION ALL SELECT 'feedback', COUNT(*) FROM rag_feedback;" --json > /tmp/rag-counts.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const raw = JSON.parse(readFileSync("/tmp/rag-counts.json", "utf8"));
+            const rows = raw?.[0]?.results || raw?.results || [];
+            const counts = Object.fromEntries(rows.map(row => [row.kind, Number(row.count)]));
+            for (const key of ["documents", "chunks", "feedback"]) {
+              if (!Number.isFinite(counts[key])) throw new Error("Missing RAG count: " + key);
+            }
+            const summary = [
+              "### Staging RAG data inventory",
+              "",
+              "| Table | Rows |",
+              "|---|---:|",
+              "| Documents | " + counts.documents + " |",
+              "| Chunks | " + counts.chunks + " |",
+              "| Feedback | " + counts.feedback + " |",
+              "",
+              counts.documents > 0 && counts.chunks > 0
+                ? "Corpus data exists. This is not a retrieval-accuracy or semantic-grounding pass."
+                : "**BLOCKED: staging corpus is empty. Live retrieval evaluation cannot be accepted yet.**",
+              "",
+              "The audit reads aggregate counts only; it does not export document contents or user data."
+            ].join("\n");
+            console.log(summary);
+            const fs = await import("node:fs");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+          '
+
+      - name: Verify staging Vectorize index
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@4 vectorize list | tee /tmp/vectorize-indexes.txt
+          grep -F "albidu-rag-staging" /tmp/vectorize-indexes.txt
+
+      - name: Record release-gate status
+        if: always()
+        run: |
+          {
+            echo "### RAG release gate"
+            echo ""
+            echo "- Staging RAG feature flags remain disabled until the live evaluation and isolation gates pass."
+            echo "- Infrastructure health and schema checks do not prove retrieval quality."
+            echo "- A non-empty corpus and measured 50-question evaluation are still required before enabling RAG."
+            echo "- This workflow is read-only: it does not ingest, modify, delete, or deploy data."
+          } >> "$GITHUB_STEP_SUMMARY"
