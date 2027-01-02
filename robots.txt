@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /worker/
+Disallow: /migrations/
+Disallow: /supabase/
+Sitemap: https://aslanoglu83-cloud.github.io/albidu-ai/sitemap.xml
