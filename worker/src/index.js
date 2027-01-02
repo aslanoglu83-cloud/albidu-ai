@@ -917,7 +917,10 @@ export default {
           let generated;
           if (referenceImages.length) {
             const form = new FormData();
-            form.append("prompt", imagePrompt);
+            const identityGuidance = referenceImages.length === 2
+              ? "Use input_image_0 and input_image_1 as identity references for two distinct real people. Image 0 is the first uploaded person; image 1 is the second uploaded person. Preserve each person's own recognizable face and identity separately, including facial structure, age, skin tone, and hairstyle. Do not invent a replacement face, do not merge the two identities, and do not substitute a generic person. Place these same two people together in the requested scene. "
+              : "Use input_image_0 as the identity reference. Preserve the referenced person's recognizable face and identity; do not invent a replacement face or substitute a generic person. ";
+            form.append("prompt", identityGuidance + imagePrompt);
             form.append("width", "1024");
             form.append("height", "1024");
             referenceImages.forEach((bytes, index) => {

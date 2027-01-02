@@ -53,6 +53,8 @@ const env={
       const multipartResponse = new Response(input.multipart.body,{headers:{"Content-Type":input.multipart.contentType}});
       const form = await multipartResponse.formData();
       assert.equal(form.get("prompt").length>=8,true);
+      assert.match(form.get("prompt"), /input_image_0 and input_image_1 as identity references/);
+      assert.match(form.get("prompt"), /do not invent a replacement face/i);
       assert.equal(form.get("input_image_0")?.type,"image/jpeg");
       assert.equal(form.get("input_image_1")?.type,"image/jpeg");
     } else {
