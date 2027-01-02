@@ -2906,12 +2906,15 @@ function readWorkspaceData() {
     return {projects:[],library:[],code:[],assistants:[]};
   }
 }
-async function callWorkspaceApi(action, payload = {}) {
-  if (!supabaseClient || !currentUser) throw new Error("Bulut çalışma alanı için giriş yapın.");
+async function callWorkspaceApi(action, payload = {}, expectedUserId = currentUser?.id) {
+  if (!supabaseClient || !expectedUserId) throw new Error("Bulut çalışma alanı için giriş yapın.");
   const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
   if (sessionError) throw sessionError;
   const token = sessionData.session?.access_token;
   if (!token) throw new Error("Oturum süresi dolmuş. Yeniden giriş yapın.");
+  if (currentUser?.id !== expectedUserId || sessionData.session?.user?.id !== expectedUserId) {
+    throw new Error("Hesap oturumu değişti; çalışma alanı verisi gönderilmedi.");
+  }
   const response = await fetch(API_URL, {
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
@@ -2940,12 +2943,12 @@ function writeWorkspaceData(data, cloudChange = null) {
     localStorage.setItem(workspaceStorageKey(), JSON.stringify(normalized));
     if (cloudChange && currentUser && supabaseClient) {
       const ownerId = currentUser.id;
-      workspaceCloudSaveQueue = workspaceCloudSaveQueue.then(async () => {
+      workspaceCloudSaveQueue = workspaceCloudSaveQueue.catch(() => {}).then(async () => {
         if (currentUser?.id !== ownerId) return;
         if (cloudChange.type === "save") {
-          await callWorkspaceApi("workspace.save", {item:cloudChange.item});
+          await callWorkspaceApi("workspace.save", {item:cloudChange.item}, ownerId);
         } else if (cloudChange.type === "delete" && /^[0-9a-f-]{36}$/i.test(String(cloudChange.id || ""))) {
-          await callWorkspaceApi("workspace.delete", {id:cloudChange.id,kind:cloudChange.kind});
+          await callWorkspaceApi("workspace.delete", {id:cloudChange.id,kind:cloudChange.kind}, ownerId);
         }
       }).then(() => {
         if (currentUser?.id === ownerId) setStatus("Çalışma alanı hesabınıza buluta kaydedildi.");
@@ -2965,7 +2968,7 @@ async function loadWorkspaceFromCloud(section) {
   if (!ownerId || !supabaseClient || workspaceCloudLoadedUsers.has(ownerId) || workspaceCloudLoadingUsers.has(ownerId)) return;
   workspaceCloudLoadingUsers.add(ownerId);
   try {
-    const result = await callWorkspaceApi("workspace.list");
+    const result = await callWorkspaceApi("workspace.list", {}, ownerId);
     if (currentUser?.id !== ownerId || !Array.isArray(result.items)) return;
     const kinds = ["projects","library","code","assistants"];
     const local = readWorkspaceData();
@@ -2989,9 +2992,9 @@ async function loadWorkspaceFromCloud(section) {
     }
     writeWorkspaceData(merged,false);
     for (const item of localToSync) {
-      workspaceCloudSaveQueue = workspaceCloudSaveQueue.then(() => {
+      workspaceCloudSaveQueue = workspaceCloudSaveQueue.catch(() => {}).then(() => {
         if (currentUser?.id !== ownerId) return;
-        return callWorkspaceApi("workspace.save",{item});
+        return callWorkspaceApi("workspace.save",{item},ownerId);
       });
     }
     await workspaceCloudSaveQueue;
