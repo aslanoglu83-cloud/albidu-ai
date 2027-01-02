@@ -42,7 +42,7 @@ jobs:
           node --check worker/src/rag-service.mjs
           node --check worker/src/rag-core.mjs
           node worker/scripts/test-rag-api-contract.mjs
-      - name: Validate initial 20-question RAG evaluation set
+      - name: Validate 50-question RAG evaluation set
         run: node worker/scripts/test-rag-eval-dataset.mjs
       - name: Test private RAG answer feedback controls
         run: node worker/scripts/test-rag-feedback-ui.mjs
