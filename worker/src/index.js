@@ -3866,7 +3866,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
         let safeAnswer =
           checkedAnswer ||
           "Araştırma yanıtı modelden alınamadı. Kaynaklardan sonuç çıkarılmadı; lütfen isteği yeniden deneyin.";
-        if (privateKnowledgeResults.length) {
+        if (privateKnowledgeRequested) {
           safeAnswer = validatePrivateKnowledgeCitations(safeAnswer,privateKnowledgeResults).answer;
         }
 
@@ -4079,7 +4079,7 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       );
 
       const answer = extractAIAnswer(modelResult);
-      const groundedAnswer = privateKnowledgeResults.length
+      const groundedAnswer = privateKnowledgeRequested
         ? validatePrivateKnowledgeCitations(answer,privateKnowledgeResults).answer
         : answer;
       if (!answer) {
