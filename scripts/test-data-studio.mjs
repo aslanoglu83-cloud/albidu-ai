@@ -6,6 +6,13 @@ assert.equal(csv.rows.length,2);
 assert.equal(csv.rows[0].Name,"Acme, Inc");
 assert.equal(csv.rows[1].Value,"20");
 
+const html = await (await import("node:fs/promises")).readFile(new URL("../index.html", import.meta.url), "utf8");
+assert.match(html, /data-section="Data Studio"/);
+assert.match(html, /dataStudioFile/);
+assert.match(html, /dataStudioPreview/);
+assert.match(html, /visualizations:Array\.isArray\(value\.visualizations\)/);
+assert.match(html, /workspace\.save/);
+
 const json=parseDataset(JSON.stringify([{month:"Jan",sales:12},{month:"Feb",sales:18}]));
 assert.deepEqual(json.columns,["month","sales"]);
 assert.equal(json.rows[1].sales,18);
