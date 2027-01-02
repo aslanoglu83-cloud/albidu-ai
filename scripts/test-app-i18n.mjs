@@ -29,6 +29,8 @@ for (const [name, pattern] of [
   ["all four welcome suggestions are localized", /Research a current topic.*Edit and improve a text/s],
   ["composer attachment menu is localized", /pluginsMenu:/],
   ["auth feedback translation is exposed safely", /window\.albiduTranslateMessage = message =>/],
+  ["common app status messages are translated", /uiMessageTranslations/],
+  ["status bar uses the selected language", /window\.albiduTranslateMessage\(message\)/],
   ["password recovery state titles are preserved", /recoveryTitleReset:/],
   ["register password guidance is localized", /registerPasswordPlaceholder:/],
   ["dynamic recovery request state is preserved", /"İstek gönderildi":"Request sent"/],
@@ -48,7 +50,7 @@ for (const [name, pattern] of [
   ["admin dashboard can refresh on language change", /window\.albiduRenderAdminDashboard\(\)/],
   ["admin conversation selection is retained", /window\.albiduAdminSelectedConversationId/]
 ]) {
-  const target = ["task workspace rerender is race guarded","admin refresh invalidates stale task render","admin conversation selection is retained"].includes(name) ? html : source;
+  const target = ["task workspace rerender is race guarded","admin refresh invalidates stale task render","admin conversation selection is retained","status bar uses the selected language"].includes(name) ? html : source;
   assert.match(target, pattern, name + " must be present");
 }
 const adminStart = html.indexOf("async function renderAdminDashboard()");

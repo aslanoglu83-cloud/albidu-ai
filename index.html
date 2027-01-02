@@ -817,7 +817,10 @@ function hasPrimeEntitlementInSession() {
 }
 
 function setStatus(message) {
-  $("status").textContent = message || "";
+  const displayMessage = typeof window.albiduTranslateMessage === "function"
+    ? window.albiduTranslateMessage(message)
+    : message;
+  $("status").textContent = displayMessage || "";
 }
 
 (function showPaymentReturnStatus() {
