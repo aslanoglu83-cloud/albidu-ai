@@ -34,5 +34,3 @@ The repository currently contains six distinct internal product/privacy/technica
 ## Weekly review
 
 Review unhelpful feedback, corrections, failed/low-recall questions, stale sources, chunking issues, reranker regressions, model/embedding version changes, inference cost, latency and tenant-isolation alerts. Add confirmed failure cases to the regression set; do not silently change expected answers to make a failing model pass.
-
-[executed on device: DESKTOP-UANQ3JH (62d89306-3d35-4567-96f8-aecc1dbafc8a)]
