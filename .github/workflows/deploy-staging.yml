@@ -55,6 +55,7 @@ jobs:
           node worker/scripts/test-rag-document-management.mjs
           node worker/scripts/test-rag-api-contract.mjs
           node worker/scripts/test-rag-eval-dataset.mjs
+          node worker/scripts/test-rag-shared-schema.mjs
           node worker/scripts/test-worker-health.mjs
           node worker/scripts/test-admin-readiness.mjs
 
