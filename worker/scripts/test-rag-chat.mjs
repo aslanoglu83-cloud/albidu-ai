@@ -30,4 +30,6 @@ assert.match(buildPrivateKnowledgeContext([]),/no relevant chunks found/i);
 assert.match(buildPrivateKnowledgeContext([],{unavailable:true}),/could not be accessed/i);
 assert.match(worker,/env\.RAG_ENABLED === "true" && env\.RAG_CHAT_ENABLED === "true" && env\.RAG_VECTORIZE/);
 assert.match(worker,/validatePrivateKnowledgeCitations\(answer,privateKnowledgeResults\)/);
+assert.match(worker,/const groundedAnswer = privateKnowledgeRequested/);
+assert.match(worker,/if \(privateKnowledgeRequested\) \{\s*safeAnswer = validatePrivateKnowledgeCitations/);
 console.log("ALBIDU_RAG_CHAT_PASSED: explicit private-document intent, opt-in retrieval, prompt-injection isolation, citation validation and no-evidence handling.");
