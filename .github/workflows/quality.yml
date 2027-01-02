@@ -37,6 +37,8 @@ jobs:
         run: node scripts/test-data-studio.mjs
       - name: Test integration provider configuration status
         run: node worker/scripts/test-integration-catalog-config.mjs
+      - name: Test admin production readiness
+        run: node worker/scripts/test-admin-readiness.mjs
       - name: Test account-scoped cloud workspace storage
         run: |
           node worker/scripts/test-workspace-store.mjs

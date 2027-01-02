@@ -1,5 +1,6 @@
 import { handleIntegrationsApi, handleIntegrationOAuthCallback } from "./integrations-api.js";
 import { isAdminUser } from "./admin-auth.mjs";
+import { buildAdminReadiness } from "./admin-readiness.mjs";
 import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { runAIWithRetry, runAIWithResearchFallback } from "./ai-runtime.mjs";
@@ -728,6 +729,9 @@ export default {
       // ayrıcalıklı anahtar yalnızca sunucu tarafında ve bu dar kapsamlı yolda kullanılır.
       if (String(body.action || "").startsWith("admin.")) {
         if (!isAdmin) return json({ error: "Bu işlem yalnızca yönetici hesabına açıktır." }, 403);
+        if (String(body.action) === "admin.readiness") {
+          return json({ data: buildAdminReadiness(env, request, body.language) });
+        }
         // The owner is exempt from AlBiDu's application-level rate limits.
         // Admin identity, service-role checks and audit logging remain mandatory.
         const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
