@@ -1211,13 +1211,11 @@ export default {
       }
 
       // 3B. FOTOĞRAF ANALİZİ — Cloudflare Workers AI Vision.
-      // Meta model usage is deliberately disabled until the account owner has
-      // accepted the model license/AUP and explicitly enabled this feature.
+      // Vision inference uses Gemma 4 under Apache 2.0; usage stays opt-in to prevent unexpected provider charges.
       if (safeText(body.action, 60) === "image.analyze") {
-        if (env.IMAGE_ANALYSIS_ENABLED !== "true" ||
-            env.IMAGE_ANALYSIS_META_LICENSE_ACCEPTED !== "true") {
+        if (env.IMAGE_ANALYSIS_ENABLED !== "true") {
           return json({
-            error: "Fotoğraf analizi henüz etkinleştirilmedi. Model lisansı ve hesap ayarı tamamlandıktan sonra açılabilir.",
+            error: "Fotoğraf analizi şu anda kapalı. Cloudflare Worker ayarlarında IMAGE_ANALYSIS_ENABLED etkinleştirildikten sonra kullanılabilir.",
             code: "IMAGE_ANALYSIS_NOT_CONFIGURED"
           }, 503);
         }
@@ -1276,8 +1274,8 @@ export default {
           ];
           const result = await runAIWithRetry(
             env.AI,
-            "@cf/meta/llama-3.2-11b-vision-instruct",
-            { messages, stream: false, max_tokens: 1400, temperature: 0.2 },
+            "@cf/google/gemma-4-26b-a4b-it",
+            { messages, stream: false, max_completion_tokens: 1400, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } },
             { attempts: 2, delayMs: 500 }
           );
           const answer = extractAIAnswer(result);
