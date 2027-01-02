@@ -2778,8 +2778,9 @@ async function callAdminApi(action, payload = {}) {
 }
 
 async function renderAdminDashboard() {
+  const t = key => window.albiduI18nText ? window.albiduI18nText(key) : key;
   if (currentUser?.app_metadata?.role !== "admin") {
-    setStatus("Bu alan yalnızca yetkili yönetici hesabına açıktır.");
+    setStatus(t("Bu işlem yalnızca yönetici hesabına açıktır."));
     return;
   }
 
@@ -2788,7 +2789,7 @@ async function renderAdminDashboard() {
   panel.classList.remove("hidden");
   panel.classList.add("active", "admin-mode");
   $("panelToggle").textContent = window.albiduAppLanguage === "en" ? "Hide side panel" : "Yan paneli gizle";
-  panel.innerHTML = '<h3>Yönetim Paneli</h3><p>Üyeler, sohbetler ve kullanım özeti.</p><button class="secondary" id="adminRefresh">↻ Verileri yenile</button><div id="adminStats" class="admin-grid"></div><section class="admin-section"><h4>Kayıtlı üyeler</h4><div id="adminUsers" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Son konuşmalar</h4><div id="adminConversations" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Konuşma inceleme</h4><div id="adminConversationDetail" class="admin-detail">İncelemek için bir konuşma seçin. Her görüntüleme denetim kaydına yazılır.</div></section>';
+  panel.innerHTML = '<h3>'+t("Yönetim Paneli")+'</h3><p>'+t("Üyeler, sohbetler ve kullanım özeti.")+'</p><button class="secondary" id="adminRefresh">↻ '+t("Verileri yenile")+'</button><div id="adminStats" class="admin-grid"></div><section class="admin-section"><h4>'+t("Kayıtlı üyeler")+'</h4><div id="adminUsers" class="admin-list">'+t("Yükleniyor…")+'</div></section><section class="admin-section"><h4>'+t("Son konuşmalar")+'</h4><div id="adminConversations" class="admin-list">'+t("Yükleniyor…")+'</div></section><section class="admin-section"><h4>'+t("Konuşma inceleme")+'</h4><div id="adminConversationDetail" class="admin-detail">'+t("İncelemek için bir konuşma seçin. Her görüntüleme denetim kaydına yazılır.")+'</div></section>';
 
   $("adminRefresh").addEventListener("click", renderAdminDashboard);
   let stats = {};
@@ -2802,18 +2803,18 @@ async function renderAdminDashboard() {
       callAdminApi("admin.conversations", {limit:20,offset:0})
     ]);
   } catch (error) {
-    statsBox.textContent = "Yönetim verileri alınamadı: " + (error?.message || String(error));
-    $("adminUsers").textContent = "Yönetim servisi yanıt vermedi.";
-    $("adminConversations").textContent = "Yönetim servisi yanıt vermedi.";
+    statsBox.textContent = t("Yönetim verileri alınamadı") + ": " + (error?.message || String(error));
+    $("adminUsers").textContent = t("Yönetim servisi yanıt vermedi.");
+    $("adminConversations").textContent = t("Yönetim servisi yanıt vermedi.");
     return;
   }
   {
     stats = stats || {};
     [
-      ["Toplam üye", stats.total_users],
-      ["Son 24 saatte aktif", stats.active_users_24h],
-      ["Toplam sohbet", stats.total_conversations],
-      ["Toplam mesaj", stats.total_messages]
+      [t("Toplam üye"), stats.total_users],
+      [t("Son 24 saatte aktif"), stats.active_users_24h],
+      [t("Toplam sohbet"), stats.total_conversations],
+      [t("Toplam mesaj"), stats.total_messages]
     ].forEach(([label,value]) => {
       const card = document.createElement("div");
       card.className = "admin-stat";
@@ -2829,16 +2830,16 @@ async function renderAdminDashboard() {
   const usersBox = $("adminUsers");
   usersBox.innerHTML = "";
   if (!Array.isArray(users) || !users.length) {
-    usersBox.textContent = "Henüz kayıtlı üye bulunmuyor.";
+    usersBox.textContent = t("Henüz kayıtlı üye bulunmuyor.");
   } else {
     users.forEach(user => {
       const row = document.createElement("div");
       row.className = "admin-row";
       const info = document.createElement("div");
       const email = document.createElement("strong");
-      email.textContent = user.email || "E-posta yok";
+      email.textContent = user.email || t("E-posta yok");
       const meta = document.createElement("small");
-      meta.textContent = "Sohbet: " + formatAdminNumber(user.conversation_count) + " · Mesaj: " + formatAdminNumber(user.message_count) + " · Son giriş: " + (user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString("tr-TR") : "Henüz giriş yok");
+      meta.textContent = t("Sohbet: ") + formatAdminNumber(user.conversation_count) + " · " + t("Mesaj: ") + formatAdminNumber(user.message_count) + " · " + t("Son giriş: ") + (user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString(window.albiduAppLanguage === "en" ? "en-GB" : "tr-TR") : t("Henüz giriş yok"));
       info.append(email,meta);
       row.appendChild(info);
       usersBox.appendChild(row);
@@ -2848,7 +2849,7 @@ async function renderAdminDashboard() {
   const conversationsBox = $("adminConversations");
   conversationsBox.innerHTML = "";
   if (!Array.isArray(conversations) || !conversations.length) {
-    conversationsBox.textContent = "Henüz kayıtlı konuşma bulunmuyor.";
+    conversationsBox.textContent = t("Henüz kayıtlı konuşma bulunmuyor.");
   } else {
     conversations.forEach(conversation => {
       const row = document.createElement("div");
@@ -2857,21 +2858,21 @@ async function renderAdminDashboard() {
       const title = document.createElement("strong");
       title.textContent = conversation.title || (window.albiduI18nText?.("Yeni sohbet") || "Yeni sohbet");
       const meta = document.createElement("small");
-      meta.textContent = (conversation.user_email || "Üye") + " · " + formatAdminNumber(conversation.message_count) + " mesaj · " + new Date(conversation.updated_at).toLocaleString("tr-TR");
+      meta.textContent = (conversation.user_email || t("Üye")) + " · " + formatAdminNumber(conversation.message_count) + " " + t("mesaj") + " · " + new Date(conversation.updated_at).toLocaleString(window.albiduAppLanguage === "en" ? "en-GB" : "tr-TR");
       info.append(title,meta);
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = "İncele";
+      button.textContent = t("İncele");
       button.addEventListener("click", async () => {
         const originalText = button.textContent;
         button.disabled = true;
-        button.textContent = "Açılıyor…";
+        button.textContent = t("Açılıyor…");
         try {
           await loadAdminConversation(conversation.conversation_id);
         } catch (error) {
           const detail = $("adminConversationDetail");
           if (detail) {
-            detail.textContent = "Konuşma açılamadı: " + (error?.message || String(error));
+            detail.textContent = t("Konuşma açılamadı") + ": " + (error?.message || String(error));
             detail.scrollIntoView({behavior:"smooth", block:"nearest"});
           }
         } finally {
@@ -2883,50 +2884,61 @@ async function renderAdminDashboard() {
       conversationsBox.appendChild(row);
     });
   }
+  if(window.albiduAdminSelectedConversationId) {
+    try { await loadAdminConversation(window.albiduAdminSelectedConversationId); }
+    catch(error) {
+      const detail=$("adminConversationDetail");
+      if(detail) detail.textContent=t("Konuşma açılamadı")+": "+(error?.message||String(error));
+    }
+  }
 }
 
 async function loadAdminConversation(conversationId) {
+  const t = key => window.albiduI18nText ? window.albiduI18nText(key) : key;
   if (currentUser?.app_metadata?.role !== "admin") {
-    throw new Error("Bu işlem yalnızca yönetici hesabına açıktır.");
+    throw new Error(t("Bu işlem yalnızca yönetici hesabına açıktır."));
   }
+  window.albiduAdminSelectedConversationId = conversationId;
 
   const detail = $("adminConversationDetail");
-  if (!detail) throw new Error("Konuşma inceleme alanı bulunamadı.");
+  if (!detail) throw new Error(t("Konuşma inceleme alanı bulunamadı."));
 
-  detail.textContent = "Konuşma yükleniyor…";
+  detail.textContent = t("Konuşma yükleniyor…");
   detail.scrollIntoView({behavior:"smooth", block:"nearest"});
 
   const conversation = await callAdminApi("admin.conversation", {conversation_id:conversationId});
   const messages = Array.isArray(conversation.messages) ? conversation.messages : [];
   const lines = [
-    "Üye: " + (conversation.user_email || "—"),
-    "Başlık: " + (conversation.title || "—"),
-    "Tarih: " + (conversation.updated_at ? new Date(conversation.updated_at).toLocaleString("tr-TR") : "—"),
-    "Mesaj sayısı: " + messages.length,
+    t("Üye: ") + (conversation.user_email || "—"),
+    t("Başlık: ") + (conversation.title || "—"),
+    t("Tarih: ") + (conversation.updated_at ? new Date(conversation.updated_at).toLocaleString(window.albiduAppLanguage === "en" ? "en-GB" : "tr-TR") : "—"),
+    t("Mesaj sayısı: ") + messages.length,
     ""
   ];
 
   messages.forEach((message, index) => {
-    const role = message?.role === "user" ? "KULLANICI" : "ALBIDU AI";
+    const role = message?.role === "user" ? t("KULLANICI") : "ALBIDU AI";
     let body = message?.content ?? message?.text ?? "";
     if (typeof body !== "string") {
       try { body = JSON.stringify(body, null, 2); }
       catch (_) { body = String(body); }
     }
     lines.push((index + 1) + ". " + role + ":");
-    lines.push(body || "[Mesaj içeriği boş]");
+    lines.push(body || t("[Mesaj içeriği boş]"));
     if (Array.isArray(message?.attachments) && message.attachments.length) {
-      lines.push("Ekler: " + message.attachments.map(file =>
-        typeof file === "string" ? file : (file?.name || file?.filename || "Dosya eki")
+      lines.push(t("Ekler: ") + message.attachments.map(file =>
+        typeof file === "string" ? file : (file?.name || file?.filename || t("Dosya eki"))
       ).join(", "));
     }
     lines.push("");
   });
 
-  if (!messages.length) lines.push("Bu konuşmada görüntülenecek mesaj bulunamadı.");
+  if (!messages.length) lines.push(t("Bu konuşmada görüntülenecek mesaj bulunamadı."));
   detail.textContent = lines.join("\n");
   detail.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
+
+window.albiduRenderAdminDashboard = renderAdminDashboard;
 
 async function refreshTaskNotificationBadge() {
   if (!currentUser || !supabaseClient) return;
