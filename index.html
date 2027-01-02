@@ -747,6 +747,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
     <h2 id="primeTitle">AlBiDu Prime</h2>
     <p>Paketi seçin ve ödeme bilgilerinizi girin. Kart bilgileriniz AlBiDu AI tarafından alınmaz; güvenli ödeme sayfasında iyzico üzerinden tamamlanır.</p>
     <form id="primeCheckoutForm">
+      <p class="prime-privacy hidden" id="primeAvailabilityNotice">Prime ödemeleri henüz etkin değil. Ödeme altyapısı doğrulanana kadar kişisel bilgi veya ödeme alınmayacak.</p>
       <p class="prime-privacy" id="primeRenewalNotice">Bu ödeme tek seferliktir; otomatik yenileme yapılmaz. Paket süresi sonunda devam etmek için yeniden satın almanız gerekir.</p>
       <div class="prime-grid">
         <label class="prime-plan"><input type="radio" name="primePlan" value="prime-monthly" checked><span><strong>Aylık</strong><small>299 TL</small></span></label>
@@ -780,6 +781,8 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
 const SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co";
 const SUPABASE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN";
 const API_URL = "https://albidu-ai-api.aslanoglu83.workers.dev";
+const PRIME_PAYMENTS_UI_ENABLED = false;
+window.albiduPrimePaymentsEnabled = PRIME_PAYMENTS_UI_ENABLED;
 
 const $ = id => document.getElementById(id);
 
@@ -3486,6 +3489,14 @@ function openPrimeCheckout() {
   const form = $("primeCheckoutForm");
   form.reset();
   form.elements.email.value = currentUser.email || "";
+  const paymentsEnabled = window.albiduPrimePaymentsEnabled === true;
+  const primeFields = form.querySelector(".prime-fields");
+  if(primeFields) primeFields.classList.toggle("hidden",!paymentsEnabled);
+  form.querySelectorAll(".prime-fields input,.prime-plan input").forEach(input=>{input.disabled=!paymentsEnabled;});
+  const availabilityNotice=$("#primeAvailabilityNotice");
+  if(availabilityNotice) availabilityNotice.classList.toggle("hidden",paymentsEnabled);
+  const payButton=$("#primePayButton");
+  if(payButton) payButton.disabled=!paymentsEnabled;
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
   form.querySelector('input[name="primePlan"][value="prime-monthly"]').checked = true;
@@ -3501,6 +3512,10 @@ $("primeOverlay").addEventListener("click", event => {
 });
 $("primeCheckoutForm").addEventListener("submit", async event => {
   event.preventDefault();
+  if(window.albiduPrimePaymentsEnabled !== true) {
+    setStatus("Prime ödemeleri henüz etkin değil. Ödeme altyapısı doğrulanana kadar kişisel bilgi veya ödeme alınmayacak.");
+    return;
+  }
   if (!currentUser || !supabaseClient) {
     setStatus("Oturum bulunamadı. Yeniden giriş yapın.");
     closePrimeCheckout();
