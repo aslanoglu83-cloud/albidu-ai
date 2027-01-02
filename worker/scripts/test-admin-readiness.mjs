@@ -41,10 +41,14 @@ assert.equal(statusMap(urlSafe.checks).get("integration_crypto").status,"ready",
 
 const ready=buildAdminReadiness(configuredEnv,request,"en");
 const checks=statusMap(ready.checks);
-for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","auth","workspace","prime_schema","payments","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
+for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","auth","workspace","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
   assert.equal(checks.get(id).status,"ready",id+" should be ready when its dependencies are configured");
 }
 assert.equal(checks.get("images").status,"external_limit_unknown");
+assert.equal(checks.get("prime_schema").status,"manual_check","secret presence must not prove production migrations are applied");
+assert.match(checks.get("prime_schema").detail,/does not prove production migrations and RLS schema are applied/);
+assert.equal(checks.get("payments").status,"needs_configuration","sandbox endpoint must not be reported as live-ready");
+assert.match(checks.get("payments").detail,/sandbox or a non-production endpoint/);
 assert.equal(checks.get("image_model_license").status,"manual_check");
 assert.match(checks.get("image_model_license").detail,/commercial SaaS use of FLUX\.2 Klein 9B has not been verified/);
 assert.equal(checks.get("email_recovery").status,"external_dependency");
