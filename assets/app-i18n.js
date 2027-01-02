@@ -250,6 +250,10 @@
       prime.querySelectorAll(".prime-fields label").forEach((node,index)=>setFirstTextWithin(node,fieldLabels[index]));
       set(".prime-privacy",d.primePrivacy); set("#primeCancel",d.cancel); set("#primePayButton",d.securePayment);
     }
+    const currentAuthMessage=$("#authMessage");
+    if(currentAuthMessage?.textContent && typeof window.albiduTranslateMessage === "function") {
+      currentAuthMessage.textContent=window.albiduTranslateMessage(currentAuthMessage.textContent);
+    }
     const picker=$("#appLanguageSelect");
     if(picker) {
       picker.value=lang;
@@ -301,10 +305,18 @@
     "Bu şifre daha önce veri ihlallerinde görülmüş. Lütfen tamamen farklı bir şifre seçin.":"This password has appeared in known data breaches. Please choose a completely different password."
   };
   window.albiduTranslateMessage = message => {
-    if (typeof message !== "string" || getLanguage() !== "en") return message;
-    if (authMessageTranslations[message]) return authMessageTranslations[message];
-    if (message.startsWith("Supabase bağlantısı başlatılamadı: ")) {
-      return "Could not initialize the Supabase connection: " + message.slice("Supabase bağlantısı başlatılamadı: ".length);
+    if (typeof message !== "string") return message;
+    if (getLanguage() === "en") {
+      if (authMessageTranslations[message]) return authMessageTranslations[message];
+      if (message.startsWith("Supabase bağlantısı başlatılamadı: ")) {
+        return "Could not initialize the Supabase connection: " + message.slice("Supabase bağlantısı başlatılamadı: ".length);
+      }
+      return message;
+    }
+    const original = Object.entries(authMessageTranslations).find(([, translated]) => translated === message)?.[0];
+    if (original) return original;
+    if (message.startsWith("Could not initialize the Supabase connection: ")) {
+      return "Supabase bağlantısı başlatılamadı: " + message.slice("Could not initialize the Supabase connection: ".length);
     }
     return message;
   };
