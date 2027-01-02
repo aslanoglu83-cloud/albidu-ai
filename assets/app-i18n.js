@@ -104,6 +104,7 @@
     const lang = dictionaries[language] ? language : "tr";
     const d = dictionaries[lang];
     document.documentElement.lang = lang;
+    window.albiduAppLanguage = lang;
     const set = (selector, value) => { const node = $(selector); if (node) node.textContent = value; };
     const setFirstText = (selector, value) => {
       const node = $(selector);
@@ -292,7 +293,6 @@
       picker.setAttribute("aria-label",d.language);
       picker.title=d.language;
     }
-    window.albiduAppLanguage=lang;
   }
   function init() {
     const actions=$(".top-actions");
