@@ -65,7 +65,7 @@ async function call(body,token="test-token") {
   return {status:response.status,body:await response.json()};
 }
 try {
-  const noAuth=await call({action:"image.generate",prompt:"A quiet mountain lake"});
+  const noAuth=await call({action:"image.generate",prompt:"A quiet mountain lake"},null);
   assert.equal(noAuth.status,401,"unauthenticated generation must be rejected");
   assert.equal(aiCalls,0);
 
