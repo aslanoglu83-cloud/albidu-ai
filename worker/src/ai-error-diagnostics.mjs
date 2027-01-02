@@ -91,3 +91,19 @@ export function classifyAIWorkerError(error, stage = "") {
     : /D1|SQLITE|database|no such table/i.test(message) ? "DATABASE_ERROR" : "UNCLASSIFIED_ERROR";
   return { errorType, errorCode, providerStatus, providerInternalCode, fallbackProviderStatus, fallbackInternalCode, errorShape: safeErrorShape(error), fallbackErrorShape: error?.researchFallback?.errorShape || null };
 }
+
+
+// Localized, actionable messages for common upstream AI failures.
+// These distinguish provider/account limits from the user's AlBiDu quota.
+export function getAIUserFacingFailureMessage(diagnostics = {}) {
+  const code = diagnostics.providerInternalCode ?? diagnostics.fallbackInternalCode;
+  const status = diagnostics.providerStatus ?? diagnostics.fallbackProviderStatus;
+  if (code === 3036) return "Yapay zekâ sağlayıcısının günlük ücretsiz kullanım sınırı doldu. Bu, AlBiDu hesabınızın soru kotası değildir; sağlayıcının kullanım hakkı yenilendiğinde tekrar deneyin.";
+  if (code === 3040) return "Yapay zekâ sağlayıcısı şu anda kapasite sınırında. Biraz sonra tekrar deneyin.";
+  if (code === 3007 || code === 3008 || status === 408) return "Yapay zekâ sağlayıcısından zamanında yanıt alınamadı. Biraz sonra tekrar deneyin.";
+  if (code === 5007 || code === 3042 || code === 5028 || status === 404) return "Yapay zekâ modeli sağlayıcı tarafında bulunamadı veya kullanılamıyor. Teknik ekibin model yapılandırmasını incelemesi gerekiyor.";
+  if (status === 401 || status === 403) return "Yapay zekâ sağlayıcısının hesap veya yetki kısıtlaması isteği engelledi. Teknik yapılandırma kontrol edilmeli.";
+  if (status === 429) return "Yapay zekâ sağlayıcısı istek sınırına ulaştı. Biraz sonra tekrar deneyin.";
+  if (status >= 500) return "Yapay zekâ sağlayıcısında geçici bir hizmet sorunu var. Biraz sonra tekrar deneyin.";
+  return "AlBiDu AI isteği teknik bir nedenle tamamlayamadı. Lütfen tekrar deneyin.";
+}
