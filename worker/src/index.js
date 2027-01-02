@@ -9,6 +9,7 @@ import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
 import { handleIyzicoInitialize, handleIyzicoCallback, handleIyzicoWebhook } from "./iyzico-payment-api.mjs";
+import { buildImageReferencePrompt } from "./image-prompt.mjs";
 
 
 // ============================================================
@@ -917,12 +918,7 @@ export default {
           let generated;
           if (referenceImages.length) {
             const form = new FormData();
-            const identityGuidance = referenceImages.length >= 3
-              ? "Use input_image_0 as the full/context reference for person 1 and input_image_1 as the full/context reference for person 2. input_image_2 is an optional close-up of person 1's face; if input_image_3 is present, it is an optional close-up of person 2's face. Use each close-up only to refine the matching person's facial identity. Never swap, blend, merge, or transfer facial traits between the two people. Preserve each person's recognizable facial structure, age, skin tone, and hairstyle. Keep both people distinct and place these same two people together in the requested scene. Do not invent a replacement face for either person or substitute generic people. "
-              : referenceImages.length === 2
-                ? "Use input_image_0 and input_image_1 as identity references for two distinct real people. Image 0 is the first uploaded person; image 1 is the second uploaded person. Preserve each person's own recognizable face and identity separately, including facial structure, age, skin tone, and hairstyle. Do not invent a replacement face, do not merge the two identities, and do not substitute a generic person. Place these same two people together in the requested scene. "
-                : "Use input_image_0 as the identity reference. Preserve the referenced person's recognizable face and identity; do not invent a replacement face or substitute a generic person. ";
-            form.append("prompt", identityGuidance + imagePrompt);
+            form.append("prompt", buildImageReferencePrompt(imagePrompt, referenceImages.length));
             form.append("width", "1024");
             form.append("height", "1024");
             referenceImages.forEach((bytes, index) => {

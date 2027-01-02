@@ -55,13 +55,17 @@ const env={
       assert.equal(form.get("prompt").length>=8,true);
       const imageKeys = [...form.keys()].filter(key => /^input_image_\d+$/.test(key)).sort();
       assert.ok(imageKeys.length >= 2 && imageKeys.length <= 4, "two to four image references should be sent");
-      assert.match(form.get("prompt"), /do not invent a replacement face/i);
+      assert.match(form.get("prompt"), /IDENTITY PRIORITY/i);
+      assert.match(form.get("prompt"), /CONFLICT RULE/i);
+      assert.match(form.get("prompt"), /preserve facial identity/i);
+      assert.match(form.get("prompt"), /SCENE REQUEST:/i);
       if (imageKeys.length === 2) {
-        assert.match(form.get("prompt"), /input_image_0 and input_image_1 as identity references/);
+        assert.match(form.get("prompt"), /input_image_0 is person 1.s full\/context reference/);
+        assert.match(form.get("prompt"), /input_image_1 is person 2.s full\/context reference/);
       } else {
-        assert.match(form.get("prompt"), /input_image_2 is an optional close-up of person 1/);
+        assert.match(form.get("prompt"), /input_image_2 is a face close-up of person 1/);
         if (imageKeys.length === 4) {
-          assert.match(form.get("prompt"), /input_image_3 is present, it is an optional close-up of person 2/);
+          assert.match(form.get("prompt"), /input_image_3 is a face close-up of person 2/);
         }
       }
       for (const key of imageKeys) assert.equal(form.get(key)?.type,"image/jpeg");
