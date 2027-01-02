@@ -180,7 +180,6 @@ async function verifyProviderToken(providerId, accessToken) {
       } : {}),
       ...(providerId === "dropbox" ? {"Content-Type":"application/json"} : {})
     },
-    ...(providerId === "dropbox" ? {body:"null"} : {}),
     redirect: "manual",
     signal: AbortSignal.timeout(12000)
   });
