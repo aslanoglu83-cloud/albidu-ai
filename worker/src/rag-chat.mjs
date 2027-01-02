@@ -1,4 +1,4 @@
-const PRIVATE_KNOWLEDGE_INTENT=/(?:\b(?:belgelerimde|dosyalarımda|dokümanlarımda|yüklediğim|eklediğim|kendi\s+(?:belge|doküman|dosya)|bilgi\s+tabanımda|kitaplığımda|notlarımda|projelerimde)\b|\b(?:in|from)\s+(?:my|the)\s+(?:documents|files|knowledge\s+base|library)\b|\b(?:my\s+uploaded|my\s+own)\s+(?:documents|files)\b)/iu;
+const PRIVATE_KNOWLEDGE_INTENT=/(?:\b(?:belgelerimde|dosyalarımda|dokümanlarımda|yüklediğim|eklediğim|kendi\s+(?:belge|doküman|dosya)|bilgi\s+tabanımda|kitaplığımda|notlarımda|projelerimde)\b|\b(?:in|from)\s+(?:my|the)\s+(?:documents|files|knowledge\s+base|library)\b|\bmy\s+(?:documents|files|knowledge\s+base|library)\b|\b(?:my\s+uploaded|my\s+own)\s+(?:documents|files)\b)/iu;
 export function isPrivateKnowledgeRequest(message){
  const text=String(message??"").trim();
  return text.length>0&&text.length<=4000&&PRIVATE_KNOWLEDGE_INTENT.test(text);
