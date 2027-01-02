@@ -67,7 +67,7 @@ const adminStart = html.indexOf("async function renderAdminDashboard()");
 const taskStart = html.indexOf("let taskWorkspaceRenderGeneration", adminStart);
 assert.ok(adminStart >= 0 && taskStart > adminStart, "Admin dashboard source block must be present");
 assert.match(html.slice(adminStart, taskStart), /const t = key => window\.albiduI18nText/, "Admin dashboard must define its own scoped translation helper");
-assert.match(healthWorkflow, /workflow_run:\s*\n\s*workflows:\s*\n\s*- pages build and deployment/, "Production health checks must run after successful Pages deployment");
+assert.match(healthWorkflow, /cron:\s*"\*\/5 \* \* \* \*"/, "Production health checks must run every five minutes");
 assert.match(healthWorkflow, /cron:\s*"\*\/15 \* \* \* \*"/, "Production health checks must also run every 15 minutes");
 assert.match(healthWorkflow, /Check English public guide pages/, "Production health checks must verify English guide delivery");
 assert.match(healthWorkflow, /id="forgotPasswordBtn"/, "Production health checks must verify the forgot-password entry point");
