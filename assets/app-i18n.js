@@ -75,7 +75,7 @@
     set("#loginTab",d.login); set("#registerTab",d.register);
     set('label[for="authEmail"]',d.email); set('label[for="authPassword"]',d.password);
     const email=$("#authEmail"); if(email) email.placeholder=d.emailPlaceholder;
-    const password=$("#authPassword"); if(password && lang==="tr") password.placeholder=d.passwordPlaceholder;
+    const password=$("#authPassword"); if(password) password.placeholder=d.passwordPlaceholder;
     set("#authSubmit", $("#loginTab")?.classList.contains("active") ? d.login : d.register);
     const captcha=$(".auth-captcha p"); if(captcha) captcha.textContent=d.captcha;
     set("#forgotPasswordBtn",d.forgot); set("#recoveryTitle",d.recoveryTitle); set("#recoveryDescription",d.recoveryBody);
@@ -104,7 +104,7 @@
     apply(getLanguage());
     ["#loginTab","#registerTab"].forEach(selector=>$(selector)?.addEventListener("click",()=>setTimeout(()=>apply(getLanguage()),0)));
     const panel=$("#panelToggle");
-    if(panel) panel.addEventListener("click",()=>{panel.dataset.userToggled="true";});
+    if(panel) panel.addEventListener("click",()=>{panel.dataset.userToggled="true";const d=dictionaries[getLanguage()];panel.textContent=$("#workspacePanel")?.classList.contains("hidden")?d.showPanel:d.hidePanel;});
   }
   window.albiduI18nApply=apply;
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
