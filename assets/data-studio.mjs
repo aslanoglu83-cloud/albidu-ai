@@ -13,7 +13,7 @@ function escapeXml(value) {
 
 export function parseCsv(input) {
   const text = String(input ?? "");
-  if (text.length > MAX_SOURCE_LENGTH) throw new RangeError("CSV içeriği 1 MB sınırını aşıyor.");
+  if (text.length > MAX_SOURCE_LENGTH) throw new RangeError("CSV içeriği 90 KB sınırını aşıyor.");
   const records = [];
   let row = [], cell = "", quoted = false;
   for (let i=0;i<text.length;i++) {
@@ -47,7 +47,7 @@ export function parseCsv(input) {
 export function parseDataset(input) {
   const text=String(input ?? "").trim();
   if (!text) throw new TypeError("Önce CSV veya JSON verisi ekleyin.");
-  if (text.length > MAX_SOURCE_LENGTH) throw new RangeError("Veri 1 MB sınırını aşıyor.");
+  if (text.length > MAX_SOURCE_LENGTH) throw new RangeError("Veri 90 KB sınırını aşıyor.");
   if (text.startsWith("[") || text.startsWith("{")) {
     let parsed;
     try { parsed=JSON.parse(text); }
