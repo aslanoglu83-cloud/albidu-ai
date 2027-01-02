@@ -43,4 +43,5 @@ assert.throws(()=>buildSvgChart([{x:"A",y:"n/a"}],{type:"bar",labelKey:"x",value
 assert.throws(()=>buildSvgChart([{x:"A",y:1}],{type:"scatter",labelKey:"x",valueKey:"y"}),/desteklenmiyor/);
 assert.throws(()=>parseCsv("x".repeat(90001)),/90 KB/);
 
+// CI regression coverage for Data Studio chart parsing and persistence.
 console.log("DATA_STUDIO_PASSED: CSV/JSON parsing, bar/line/pie SVG charts, XSS escaping and input validation.");
