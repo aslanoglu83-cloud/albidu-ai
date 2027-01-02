@@ -286,6 +286,7 @@
     "Güvenlik doğrulamasının süresi doldu. Lütfen yeniden doğrulayın.":"The security check expired. Please verify again.",
     "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin.":"Security verification failed. Please try again.",
     "Supabase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.":"The Supabase library could not be loaded. Check your internet connection.",
+    "SMS sağlayıcısına ulaşılamıyor. SMS ile kurtarma şu anda kullanılamıyor; e-posta yöntemini deneyin.":"The SMS provider is unavailable. Phone-based recovery is temporarily unavailable; use email recovery.",
     "İşlem uygunsa, şifre yenileme bağlantısı kayıtlı e-posta adresinize gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.":"If the account is eligible, a password reset link has been sent to its registered email address. Check your inbox and spam folder.",
     "SMS isteği gönderildi. Telefonun hesabınıza doğrulanmış olarak bağlı ve SMS sağlayıcısının etkin olması gerekir.":"The SMS request was sent. Your phone must be verified on the account and the SMS provider must be enabled.",
     "Şifreniz başarıyla yenilendi.":"Your password has been reset successfully.",
@@ -306,6 +307,11 @@
   };
   window.albiduTranslateMessage = message => {
     if (typeof message !== "string") return message;
+    if (message === "Unable to get SMS provider") {
+      return getLanguage() === "en"
+        ? "The SMS provider is unavailable. Phone-based recovery is temporarily unavailable; use email recovery."
+        : "SMS sağlayıcısına ulaşılamıyor. SMS ile kurtarma şu anda kullanılamıyor; e-posta yöntemini deneyin.";
+    }
     if (getLanguage() === "en") {
       if (authMessageTranslations[message]) return authMessageTranslations[message];
       if (message.startsWith("Supabase bağlantısı başlatılamadı: ")) {
