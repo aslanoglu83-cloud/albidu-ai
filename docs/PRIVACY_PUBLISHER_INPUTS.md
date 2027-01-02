@@ -36,6 +36,8 @@ Do not infer or invent any missing item. Keep advertising and non-essential trac
 
 Current implementation: the Worker sends user-selected reference photos and the prompt to Cloudflare Workers AI model `@cf/black-forest-labs/flux-2-klein-9b`. The model page marks it Cloudflare-hosted, Partner and Zero Data Retention, and its Terms and License link points to BFL's Website and FLUX Terms of Service.
 
+BFL's current FLUX.2 model overview separately lists the Klein 9B model license as the FLUX Non-Commercial License. This model-weight license classification must not be confused with a confirmed commercial grant for Cloudflare-hosted inference. Obtain explicit written confirmation of the governing hosted-service agreement before enabling commercial SaaS use.
+
 Before enabling real-person reference-photo generation for general users or monetizing the image feature, obtain written answers from both Cloudflare and Black Forest Labs (BFL) to the following:
 
 1. Does BFL's linked Website and FLUX Terms of Service §1.2(e), which grants BFL a broad license to use Inputs, Outputs and Tasks to provide, develop, train and improve its technologies/services, apply to requests made through Cloudflare Workers AI?
