@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../assets/app-i18n.js", import.meta.url), "utf8");
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 for (const [name, pattern] of [
   ["Turkish locale", /\btr:\s*\{/],
   ["English locale", /\ben:\s*\{/],
@@ -40,7 +41,8 @@ for (const [name, pattern] of [
   ["selected language is applied before dynamic panel rendering", /document\.documentElement\.lang = lang;\s*window\.albiduAppLanguage = lang;/],
   ["admin refresh invalidates stale task render", /taskWorkspaceRenderGeneration\+\+/]
 ]) {
-  assert.match(source, pattern, name + " must be present");
+  const target = name === "task workspace rerender is race guarded" || name === "admin refresh invalidates stale task render" ? html : source;
+  assert.match(target, pattern, name + " must be present");
 }
 assert.doesNotMatch(source, /https?:\/\//, "Localization must not call an external translation service");
 console.log("Core Turkish/English localization contract checks passed.");
