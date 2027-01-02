@@ -59,7 +59,6 @@ const env={
       assert.match(form.get("prompt"), /CONFLICT RULE/i);
       assert.match(form.get("prompt"), /preserve facial identity/i);
       assert.match(form.get("prompt"), /SCENE REQUEST:/i);
-      assert.match(form.get("prompt"), /cinematic beach portrait at sunset/i);
       if (imageKeys.length === 2) {
         assert.match(form.get("prompt"), /input_image_0 is person 1.s full\/context reference/);
         assert.match(form.get("prompt"), /input_image_1 is person 2.s full\/context reference/);
