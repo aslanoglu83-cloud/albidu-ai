@@ -1,6 +1,9 @@
 name: AlBiDu AI - Scheduled Production Health Check
 
 on:
+  workflow_run:
+    workflows: ["AlBiDu AI - Cloudflare Worker Deploy"]
+    types: [completed]
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   health:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     name: Check public app and Worker availability
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -57,6 +61,24 @@ jobs:
           grep -q 'const availabilityNotice=$("#primeAvailabilityNotice")' /tmp/albidu-app-i18n.js
           grep -q 'set("#primePayButton",window.albiduPrimePaymentsEnabled === true ? d.securePayment : d.paymentsUnavailableButton)' /tmp/albidu-app-i18n.js
           echo "Localization bundle is reachable and includes pre-login language selection, password recovery and Prime payment disclosures."
+
+      - name: Check installable PWA assets
+        env:
+          PAGES_URL: https://aslanoglu83-cloud.github.io/albidu-ai
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 --retry-all-errors --max-time 25 \
+            "$PAGES_URL/manifest.webmanifest" -o /tmp/albidu-manifest.json
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 --retry-all-errors --max-time 25 \
+            "$PAGES_URL/sw.js" -o /tmp/albidu-sw.js
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const manifest=JSON.parse(readFileSync("/tmp/albidu-manifest.json","utf8"));
+            const sw=readFileSync("/tmp/albidu-sw.js","utf8");
+            if(manifest.display!=="standalone"||manifest.start_url!=="./"||manifest.scope!=="./") throw new Error("PWA manifest contract failed.");
+            if(!sw.includes("albidu-shell-v1")||!sw.includes("self.addEventListener(\\"fetch\\"")) throw new Error("PWA service worker was not delivered.");
+            console.log("Installable PWA manifest and service worker are reachable.");
+          '
 
       - name: Check English public guide pages
         env:
@@ -108,6 +130,20 @@ jobs:
             }
             console.log("Cloudflare Worker is live and all critical bindings are ready.");
           '
+
+      - name: Check Code Studio public hosting route
+        env:
+          PUBLISH_URL: https://albidu-ai-api.aslanoglu83.workers.dev/p/000000000000000000000000
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --location --output /tmp/albidu-publish-route.txt --write-out '%{http_code}' --max-time 25 "$PUBLISH_URL")"
+          if [ "$status" != "404" ]; then
+            echo "::error::Code Studio public route returned HTTP $status; expected 404 for an unknown opaque project ID."
+            cat /tmp/albidu-publish-route.txt
+            exit 1
+          fi
+          grep -q 'Published site not found' /tmp/albidu-publish-route.txt
+          echo "Code Studio public route is deployed and rejects unknown project IDs."
 
       - name: Report production health summary
         if: success()
