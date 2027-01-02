@@ -3641,7 +3641,7 @@ function renderWorkspaceSection(section) {
     $("dataStudioRender").addEventListener("click",()=>{draw().catch(()=>{});});
     fileInput.addEventListener("change",async()=>{
       const file=fileInput.files?.[0]; if(!file)return;
-      if(file.size>90000){$("dataStudioStatus").textContent="Dosya 90 KB sınırını aşıyor.";return;}
+      if(file.size>90000){$("dataStudioStatus").textContent=t("Dosya 90 KB sınırını aşıyor.");return;}
       try{dataInput.value=await file.text();await draw();}
       catch(error){$("dataStudioStatus").textContent=error.message;}
     });
@@ -3752,7 +3752,7 @@ function renderWorkspaceSection(section) {
     const item=document.createElement("article");
     item.className="workspace-item";
     const title=document.createElement("strong"); title.textContent=entry.title;
-    const body=document.createElement("p"); body.textContent=section==="Code" && String(entry.body||"").includes('"format": "albidu-web-project-v1"') ? "HTML/CSS/JavaScript web projesi · Düzenle ile çalışma alanına yükle." : section==="AI Studio" ? "Özel AI asistan profili · Etkinleştir ile sohbetlerinde kullan." : section==="Data Studio" ? "Kaydedilmiş veri grafiği · Düzenle ile grafiği yeniden aç." : (entry.body || t("İçerik yok."));
+    const body=document.createElement("p"); body.textContent=section==="Code" && String(entry.body||"").includes('"format": "albidu-web-project-v1"') ? "HTML/CSS/JavaScript web projesi · Düzenle ile çalışma alanına yükle." : section==="AI Studio" ? "Özel AI asistan profili · Etkinleştir ile sohbetlerinde kullan." : section==="Data Studio" ? t("Kaydedilmiş veri grafiği · Düzenle ile grafiği yeniden aç.") : (entry.body || t("İçerik yok."));
     const actions=document.createElement("div"); actions.className="workspace-item-actions";
     const edit=document.createElement("button"); edit.type="button"; edit.textContent=t("Düzenle");
     edit.addEventListener("click",()=>{
