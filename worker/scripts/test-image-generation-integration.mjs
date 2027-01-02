@@ -55,10 +55,10 @@ const env={
       assert.equal(form.get("prompt").length>=8,true);
       const imageKeys = [...form.keys()].filter(key => /^input_image_\d+$/.test(key)).sort();
       assert.ok(imageKeys.length >= 2 && imageKeys.length <= 4, "two to four image references should be sent");
-      assert.match(form.get("prompt"), /IDENTITY PRIORITY/i);
-      assert.match(form.get("prompt"), /CONFLICT RULE/i);
-      assert.match(form.get("prompt"), /preserve facial identity/i);
-      assert.match(form.get("prompt"), /SCENE REQUEST:/i);
+      assert.match(form.get("prompt"), /two distinct people/i);
+      assert.match(form.get("prompt"), /Identity continuity is more important/i);
+      assert.match(form.get("prompt"), /Preserve each person.s own facial structure/i);
+      assert.match(form.get("prompt"), /Create this requested scene/i);
       if (imageKeys.length === 2) {
         assert.match(form.get("prompt"), /Image 1 is person 1.s full\/context reference/);
         assert.match(form.get("prompt"), /Image 2 is person 2.s full\/context reference/);
