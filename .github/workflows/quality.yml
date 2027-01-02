@@ -42,7 +42,7 @@ jobs:
           node --check worker/src/rag-service.mjs
           node --check worker/src/rag-core.mjs
           node worker/scripts/test-rag-api-contract.mjs
-      - name: Validate initial 20-question RAG evaluation set
+      - name: Validate 50-question RAG evaluation set
         run: node worker/scripts/test-rag-eval-dataset.mjs
       - name: Test private RAG answer feedback controls
         run: node worker/scripts/test-rag-feedback-ui.mjs
@@ -155,3 +155,5 @@ jobs:
           node --check worker/src/payment-verification.mjs
           node --check worker/src/prime-entitlements.mjs
           node --check integrations/ui.js
+
+[executed on device: DESKTOP-UANQ3JH (62d89306-3d35-4567-96f8-aecc1dbafc8a)]
