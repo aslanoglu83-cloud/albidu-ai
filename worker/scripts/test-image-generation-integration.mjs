@@ -54,13 +54,15 @@ const env={
       const form = await multipartResponse.formData();
       assert.equal(form.get("prompt").length>=8,true);
       const imageKeys = [...form.keys()].filter(key => /^input_image_\d+$/.test(key)).sort();
-      assert.ok(imageKeys.length === 2 || imageKeys.length === 4, "two or four image references should be sent");
+      assert.ok(imageKeys.length >= 2 && imageKeys.length <= 4, "two to four image references should be sent");
       assert.match(form.get("prompt"), /do not invent a replacement face/i);
       if (imageKeys.length === 2) {
         assert.match(form.get("prompt"), /input_image_0 and input_image_1 as identity references/);
       } else {
         assert.match(form.get("prompt"), /input_image_2 is an optional close-up of person 1/);
-        assert.match(form.get("prompt"), /input_image_3 is present, it is an optional close-up of person 2/);
+        if (imageKeys.length === 4) {
+          assert.match(form.get("prompt"), /input_image_3 is present, it is an optional close-up of person 2/);
+        }
       }
       for (const key of imageKeys) assert.equal(form.get(key)?.type,"image/jpeg");
     } else {
@@ -148,14 +150,21 @@ try {
   });
   assert.equal(fourReferences.status,200,"four reference photos with two optional face close-ups should be accepted");
   assert.equal(fourReferences.body.quota.used,2);
-  for (let i = 0; i < 8; i++) {
-    const primeImage = await call({action:"image.generate",prompt:"Prime quota verification image number " + (i + 3)});
-    assert.equal(primeImage.status,200,"active Prime user should be allowed through image " + (i + 3));
+  const threeReferences = await call({
+    action:"image.generate",
+    prompt:"Keep both people recognizable with a close-up for the first person",
+    referenceImages:[referencePhoto,referencePhoto,referencePhoto]
+  });
+  assert.equal(threeReferences.status,200,"three reference photos with one face close-up should be accepted");
+  assert.equal(threeReferences.body.quota.used,3);
+  for (let i = 0; i < 7; i++) {
+    const primeImage = await call({action:"image.generate",prompt:"Prime quota verification image number " + (i + 4)});
+    assert.equal(primeImage.status,200,"active Prime user should be allowed through image " + (i + 4));
     assert.equal(primeImage.body.quota.limit,10);
-    assert.equal(primeImage.body.quota.used,i + 3);
+    assert.equal(primeImage.body.quota.used,i + 4);
   }
   const tooManyReferences = await call({action:"image.generate",prompt:"A cinematic image using too many references",referenceImages:[referencePhoto,referencePhoto,referencePhoto,referencePhoto,referencePhoto]});
-  assert.equal(tooManyReferences.status,400,"more than two reference photos must be rejected");
+  assert.equal(tooManyReferences.status,400,"more than four reference photos must be rejected");
   const primeBlocked = await call({action:"image.generate",prompt:"Prime eleventh image quota check"});
   assert.equal(primeBlocked.status,429,"Prime must be blocked after its 10-image daily limit");
   assert.equal(primeBlocked.body.code,"IMAGE_QUOTA_REACHED");
