@@ -66,7 +66,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT COUNT(*) AS applied FROM d1_migrations WHERE name='0002_rag_knowledge_base.sql';" --json > /tmp/rag-migration.json
+          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT COUNT(*) AS applied FROM d1_migrations WHERE name='0003_rag_shared_corpus.sql';" --json > /tmp/rag-migration.json
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const raw = JSON.parse(readFileSync("/tmp/rag-migration.json", "utf8"));
@@ -80,13 +80,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT 'documents' AS kind, COUNT(*) AS count FROM rag_documents UNION ALL SELECT 'chunks', COUNT(*) FROM rag_chunks UNION ALL SELECT 'feedback', COUNT(*) FROM rag_feedback;" --json > /tmp/rag-counts.json
+          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT 'private_documents' AS kind, COUNT(*) AS count FROM rag_documents UNION ALL SELECT 'private_chunks', COUNT(*) FROM rag_chunks UNION ALL SELECT 'feedback', COUNT(*) FROM rag_feedback UNION ALL SELECT 'shared_documents', COUNT(*) FROM rag_shared_documents UNION ALL SELECT 'shared_chunks', COUNT(*) FROM rag_shared_chunks UNION ALL SELECT 'approved_sources', COUNT(*) FROM rag_source_registry WHERE enabled=1;" --json > /tmp/rag-counts.json
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const raw = JSON.parse(readFileSync("/tmp/rag-counts.json", "utf8"));
             const rows = raw?.[0]?.results || raw?.results || [];
             const counts = Object.fromEntries(rows.map(row => [row.kind, Number(row.count)]));
-            for (const key of ["documents", "chunks", "feedback"]) {
+            for (const key of ["private_documents", "private_chunks", "feedback", "shared_documents", "shared_chunks", "approved_sources"]) {
               if (!Number.isFinite(counts[key])) throw new Error("Missing RAG count: " + key);
             }
             const summary = [
@@ -94,13 +94,16 @@ jobs:
               "",
               "| Table | Rows |",
               "|---|---:|",
-              "| Documents | " + counts.documents + " |",
-              "| Chunks | " + counts.chunks + " |",
+              "| Private documents | " + counts.private_documents + " |",
+              "| Private chunks | " + counts.private_chunks + " |",
               "| Feedback | " + counts.feedback + " |",
+              "| Shared documents | " + counts.shared_documents + " |",
+              "| Shared chunks | " + counts.shared_chunks + " |",
+              "| Approved sources | " + counts.approved_sources + " |",
               "",
-              counts.documents > 0 && counts.chunks > 0
-                ? "Corpus data exists. This is not a retrieval-accuracy or semantic-grounding pass."
-                : "**BLOCKED: staging corpus is empty. Live retrieval evaluation cannot be accepted yet.**",
+              counts.shared_documents > 0 && counts.shared_chunks > 0
+                ? "Shared corpus data exists. This is not a retrieval-accuracy or semantic-grounding pass."
+                : "**BLOCKED: staging shared corpus is empty. Live retrieval evaluation cannot be accepted yet.**",
               "",
               "The audit reads aggregate counts only; it does not export document contents or user data."
             ].join("\n");
