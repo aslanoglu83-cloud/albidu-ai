@@ -56,7 +56,7 @@ await saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_A,kind:"projects",title:
 await saveWorkspaceItem(db,{userId:USER_B,item:{id:ITEM_B,kind:"projects",title:"B project",body:"private B",updatedAt:date}});
 await saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_C,kind:"visualizations",title:"Sales chart",body:"{}",updatedAt:date}});
 assert.equal(db.batches,1,"workspace D1 schema is initialized once");
-assert.deepEqual((await listWorkspaceItems(db,{userId:USER_A})).map(x=>x.title),["A project"]);
+assert.deepEqual((await listWorkspaceItems(db,{userId:USER_A})).map(x=>x.title),["A project","Sales chart"]);
 assert.deepEqual((await listWorkspaceItems(db,{userId:USER_B})).map(x=>x.title),["B project"]);
 assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"library"})).length,0);
 assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"visualizations"}))[0].title,"Sales chart");
@@ -71,7 +71,8 @@ await assert.rejects(
 );
 assert.equal((await listWorkspaceItems(db,{userId:USER_A}))[0].title,"A project updated");
 assert.equal(await deleteWorkspaceItem(db,{userId:USER_A,id:ITEM_A,kind:"projects"}),true);
-assert.equal((await listWorkspaceItems(db,{userId:USER_A})).length,0);
+assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"projects"})).length,0);
+assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"visualizations"})).length,1);
 
 await assert.rejects(saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_B,kind:"unknown",title:"x",body:""}}),/Unsupported/);
 await assert.rejects(saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_B,kind:"code",title:"",body:""}}),/title/);
