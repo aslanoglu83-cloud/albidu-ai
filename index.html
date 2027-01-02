@@ -3493,9 +3493,9 @@ function openPrimeCheckout() {
   const primeFields = form.querySelector(".prime-fields");
   if(primeFields) primeFields.classList.toggle("hidden",!paymentsEnabled);
   form.querySelectorAll(".prime-fields input,.prime-plan input").forEach(input=>{input.disabled=!paymentsEnabled;});
-  const availabilityNotice=$("#primeAvailabilityNotice");
+  const availabilityNotice=$("primeAvailabilityNotice");
   if(availabilityNotice) availabilityNotice.classList.toggle("hidden",paymentsEnabled);
-  const payButton=$("#primePayButton");
+  const payButton=$("primePayButton");
   if(payButton) payButton.disabled=!paymentsEnabled;
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
