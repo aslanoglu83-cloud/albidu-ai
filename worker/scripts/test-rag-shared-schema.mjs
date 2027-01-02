@@ -19,3 +19,7 @@ assert.match(migration,/REFERENCES rag_shared_documents\(id\) ON DELETE CASCADE/
 assert.match(migration,/CREATE VIRTUAL TABLE IF NOT EXISTS rag_shared_chunks_fts USING fts5/);
 assert.doesNotMatch(migration,/user_id/);
 console.log("ALBIDU_RAG_SHARED_SCHEMA_PASSED: isolated shared corpus, explicit license evidence, disabled-by-default source registry, provenance and update metadata.");
+const audit=await readFile(new URL("../../.github/workflows/rag-infrastructure-audit.yml",import.meta.url),"utf8");
+assert.match(audit,/name='0003_rag_shared_corpus\.sql'/);
+for(const table of ["rag_shared_documents","rag_shared_chunks","rag_source_registry"]) assert.match(audit,new RegExp("FROM "+table+"\\b"));
+assert.match(audit,/counts\.shared_documents > 0 && counts\.shared_chunks > 0/);
