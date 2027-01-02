@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const html=await readFile(new URL("../../index.html",import.meta.url),"utf8");
+const worker=await readFile(new URL("../src/index.js",import.meta.url),"utf8");
+const service=await readFile(new URL("../src/rag-service.mjs",import.meta.url),"utf8");
+assert.match(html,/function addRagFeedbackActions/);
+assert.match(html,/\/\\\[KB\\s\+\\d\+\\\]\/i/);
+assert.match(html,/crypto\.randomUUID\(\)/);
+assert.match(html,/callWorkspaceApi\("rag\.feedback"/);
+assert.match(html,/submit\("helpful"\)/);
+assert.match(html,/submit\("unhelpful"\)/);
+assert.match(html,/submit\("correction",value\)/);
+assert.match(html,/correction\.maxLength=2000/);
+assert.match(html,/addRagFeedbackActions\(answerBubble, answer\)/);
+assert.match(worker,/rag\.feedback/);
+assert.match(service,/export async function saveRagFeedback/);
+assert.match(service,/WHERE user_id/);
+console.log("ALBIDU_RAG_FEEDBACK_UI_PASSED: citation-only feedback, helpful/unhelpful/correction submissions and bounded correction text.");
