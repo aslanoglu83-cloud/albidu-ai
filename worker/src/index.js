@@ -3618,6 +3618,7 @@ Kaynakça ve doğrulama raporu sistem tarafından eklenecektir.
           evidenceGate ? "ACADEMIC GATE: No directly relevant academic source passed; do not present literature conclusions." : "",
           "VERIFIED RESEARCH EVIDENCE:",
           compactEvidence || "No eligible source evidence was retrieved.",
+          privateKnowledgeContext ? "PRIVATE KNOWLEDGE EVIDENCE AND RULES:\n" + privateKnowledgeContext : "",
           "Answer directly and concisely. Never claim a check was performed if the evidence does not show it."
         ].filter(Boolean).join("\n\n");
         const compactFallbackMessages = [
