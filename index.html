@@ -664,6 +664,21 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <div class="setting-copy"><strong>Hesap e-postası</strong></div>
         <div class="setting-control" id="accountEmail">—</div>
       </div>
+      <section class="account-phone-panel" aria-labelledby="accountPhoneHeading">
+        <h4 id="accountPhoneHeading">Telefon numarası doğrulama</h4>
+        <p class="auth-help">Telefonunuzu doğrulayarak şifre kurtarma sırasında SMS kullanabilirsiniz. Numara yalnızca SMS kodu doğrulandıktan sonra kurtarma yöntemi olarak kabul edilir.</p>
+        <div class="setting-row">
+          <div class="setting-copy"><strong>Kayıtlı telefon</strong><small id="accountPhoneStatus">Henüz doğrulanmadı</small></div>
+          <div class="setting-control" id="accountPhoneDisplay">—</div>
+        </div>
+        <div class="field"><label for="accountPhoneInput">Cep telefonu (Türkiye)</label><input id="accountPhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="+90 5XX XXX XX XX"></div>
+        <div class="field hidden" id="accountPhoneOtpField"><label for="accountPhoneOtp">SMS doğrulama kodu</label><input id="accountPhoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="SMS ile gelen kod"></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="settings-upgrade-btn" type="button" id="accountPhoneSendBtn">SMS doğrulama kodu gönder</button>
+          <button class="settings-upgrade-btn hidden" type="button" id="accountPhoneVerifyBtn">Telefonu doğrula</button>
+        </div>
+        <p class="auth-help" id="accountPhoneHelp" role="status">SMS doğrulaması için Supabase Auth içinde Phone confirmations açık ve SMS sağlayıcısı yapılandırılmış olmalıdır.</p>
+      </section>
       <div class="setting-row">
         <div class="setting-copy"><strong>AlBiDu Prime</strong><small>Daha fazla özellik ve kullanım için üyelik planlarını incele.</small></div>
         <div class="setting-control"><button class="settings-upgrade-btn" type="button" data-action="upgrade">★ Planını yükselt</button></div>
@@ -2585,6 +2600,7 @@ async function loadUserSettings() {
 
     document.documentElement.dataset.theme = userSettings.theme || "dark";
     $("accountEmail").textContent = currentUser.email || "—";
+    renderAccountPhone(currentUser);
 
   } catch (error) {
     console.error("SETTINGS_LOAD_ERROR", error);
@@ -2594,6 +2610,65 @@ async function loadUserSettings() {
   }
 }
 
+function maskAccountPhone(phone) {
+  const value=String(phone||"");
+  return value.length<7?value:value.slice(0,4)+" •••• "+value.slice(-3);
+}
+function renderAccountPhone(user=currentUser) {
+  const confirmed=Boolean(user?.phone&&user?.phone_confirmed_at);
+  $("accountPhoneDisplay").textContent=confirmed?maskAccountPhone(user.phone):"—";
+  $("accountPhoneStatus").textContent=confirmed?"Doğrulanmış":user?.phone_change?"Doğrulama bekliyor":"Henüz doğrulanmadı";
+  if(confirmed)$("accountPhoneInput").value=user.phone;
+  $("accountPhoneInput").disabled=Boolean(user?.phone_change);
+  $("accountPhoneSendBtn").textContent=user?.phone_change?"SMS kodu gönderildi":"SMS doğrulama kodu gönder";
+  $("accountPhoneSendBtn").disabled=Boolean(user?.phone_change);
+  $("accountPhoneOtpField").classList.toggle("hidden",!user?.phone_change);
+  $("accountPhoneVerifyBtn").classList.toggle("hidden",!user?.phone_change);
+}
+async function sendAccountPhoneOtp() {
+  if(!currentUser||!supabaseClient)throw new Error("Telefon eklemek için önce giriş yapın.");
+  const phone=normalizeRecoveryPhone($("accountPhoneInput").value);
+  if(currentUser.phone===phone&&currentUser.phone_confirmed_at)throw new Error("Bu telefon numarası zaten doğrulanmış.");
+  $("accountPhoneHelp").textContent="SMS doğrulama isteği gönderiliyor…";
+  const {data,error}=await supabaseClient.auth.updateUser({phone});
+  if(error)throw error;
+  if(!data?.user?.phone_change) {
+    await updateUser(data?.user||currentUser);
+    renderAccountPhone(currentUser);
+    throw new Error("Supabase telefon değişikliği için doğrulama kodu göndermedi. Güvenlik için SMS doğrulaması etkinleştirilmeden telefon şifre kurtarma yöntemi olarak kabul edilmeyecek.");
+  }
+  await updateUser(data.user);
+  $("accountPhoneInput").value=phone;
+  $("accountPhoneInput").disabled=true;
+  $("accountPhoneOtpField").classList.remove("hidden");
+  $("accountPhoneVerifyBtn").classList.remove("hidden");
+  $("accountPhoneSendBtn").classList.add("hidden");
+  $("accountPhoneHelp").textContent="SMS kodu gönderildi. Kodu 60 saniye içinde girerek numaranızı doğrulayın.";
+}
+async function verifyAccountPhoneOtp() {
+  if(!currentUser?.phone_change)throw new Error("Önce yeni telefon numaranıza doğrulama kodu gönderin.");
+  const token=$("accountPhoneOtp").value.trim();
+  if(!token)throw new Error("SMS doğrulama kodunu girin.");
+  const phone=currentUser.phone_change;
+  const {data,error}=await supabaseClient.auth.verifyOtp({phone,token,type:"phone_change"});
+  if(error)throw error;
+  if(!data?.user?.phone_confirmed_at||data.user.phone!==phone)throw new Error("Supabase telefon doğrulamasını tamamlanmış olarak bildirmedi.");
+  await updateUser(data.user);
+  renderAccountPhone(data.user);
+  $("accountPhoneInput").disabled=false;
+  $("accountPhoneOtp").value="";
+  $("accountPhoneOtpField").classList.add("hidden");
+  $("accountPhoneVerifyBtn").classList.add("hidden");
+  $("accountPhoneSendBtn").classList.remove("hidden");
+  $("accountPhoneHelp").textContent="Telefon numaranız doğrulandı. Şifre kurtarmada SMS yöntemini kullanabilirsiniz.";
+}
+async function runAccountPhoneAction(action) {
+  const button=action==="send"?$("accountPhoneSendBtn"):$("accountPhoneVerifyBtn");
+  const label=button.textContent;button.disabled=true;button.textContent="İşleniyor…";
+  try{if(action==="send")await sendAccountPhoneOtp();else await verifyAccountPhoneOtp();}
+  catch(error){console.error("ACCOUNT_PHONE_ERROR",error);$("accountPhoneHelp").textContent=error.message||"Telefon doğrulama işlemi tamamlanamadı.";}
+  finally{if(!button.classList.contains("hidden")){button.disabled=false;if(button.textContent==="İşleniyor…")button.textContent=label;}}
+}
 async function saveUserSettings() {
   if (!supabaseClient || !currentUser) {
     $("settingsSaveStatus").textContent = "Kaydetmek için giriş yapın.";
@@ -3461,6 +3536,7 @@ $("fileInput").addEventListener("change", async event => {
 $("settingsOpen").addEventListener("click", () => {
   $("settingsOverlay").classList.add("open");
   $("accountEmail").textContent = currentUser?.email || "—";
+  renderAccountPhone(currentUser);
   loadUserSettings();
 });
 
@@ -3475,6 +3551,8 @@ $("settingsOverlay").addEventListener("click", event => {
 });
 
 $("settingsSave").addEventListener("click", saveUserSettings);
+$("accountPhoneSendBtn").addEventListener("click",()=>runAccountPhoneAction("send"));
+$("accountPhoneVerifyBtn").addEventListener("click",()=>runAccountPhoneAction("verify"));
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
