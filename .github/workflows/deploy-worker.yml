@@ -1,17 +1,13 @@
 name: AlBiDu AI - Cloudflare Worker Deploy
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "worker/**"
-      - "integrations/**"
-      - "wrangler.toml"
-      - "migrations/**"
-      - ".github/workflows/deploy-worker.yml"
-      - ".github/workflows/quality.yml"
-      - ".github/workflows/production-health-check.yml"
   workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "I confirm that the validated commit may be deployed to the production Worker."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -94,6 +90,7 @@ jobs:
   deploy:
     name: Deploy validated commit to Production
     needs: validate
+    if: ${{ inputs.confirm_production == true }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -101,8 +98,6 @@ jobs:
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
-        with:
-          node-version: 22
 
       - name: Verify Cloudflare deployment credential is configured
         env:
