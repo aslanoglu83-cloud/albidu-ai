@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { classifyAIWorkerError } from "../src/ai-error-diagnostics.mjs";
+import { classifyAIWorkerError, getAIUserFacingFailureMessage } from "../src/ai-error-diagnostics.mjs";
 assert.equal(classifyAIWorkerError(new Error("HTTP 429 rate limit"), "research_final_inference").errorCode, "UPSTREAM_RATE_LIMIT");
 assert.equal(classifyAIWorkerError(new Error("HTTP 503 overloaded"), "research_final_inference").errorCode, "UPSTREAM_SERVER_ERROR");
 assert.equal(classifyAIWorkerError(new Error("HTTP 403 forbidden"), "research_final_inference").errorCode, "UPSTREAM_AUTH_ERROR");
@@ -19,3 +19,10 @@ assert.equal(nested.providerInternalCode,3040); assert.equal(nested.providerStat
 const fallback=classifyAIWorkerError(Object.assign(new Error("Primary failed"),{researchFallback:{providerStatus:400,providerInternalCode:5007}}),"research_final_inference");
 assert.equal(fallback.fallbackProviderStatus,400); assert.equal(fallback.fallbackInternalCode,5007); assert.equal(fallback.errorCode,"UPSTREAM_REQUEST_REJECTED");
 console.log("AI worker error diagnostics tests passed");
+
+assert.match(getAIUserFacingFailureMessage(quota), /sağlayıcısının günlük ücretsiz kullanım sınırı doldu/i);
+assert.match(getAIUserFacingFailureMessage(quota), /AlBiDu hesabınızın soru kotası değildir/i);
+assert.match(getAIUserFacingFailureMessage(capacity), /kapasite sınırında/i);
+assert.match(getAIUserFacingFailureMessage({providerStatus:403}), /hesap veya yetki kısıtlaması/i);
+assert.match(getAIUserFacingFailureMessage({providerStatus:503}), /geçici bir hizmet sorunu/i);
+console.log("AI provider user-facing error messages passed");

@@ -59,7 +59,11 @@ export async function runAIWithRetry(ai, model, input, options = {}) {
     } catch (error) {
       lastError = error;
       const message = String(error?.message || error || "");
-      const retryable = !PERMANENT_FAILURE.test(message) || TRANSIENT_FAILURE.test(message);
+      // Cloudflare 3036 is a daily account allocation exhaustion, not a
+      // transient 429. Never retry it even when the provider also includes HTTP 429.
+      const dailyAllocationExhausted = /\\b3036\\b|daily free allocation|daily allocation exhausted/i.test(message);
+      const retryable = !dailyAllocationExhausted &&
+        (!PERMANENT_FAILURE.test(message) || TRANSIENT_FAILURE.test(message));
       if (!retryable || attempt + 1 >= attempts) break;
       await sleep(delayMs * (attempt + 1));
     }

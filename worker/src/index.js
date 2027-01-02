@@ -3,7 +3,7 @@ import { isAdminUser } from "./admin-auth.mjs";
 import { hasPrimeEntitlement } from "./prime-entitlements.mjs";
 import { extractAIAnswer } from "./model-output.mjs";
 import { runAIWithRetry, runAIWithResearchFallback } from "./ai-runtime.mjs";
-import { classifyAIWorkerError } from "./ai-error-diagnostics.mjs";
+import { classifyAIWorkerError, getAIUserFacingFailureMessage } from "./ai-error-diagnostics.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
@@ -3738,8 +3738,9 @@ Kullanıcının istediği kodu tasarla, açıkla, hata ayıkla veya iyileştir.
       const providerStatusText = providerStatus || fallbackProviderStatus || providerInternalCode || fallbackInternalCode
         ? " Sağlayıcı tanısı: ilk HTTP=" + (providerStatus || "bilinmiyor") + ", ilk kod=" + (providerInternalCode || "bilinmiyor") + ", yedek HTTP=" + (fallbackProviderStatus || "bilinmiyor") + ", yedek kod=" + (fallbackInternalCode || "bilinmiyor") + "."
         : "";
+      const userFacingFailure = getAIUserFacingFailureMessage(diagnostics);
       return sse(
-        `AlBiDu AI isteği tamamlayamadı. Tanı kodu: ${errorCode}; aşama: ${failureStage}.${providerStatusText} Lütfen yeniden deneyin. Bu hata nedeniyle kullanım kotası düşürülmemiştir.`
+        `${userFacingFailure} Tanı kodu: ${errorCode}; aşama: ${failureStage}.${providerStatusText} Bu hata nedeniyle AlBiDu kullanım kotası düşürülmemiştir.`
       );
     }
   },

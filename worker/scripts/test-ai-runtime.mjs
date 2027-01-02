@@ -40,6 +40,12 @@ await assert.rejects(() => runAIWithRetry({ run: async () => {
   throw new Error("3036: daily allocation exhausted");
 }}, "test-model", {}, { attempts: 3, delayMs: 0, sleep: async () => {} }));
 assert.equal(accountLimitCalls, 1, "Workers AI account quota code 3036 is not retried");
+let accountLimitWithHttpCalls = 0;
+await assert.rejects(() => runAIWithRetry({ run: async () => {
+  accountLimitWithHttpCalls++;
+  throw new Error("HTTP 429 - 3036: You have used up your daily free allocation");
+}}, "test-model", {}, { attempts: 3, delayMs: 0, sleep: async () => {} }));
+assert.equal(accountLimitWithHttpCalls, 1, "HTTP 429 must not override non-retryable Workers AI daily allocation code 3036");
 
 let invalidModelCalls = 0;
 await assert.rejects(() => runAIWithResearchFallback({ run: async () => {
