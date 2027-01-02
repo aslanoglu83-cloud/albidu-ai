@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const ui = await readFile(new URL("../../index.html", import.meta.url), "utf8");
+assert.match(worker, /image\.generate/);
+assert.match(worker, /@cf\/black-forest-labs\/flux-1-schnell/);
+assert.match(worker, /usageType: "image"/);
+assert.match(worker, /IMAGE_QUOTA_REACHED/);
+assert.match(worker, /releaseDailyUsage\(env\.DB, \{ id: imageReservation\.id/);
+assert.match(worker, /image-generate:/);
+assert.match(ui, /data-action="image"/);
+assert.match(ui, /action:"image\.generate"/);
+assert.match(ui, /imageResult\.image/);
+console.log("IMAGE_GENERATION_CONTRACT_PASSED");
