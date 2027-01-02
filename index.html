@@ -3465,7 +3465,7 @@ function renderWorkspaceSection(section) {
     $("workspaceBody").maxLength=3000;
     const note=document.createElement("p");
     note.className="ai-studio-note";
-    note.textContent="Bu alan, mevcut AlBiDu AI modelini kendi rol ve talimatlarınla özelleştirir. Kendi modelini eğitmez veya ayrı bir model barındırmaz. Güvenlik, gizlilik ve kaynak doğrulama kuralları her zaman önceliklidir.";
+    note.textContent=t("Bu alan, mevcut AlBiDu AI modelini kendi rol ve talimatlarınla özelleştirir. Kendi modelini eğitmez veya ayrı bir model barındırmaz. Güvenlik, gizlilik ve kaynak doğrulama kuralları her zaman önceliklidir.");
     $("workspaceForm").after(note);
   } else {
     $("workspaceBody").maxLength=30000;
@@ -3578,19 +3578,19 @@ function renderWorkspaceSection(section) {
     if(section==="AI Studio"){
       const activate=document.createElement("button");
       activate.type="button";
-      activate.textContent=userSettings.instructions.includes("Asistan adı: "+entry.title) ? "Etkin asistan" : "Asistanı etkinleştir";
+      activate.textContent=userSettings.instructions.includes("Asistan adı: "+entry.title) ? t("Etkin asistan") : t("Asistanı etkinleştir");
       activate.disabled=userSettings.instructions.includes("Asistan adı: "+entry.title);
       activate.addEventListener("click",async()=>{
-        if(!currentUser){setStatus("Asistanı etkinleştirmek için giriş yapın.");return;}
+        if(!currentUser){setStatus(t("Asistanı etkinleştirmek için giriş yapın."));return;}
         $("settingTheme").value=userSettings.theme||"dark";
         $("settingInstructions").value="Asistan adı: "+entry.title+String.fromCharCode(10)+"Rol ve çalışma talimatları:"+String.fromCharCode(10)+String(entry.body||"");
         $("settingAbout").value=userSettings.about||"";
         $("settingMemory").checked=userSettings.memory!==false;
         await saveUserSettings();
         if(/başarısız/i.test($("settingsSaveStatus").textContent)){
-          setStatus("Asistan ayarları kaydedilemedi. "+$("settingsSaveStatus").textContent);
+          setStatus(t("Asistan ayarları kaydedilemedi.")+" "+$("settingsSaveStatus").textContent);
         }else{
-          setStatus(entry.title+" asistanı sohbetlerin için etkinleştirildi.");
+          setStatus(entry.title+t(" asistanı sohbetlerin için etkinleştirildi."));
           renderWorkspaceSection("AI Studio");
         }
       });
