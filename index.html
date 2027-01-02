@@ -3488,8 +3488,8 @@ function openPrimeCheckout() {
   const overlay = $("primeOverlay");
   const form = $("primeCheckoutForm");
   form.reset();
-  form.elements.email.value = currentUser.email || "";
   const paymentsEnabled = window.albiduPrimePaymentsEnabled === true;
+  if(paymentsEnabled) form.elements.email.value = currentUser.email || "";
   const primeFields = form.querySelector(".prime-fields");
   if(primeFields) primeFields.classList.toggle("hidden",!paymentsEnabled);
   form.querySelectorAll(".prime-fields input,.prime-plan input").forEach(input=>{input.disabled=!paymentsEnabled;});
@@ -3500,7 +3500,8 @@ function openPrimeCheckout() {
   overlay.classList.add("open");
   overlay.setAttribute("aria-hidden", "false");
   form.querySelector('input[name="primePlan"][value="prime-monthly"]').checked = true;
-  form.elements.name.focus();
+  if(paymentsEnabled) form.elements.name.focus();
+  else $("primeCancel").focus();
 }
 function closePrimeCheckout() {
   $("primeOverlay").classList.remove("open");
