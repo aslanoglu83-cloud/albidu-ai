@@ -84,6 +84,7 @@ const env={
       const messages = {
         "3040":"Capacity temporarily exceeded, please try again.",
         "3036":"You have used up your daily free allocation of 10,000 neurons.",
+        "4006":"You have used up your daily free allocation of 10,000 neurons.",
         "5007":"No such model or task."
       };
       throw {errors:[{code:Number(failure),message:messages[failure]}]};
@@ -233,6 +234,17 @@ try {
   assert.equal(providerDailyLimit.body.providerCode,"3036");
   assert.equal(providerDailyLimit.body.diagnosticClass,"provider_quota_exhausted");
   assert.equal(providerDailyLimit.body.quotaRestored,true);
+
+  const beforeCode4006 = aiCalls;
+  aiFailWithInternalCode = "4006";
+  const providerCode4006 = await call({action:"image.generate",prompt:"A warm sunrise over a calm sea"});
+  assert.equal(providerCode4006.status,502,"Workers AI 4006 daily free allocation exhaustion should be reported");
+  assert.equal(aiCalls,beforeCode4006+1,"numeric 4006 daily allocation exhaustion must never be retried");
+  assert.equal(providerCode4006.body.providerStatus,429,"numeric 4006 should map to HTTP 429");
+  assert.equal(providerCode4006.body.providerCode,"4006");
+  assert.equal(providerCode4006.body.diagnosticClass,"provider_quota_exhausted");
+  assert.match(providerCode4006.body.error,/sağlayıcısının günlük ücretsiz kullanım sınırı doldu/i);
+  assert.equal(providerCode4006.body.quotaRestored,true,"failed image must release the user's AlBiDu quota reservation");
 
   const beforeUnknownModel = aiCalls;
   aiFailWithInternalCode = "5007";
