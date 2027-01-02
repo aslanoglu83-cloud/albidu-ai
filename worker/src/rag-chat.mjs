@@ -35,14 +35,29 @@ export function buildPrivateKnowledgeContext(results,{unavailable=false}={}){
 }
 export function validatePrivateKnowledgeCitations(answer,results){
  const rows=Array.isArray(results)?results.slice(0,8):[];
- const used=new Set(),invalid=[];
- const text=String(answer??"").replace(/\[KB\s+(\d+)\]/gi,(match,raw)=>{
-  const index=Number(raw);
-  if(!Number.isSafeInteger(index)||index<1||index>rows.length){invalid.push(match);return "[GEÇERSİZ BİLGİ TABANI KAYNAĞI]";}
-  used.add(index);return "[KB "+index+"]";
+ const raw=String(answer??"").trim();
+ const tokens=[...raw.matchAll(/\[KB\s+(\d+)\]/gi)];
+ const invalid=tokens.filter(([,value])=>{
+  const index=Number(value);
+  return !Number.isSafeInteger(index)||index<1||index>rows.length;
+ }).map(([match])=>match);
+ const sentenceParts=raw.split(/(?<=[.!?])\s+|\n+/).map(part=>part.trim()).filter(Boolean);
+ const uncited=sentenceParts.filter(part=>!/\[KB\s+\d+\]/i.test(part));
+ const used=new Set(tokens.filter(([,value])=>{
+  const index=Number(value);
+  return Number.isSafeInteger(index)&&index>=1&&index<=rows.length;
+ }).map(([,value])=>Number(value)));
+ const failClosed=message=>({
+  answer:message,
+  citedIndexes:[],
+  invalidCitations:invalid,
+  uncitedSentenceCount:uncited.length
  });
- const cited=used.size?[...used].sort((a,b)=>a-b):[];
- const references=(cited.length?cited:rows.length?[1]:[]).map(index=>{
+ if(!raw)return failClosed("Yüklediğiniz belgelerden doğrulanmış bir yanıt oluşturulamadı. Yanıt boş döndü.");
+ if(invalid.length)return failClosed("Belge araması sonuç verdi; ancak oluşturulan yanıttaki kaynak numaraları doğrulanamadı. Yanlış kaynak göstermemek için yanıtı sunmuyorum.");
+ if(!tokens.length||uncited.length)return failClosed("Belge araması sonuç verdi; ancak yanıtın tüm iddiaları geçerli belge kaynaklarına bağlanamadı. Yanlış bilgi vermemek için yanıtı sunmuyorum.");
+ const cited=[...used].sort((a,b)=>a-b);
+ const references=cited.map(index=>{
   const row=rows[index-1];
   const title=String(row.title||"Untitled").slice(0,200);
   const source=String(row.sourceName||"Unknown").slice(0,160);
@@ -51,8 +66,9 @@ export function validatePrivateKnowledgeCitations(answer,results){
   return "[KB "+index+"] "+title+" — "+source+(date?" — "+date:"")+(url?" — "+url:"");
  });
  return {
-  answer:text+(references.length?"\n\nBilgi tabanı kaynakları:\n"+references.join("\n"):"")+(invalid.length?"\n\nKaynak kontrolü: geçersiz bilgi tabanı atıfları düzeltildi.":""),
+  answer:raw+"\n\nBilgi tabanı kaynakları:\n"+references.join("\n"),
   citedIndexes:cited,
-  invalidCitations:invalid
+  invalidCitations:[],
+  uncitedSentenceCount:0
  };
 }
