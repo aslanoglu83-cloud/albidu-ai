@@ -29,6 +29,8 @@ for (const [name, pattern] of [
   ["all four welcome suggestions are localized", /Research a current topic.*Edit and improve a text/s],
   ["composer attachment menu is localized", /pluginsMenu:/],
   ["auth feedback translation is exposed safely", /window\.albiduTranslateMessage = message =>/],
+  ["common app status messages are translated", /uiMessageTranslations/],
+  ["status bar uses the selected language", /window\.albiduTranslateMessage\(message\)/],
   ["password recovery state titles are preserved", /recoveryTitleReset:/],
   ["register password guidance is localized", /registerPasswordPlaceholder:/],
   ["dynamic recovery request state is preserved", /"İstek gönderildi":"Request sent"/],
