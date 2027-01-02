@@ -13,10 +13,10 @@
       suggestions:["Bir konuyu anlaşılır şekilde açıkla","Bir iş planı oluşturmama yardım et","Güncel bir konuyu araştır","Bir metni düzenle ve geliştir"],
       upgradeMenu:"Planını yükselt", camera:"Kamera", photos:"Fotoğraflar", files:"Dosyalar", pluginsMenu:"Eklentiler",
       searchPlaceholder:"Sohbetlerde ara…", login:"Giriş yap", register:"Kayıt ol", email:"E-posta", password:"Şifre",
-      emailPlaceholder:"ornek@eposta.com", passwordPlaceholder:"Şifreniz", forgot:"Şifremi unuttum",
+      emailPlaceholder:"ornek@eposta.com", passwordPlaceholder:"Şifreniz", registerPasswordPlaceholder:"En az 12 karakter; büyük/küçük harf, rakam ve sembol", forgot:"Şifremi unuttum",
       authTitle:"AlBiDu AI'ya hoş geldiniz", authBody:"Devam etmek için hesabınıza giriş yapın veya kayıt olun.",
       captcha:"İşlemi tamamlamak için güvenlik doğrulamasını yapın.", recoveryTitle:"Şifre kurtarma",
-      recoveryBody:"Kayıtlı e-posta adresinizi veya doğrulanmış telefon numaranızı kullanın.",
+      recoveryBody:"Kayıtlı e-posta adresinizi veya doğrulanmış telefon numaranızı kullanın.", recoveryTitleReset:"Yeni şifre belirleyin", recoveryTitleSms:"SMS doğrulaması",
       registeredEmail:"Kayıtlı e-posta", registeredPhone:"Kayıtlı telefon", smsCode:"SMS kodu",
       newPassword:"Yeni şifre", sendRecovery:"Kurtarma bağlantısı gönder", verifyRecovery:"Kodu doğrula ve şifreyi yenile",
       backToLogin:"Giriş ekranına dön", securityNote:"Hesap güvenliği Supabase kimlik doğrulamasıyla sağlanır.",
@@ -51,10 +51,10 @@
       suggestions:["Explain a topic clearly","Help me create a business plan","Research a current topic","Edit and improve a text"],
       upgradeMenu:"Upgrade plan", camera:"Camera", photos:"Photos", files:"Files", pluginsMenu:"Plugins",
       searchPlaceholder:"Search chats…", login:"Log in", register:"Sign up", email:"Email", password:"Password",
-      emailPlaceholder:"name@example.com", passwordPlaceholder:"Your password", forgot:"Forgot password?",
+      emailPlaceholder:"name@example.com", passwordPlaceholder:"Your password", registerPasswordPlaceholder:"At least 12 characters; uppercase/lowercase, number and symbol", forgot:"Forgot password?",
       authTitle:"Welcome to AlBiDu AI", authBody:"Log in or create an account to continue.",
       captcha:"Complete the security check to continue.", recoveryTitle:"Password recovery",
-      recoveryBody:"Use your registered email address or verified phone number.",
+      recoveryBody:"Use your registered email address or verified phone number.", recoveryTitleReset:"Set a new password", recoveryTitleSms:"SMS verification",
       registeredEmail:"Registered email", registeredPhone:"Registered phone", smsCode:"SMS code",
       newPassword:"New password", sendRecovery:"Send recovery link", verifyRecovery:"Verify code and reset password",
       backToLogin:"Back to login", securityNote:"Your account is secured with Supabase authentication.",
@@ -149,13 +149,36 @@
     set("#loginTab",d.login); set("#registerTab",d.register);
     set('label[for="authEmail"]',d.email); set('label[for="authPassword"]',d.password);
     const email=$("#authEmail"); if(email) email.placeholder=d.emailPlaceholder;
-    const password=$("#authPassword"); if(password) password.placeholder=d.passwordPlaceholder;
+    const password=$("#authPassword");
+    if(password) password.placeholder=$("#registerTab")?.classList.contains("active") ? d.registerPasswordPlaceholder : d.passwordPlaceholder;
     set("#authSubmit", $("#loginTab")?.classList.contains("active") ? d.login : d.register);
     const captcha=$(".auth-captcha p"); if(captcha) captcha.textContent=d.captcha;
-    set("#forgotPasswordBtn",d.forgot); set("#recoveryTitle",d.recoveryTitle); set("#recoveryDescription",d.recoveryBody);
+    set("#forgotPasswordBtn",d.forgot);
+    const recoveryTitle=$("#recoveryTitle");
+    if(recoveryTitle) {
+      const titleMap = lang === "en"
+        ? {"Şifre kurtarma":d.recoveryTitle,"Yeni şifre belirleyin":d.recoveryTitleReset,"SMS doğrulaması":d.recoveryTitleSms}
+        : {"Password recovery":d.recoveryTitle,"Set a new password":d.recoveryTitleReset,"SMS verification":d.recoveryTitleSms};
+      if(titleMap[recoveryTitle.textContent]) recoveryTitle.textContent=titleMap[recoveryTitle.textContent];
+    }
+    set("#recoveryDescription",d.recoveryBody);
     set('label[for="recoveryEmail"]',d.registeredEmail); set('label[for="recoveryPhone"]',d.registeredPhone);
     set('label[for="recoveryCode"]',d.smsCode); set('label[for="recoveryNewPassword"]',d.newPassword);
-    set("#recoverySendBtn",d.sendRecovery); set("#recoveryVerifyBtn",d.verifyRecovery); set("#recoveryBackBtn",d.backToLogin);
+    const recoverySend=$("#recoverySendBtn");
+    if(recoverySend) {
+      const sendMap = lang === "en"
+        ? {"Kurtarma bağlantısı gönder":d.sendRecovery,"İstek gönderildi":"Request sent"}
+        : {"Send recovery link":d.sendRecovery,"Request sent":"İstek gönderildi"};
+      if(sendMap[recoverySend.textContent]) recoverySend.textContent=sendMap[recoverySend.textContent];
+    }
+    const recoveryVerify=$("#recoveryVerifyBtn");
+    if(recoveryVerify) {
+      const verifyMap = lang === "en"
+        ? {"Kodu doğrula ve şifreyi yenile":d.verifyRecovery,"Yeni şifreyi kaydet":"Save new password"}
+        : {"Verify code and reset password":d.verifyRecovery,"Save new password":"Yeni şifreyi kaydet"};
+      if(verifyMap[recoveryVerify.textContent]) recoveryVerify.textContent=verifyMap[recoveryVerify.textContent];
+    }
+    set("#recoveryBackBtn",d.backToLogin);
     const recoveryChoices=document.querySelectorAll("#recoveryMethodChoice label");
     if(recoveryChoices[0]) recoveryChoices[0].lastChild.textContent=" "+d.email;
     if(recoveryChoices[1]) recoveryChoices[1].lastChild.textContent=lang==="en"?" Phone (SMS)":" Telefon (SMS)";
@@ -227,6 +250,10 @@
       prime.querySelectorAll(".prime-fields label").forEach((node,index)=>setFirstTextWithin(node,fieldLabels[index]));
       set(".prime-privacy",d.primePrivacy); set("#primeCancel",d.cancel); set("#primePayButton",d.securePayment);
     }
+    const currentAuthMessage=$("#authMessage");
+    if(currentAuthMessage?.textContent && typeof window.albiduTranslateMessage === "function") {
+      currentAuthMessage.textContent=window.albiduTranslateMessage(currentAuthMessage.textContent);
+    }
     const picker=$("#appLanguageSelect");
     if(picker) {
       picker.value=lang;
@@ -252,6 +279,54 @@
     const panel=$("#panelToggle");
     if(panel) panel.addEventListener("click",()=>{panel.dataset.userToggled="true";const d=dictionaries[getLanguage()];panel.textContent=$("#workspacePanel")?.classList.contains("hidden")?d.showPanel:d.hidePanel;});
   }
+
+  const authMessageTranslations = {
+    "Güvenlik doğrulaması yüklenemedi. Sayfayı yenileyip tekrar deneyin.":"The security check could not be loaded. Refresh the page and try again.",
+    "Güvenlik doğrulaması tamamlandı.":"Security check completed.",
+    "Güvenlik doğrulamasının süresi doldu. Lütfen yeniden doğrulayın.":"The security check expired. Please verify again.",
+    "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin.":"Security verification failed. Please try again.",
+    "Supabase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.":"The Supabase library could not be loaded. Check your internet connection.",
+    "SMS sağlayıcısına ulaşılamıyor. SMS ile kurtarma şu anda kullanılamıyor; e-posta yöntemini deneyin.":"The SMS provider is unavailable. Phone-based recovery is temporarily unavailable; use email recovery.",
+    "İşlem uygunsa, şifre yenileme bağlantısı kayıtlı e-posta adresinize gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.":"If the account is eligible, a password reset link has been sent to its registered email address. Check your inbox and spam folder.",
+    "SMS isteği gönderildi. Telefonun hesabınıza doğrulanmış olarak bağlı ve SMS sağlayıcısının etkin olması gerekir.":"The SMS request was sent. Your phone must be verified on the account and the SMS provider must be enabled.",
+    "Şifreniz başarıyla yenilendi.":"Your password has been reset successfully.",
+    "Telefon doğrulandı ve şifreniz yenilendi.":"Your phone was verified and your password was reset.",
+    "Şifre kurtarma tamamlanamadı.":"Password recovery could not be completed.",
+    "Önce SMS kodu istemelisiniz.":"You must request an SMS code first.",
+    "SMS doğrulama kodunu girin.":"Enter the SMS verification code.",
+    "Telefonu +90 5XX XXX XX XX biçiminde girin.":"Enter your phone number in the format +90 5XX XXX XX XX.",
+    "Kayıtlı e-posta adresinizi girin.":"Enter your registered email address.",
+    "Supabase bağlantısı henüz hazır değil. Sayfayı yenileyin.":"The Supabase connection is not ready yet. Refresh the page.",
+    "İşlem tamamlanamadı.":"The operation could not be completed.",
+    "İşleniyor…":"Processing…",
+    "Tarayıcı güvenli şifre kontrolünü desteklemiyor. Güncel bir tarayıcı kullanın.":"Your browser does not support secure password checks. Use an up-to-date browser.",
+    "Şifre güvenlik servisine şu anda ulaşılamıyor. Lütfen biraz sonra tekrar deneyin.":"The password security service is temporarily unavailable. Please try again shortly.",
+    "Yeni hesap şifresi en az 12 karakter olmalıdır.":"A new account password must contain at least 12 characters.",
+    "Şifreniz en az bir büyük harf, küçük harf, rakam ve sembol içermelidir.":"Your password must include at least one uppercase letter, one lowercase letter, one number and one symbol.",
+    "Bu şifre daha önce veri ihlallerinde görülmüş. Lütfen tamamen farklı bir şifre seçin.":"This password has appeared in known data breaches. Please choose a completely different password."
+  };
+  window.albiduTranslateMessage = message => {
+    if (typeof message !== "string") return message;
+    if (message === "Unable to get SMS provider") {
+      return getLanguage() === "en"
+        ? "The SMS provider is unavailable. Phone-based recovery is temporarily unavailable; use email recovery."
+        : "SMS sağlayıcısına ulaşılamıyor. SMS ile kurtarma şu anda kullanılamıyor; e-posta yöntemini deneyin.";
+    }
+    if (getLanguage() === "en") {
+      if (authMessageTranslations[message]) return authMessageTranslations[message];
+      if (message.startsWith("Supabase bağlantısı başlatılamadı: ")) {
+        return "Could not initialize the Supabase connection: " + message.slice("Supabase bağlantısı başlatılamadı: ".length);
+      }
+      return message;
+    }
+    const original = Object.entries(authMessageTranslations).find(([, translated]) => translated === message)?.[0];
+    if (original) return original;
+    if (message.startsWith("Could not initialize the Supabase connection: ")) {
+      return "Supabase bağlantısı başlatılamadı: " + message.slice("Could not initialize the Supabase connection: ".length);
+    }
+    return message;
+  };
+
   window.albiduI18nApply=apply;
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
 })();

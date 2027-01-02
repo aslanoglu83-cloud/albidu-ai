@@ -836,7 +836,10 @@ function setStatus(message) {
 })();
 
 function setAuthMessage(message, isError = true) {
-  $("authMessage").textContent = message || "";
+  const displayMessage = typeof window.albiduTranslateMessage === "function"
+    ? window.albiduTranslateMessage(message)
+    : message;
+  $("authMessage").textContent = displayMessage || "";
   $("authMessage").style.color = isError ? "#ffbdc5" : "#8ee4c8";
 }
 

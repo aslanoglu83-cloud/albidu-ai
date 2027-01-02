@@ -23,7 +23,12 @@ for (const [name, pattern] of [
   ["phone verification messages preserve unknown dynamic errors", /if\(phoneHelpMap\[phoneHelp\.textContent\]\)/],
   ["settings save status is preserved and translated by known state", /settingsStatusMap/],
   ["all four welcome suggestions are localized", /Research a current topic.*Edit and improve a text/s],
-  ["composer attachment menu is localized", /pluginsMenu:/]
+  ["composer attachment menu is localized", /pluginsMenu:/],
+  ["auth feedback translation is exposed safely", /window\.albiduTranslateMessage = message =>/],
+  ["password recovery state titles are preserved", /recoveryTitleReset:/],
+  ["register password guidance is localized", /registerPasswordPlaceholder:/],
+  ["dynamic recovery request state is preserved", /"İstek gönderildi":"Request sent"/],
+  ["missing SMS provider explains email fallback", /Unable to get SMS provider/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
