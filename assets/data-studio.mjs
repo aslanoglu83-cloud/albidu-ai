@@ -1,5 +1,5 @@
 const SVG_NS = "http://www.w3.org/2000/svg";
-const MAX_SOURCE_LENGTH = 1000000;
+const MAX_SOURCE_LENGTH = 90000;
 const MAX_ROWS = 5000;
 const MAX_COLUMNS = 50;
 const MAX_CHART_POINTS = 100;
