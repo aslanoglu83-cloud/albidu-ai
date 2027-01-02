@@ -3680,6 +3680,115 @@ function renderWorkspaceSection(section) {
     '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="'+t("Başlık / ad")+'" aria-label="'+t("Başlık")+'"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="'+t("İçerik")+'"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
     '<div class="workspace-items" id="workspaceItems"></div>'+
     '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Kayıtlar hesabınıza bulutta senkronize edilir; bu tarayıcıda da yedeklenir.")+'</p>';
+  if(section==="Kitaplığımız"){
+    const knowledge=document.createElement("section");
+    knowledge.className="workspace-item";
+    knowledge.style.marginTop="14px";
+    knowledge.innerHTML=
+      '<strong>AlBiDu Bilgi Tabanı · Kaynaklı RAG</strong>'+
+      '<p>Belgelerini özel bilgi tabanına ekle; kendi belgelerinde hibrit anlamsal ve anahtar kelime araması yap. Belgeler yalnızca hesabına aittir.</p>'+
+      '<p id="ragUiStatus" role="status" aria-live="polite">Bilgi tabanı yapılandırması denetleniyor…</p>'+
+      '<form id="ragIngestForm" class="workspace-form">'+
+        '<input id="ragDocTitle" maxlength="200" required placeholder="Belge başlığı">'+
+        '<input id="ragDocSource" maxlength="160" required placeholder="Kaynak adı (ör. Şirket prosedürü)">'+
+        '<input id="ragDocUrl" type="url" maxlength="2048" placeholder="Kaynak URL (isteğe bağlı)">'+
+        '<input id="ragDocDate" type="date" aria-label="Belge tarihi">'+
+        '<select id="ragDocLanguage" aria-label="Belge dili"><option value="tr">Türkçe</option><option value="en">English</option><option value="und">Belirtilmedi</option></select>'+
+        '<select id="ragDocLicense" aria-label="Kullanım izni"><option value="owned">Kendi belgem</option><option value="user_attested">Kullanma iznim olduğunu beyan ediyorum</option><option value="licensed">Lisanslı</option><option value="public_domain">Kamu malı</option></select>'+
+        '<label>Metin dosyası (.txt, .md, .csv, .json; en fazla 100 KB) <input id="ragDocFile" type="file" accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"></label>'+
+        '<textarea id="ragDocText" maxlength="100000" rows="7" required placeholder="Belge metnini buraya yapıştır…"></textarea>'+
+        '<button type="submit" id="ragIngestButton">Bilgi tabanına ekle</button>'+
+      '</form>'+
+      '<hr>'+
+      '<form id="ragSearchForm" class="workspace-form">'+
+        '<input id="ragSearchQuery" maxlength="2000" required placeholder="Belgelerinde ne aramak istiyorsun?">'+
+        '<button type="submit" id="ragSearchButton">Kaynaklı ara</button>'+
+      '</form>'+
+      '<div id="ragSearchResults" class="workspace-items"></div>'+
+      '<h4>Kaydedilmiş belgeler</h4><div id="ragDocumentList" class="workspace-items"></div>';
+    $("workspaceItems").before(knowledge);
+    const status=$("ragUiStatus"),ingestForm=$("ragIngestForm"),searchForm=$("ragSearchForm");
+    const ingestButton=$("ragIngestButton"),searchButton=$("ragSearchButton");
+    const docList=$("ragDocumentList"),searchResults=$("ragSearchResults");
+    let ragAvailable=false;
+    const setRagControls=enabled=>{ragAvailable=enabled;ingestButton.disabled=!enabled;searchButton.disabled=!enabled;};
+    const showRagError=error=>{
+      const message=String(error?.message||error);
+      status.textContent=/henüz etkinleştirilmedi|not enabled|not configured|yapılandırılmadı|henüz yapılandırılmadı/i.test(message)
+        ?"Bilgi tabanı henüz sunucu tarafında etkinleştirilmedi. Belgeler bu ekrandan gönderilmiyor ve saklanmıyor."
+        :"Bilgi tabanı şu anda kullanılamıyor: "+message;
+      setRagControls(false);
+    };
+    const renderRagDocuments=items=>{
+      docList.replaceChildren();
+      if(!items.length){const empty=document.createElement("p");empty.className="workspace-empty";empty.textContent="Henüz bilgi tabanına eklenmiş belge yok.";docList.append(empty);return;}
+      for(const doc of items){
+        const card=document.createElement("article");card.className="workspace-item";
+        const title=document.createElement("strong");title.textContent=doc.title||"Başlıksız belge";
+        const meta=document.createElement("p");meta.textContent=[doc.sourceName,doc.sourceDate,doc.language,doc.chunkCount+" parça",doc.status].filter(Boolean).join(" · ");
+        const actions=document.createElement("div");actions.className="workspace-item-actions";
+        const remove=document.createElement("button");remove.type="button";remove.textContent="Belgeyi sil";
+        remove.addEventListener("click",async()=>{
+          if(!window.confirm("Bu belgeyi ve vektör kayıtlarını bilgi tabanından silmek istiyor musun?"))return;
+          remove.disabled=true;
+          try{await callWorkspaceApi("rag.delete",{documentId:doc.id});status.textContent="Belge ve ilişkili vektör kayıtları silindi.";await refreshRagDocuments();}
+          catch(error){status.textContent="Belge silinemedi: "+error.message;remove.disabled=false;}
+        });
+        actions.append(remove);card.append(title,meta,actions);docList.append(card);
+      }
+    };
+    const refreshRagDocuments=async()=>{
+      const result=await callWorkspaceApi("rag.list",{limit:50});
+      renderRagDocuments(Array.isArray(result.items)?result.items:[]);
+      return result;
+    };
+    $("ragDocFile").addEventListener("change",async()=>{
+      const file=$("ragDocFile").files?.[0];if(!file)return;
+      if(file.size>100000){status.textContent="Dosya 100 KB sınırını aşıyor.";return;}
+      try{$("ragDocText").value=await file.text();if(!$("ragDocTitle").value)$("ragDocTitle").value=file.name.replace(/\.[^.]+$/,"");}
+      catch(error){status.textContent="Dosya okunamadı: "+error.message;}
+    });
+    ingestForm.addEventListener("submit",async event=>{
+      event.preventDefault();if(!ragAvailable)return;
+      const text=$("ragDocText").value;
+      if(!text.trim()||text.length>100000){status.textContent="Belge metni 1–100.000 karakter arasında olmalı.";return;}
+      ingestButton.disabled=true;status.textContent="Belge parçalanıyor, embedding oluşturuluyor ve indeksleniyor…";
+      try{
+        const source={
+          title:$("ragDocTitle").value.trim(),sourceName:$("ragDocSource").value.trim(),
+          sourceType:"user_document",url:$("ragDocUrl").value.trim()||null,
+          sourceDate:$("ragDocDate").value||null,language:$("ragDocLanguage").value,
+          licenseStatus:$("ragDocLicense").value
+        };
+        const result=await callWorkspaceApi("rag.ingest",{source,text});
+        status.textContent=result.alreadyIndexed?"Bu belgenin aynı içeriği zaten indekslenmiş.":"Belge kaydedildi ve "+result.chunkCount+" parçaya ayrılarak indekslendi.";
+        $("ragDocText").value="";$("ragDocFile").value="";
+        await refreshRagDocuments();
+      }catch(error){showRagError(error);}
+      finally{ingestButton.disabled=!ragAvailable;}
+    });
+    searchForm.addEventListener("submit",async event=>{
+      event.preventDefault();if(!ragAvailable)return;
+      searchButton.disabled=true;status.textContent="Anlamsal ve anahtar kelime araması yapılıyor…";searchResults.replaceChildren();
+      try{
+        const result=await callWorkspaceApi("rag.search",{query:$("ragSearchQuery").value.trim(),limit:8,rerank:true});
+        if(!result.results?.length){const empty=document.createElement("p");empty.className="workspace-empty";empty.textContent="Bu soruyu destekleyen bir belge parçası bulunamadı. Bu bilgi tabanında yanıt yok.";searchResults.append(empty);}
+        for(const hit of result.results||[]){
+          const card=document.createElement("article");card.className="workspace-item";
+          const title=document.createElement("strong");title.textContent=hit.title||"Kaynak";
+          const meta=document.createElement("p");meta.textContent=[hit.sourceName,hit.sourceDate,hit.language,hit.licenseStatus].filter(Boolean).join(" · ");
+          const excerpt=document.createElement("p");excerpt.textContent=hit.content||"";
+          card.append(title,meta,excerpt);
+          if(hit.sourceUrl){try{const url=new URL(hit.sourceUrl);if(["http:","https:"].includes(url.protocol)){const link=document.createElement("a");link.href=url.toString();link.target="_blank";link.rel="noopener noreferrer";link.textContent="Kaynağı aç";card.append(link);}}catch{}}
+          searchResults.append(card);
+        }
+        status.textContent=(result.results?.length||0)+" kaynak parçası bulundu · "+(result.retrieval||"hybrid")+" arama · "+(result.reranked?"yeniden sıralandı":"yeniden sıralama yok")+".";
+      }catch(error){showRagError(error);}
+      finally{searchButton.disabled=!ragAvailable;}
+    });
+    setRagControls(false);
+    refreshRagDocuments().then(()=>{setRagControls(true);status.textContent="Bilgi tabanı hazır. Belgelerin yalnızca hesabına özel olarak aranır.";}).catch(showRagError);
+  }
   if(section==="Data Studio"){
     panel.classList.add("code-studio-active");
     $("workspaceForm").classList.add("hidden");
