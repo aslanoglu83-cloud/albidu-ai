@@ -1,9 +1,11 @@
 name: AlBiDu AI - Scheduled Production Health Check
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows:
+      - pages build and deployment
+    types:
+      - completed
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
@@ -20,6 +22,7 @@ jobs:
     name: Check public app and Worker availability
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
       - name: Check GitHub Pages application
         env:
@@ -34,6 +37,10 @@ jobs:
           grep -q 'id="authOverlay"' /tmp/albidu-index.html
           grep -q 'id="forgotPasswordBtn"' /tmp/albidu-index.html
           grep -q 'id="primeRenewalNotice"' /tmp/albidu-index.html
+          grep -q 'id="primeAvailabilityNotice"' /tmp/albidu-index.html
+          grep -q 'const PRIME_PAYMENTS_UI_ENABLED = false' /tmp/albidu-index.html
+          grep -q 'primeFields.classList.toggle("hidden",!paymentsEnabled)' /tmp/albidu-index.html
+          grep -q 'window.albiduPrimePaymentsEnabled !== true' /tmp/albidu-index.html
           grep -qi 'turnstile' /tmp/albidu-index.html
           echo "GitHub Pages application, sign-in overlay, password recovery and Turnstile markup are reachable."
 
@@ -50,7 +57,8 @@ jobs:
           grep -q 'authLanguageSelect' /tmp/albidu-app-i18n.js
           grep -q 'recoveryTitle' /tmp/albidu-app-i18n.js
           grep -q 'primeRenewalNotice' /tmp/albidu-app-i18n.js
-          echo "Localization bundle is reachable and includes pre-login language selection, password recovery and Prime renewal disclosure."
+          grep -q 'primePaymentsUnavailable' /tmp/albidu-app-i18n.js
+          echo "Localization bundle is reachable and includes pre-login language selection, password recovery and Prime payment disclosures."
 
       - name: Check English public guide pages
         env:
