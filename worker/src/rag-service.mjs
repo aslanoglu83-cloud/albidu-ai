@@ -29,6 +29,9 @@ export async function ingestRagDocument(env,{userId,source,text}={}){
  const contentHash=await sha256Hex(normalizedText);
  const existing=await env.DB.prepare("SELECT id,chunk_count,status FROM rag_documents WHERE user_id=? AND content_hash=? LIMIT 1").bind(userId,contentHash).first();
  if(existing?.status==="indexed")return {documentId:existing.id,chunkCount:existing.chunk_count,alreadyIndexed:true};
+ const oldChunks=existing?.id?await env.DB.prepare("SELECT id FROM rag_chunks WHERE document_id=? AND user_id=?").bind(existing.id,userId).all():{results:[]};
+ const oldIds=(oldChunks?.results||[]).map(row=>row.id).filter(Boolean);
+ if(oldIds.length&&typeof env.RAG_VECTORIZE.deleteByIds==="function")await env.RAG_VECTORIZE.deleteByIds(oldIds);
  const chunks=chunkRagText(normalizedText);
  if(chunks.length>100)throw new RangeError("A document may contain at most 100 chunks");
  const embeddingResult=await env.AI.run(EMBEDDING_MODEL,{text:chunks.map(chunk=>chunk.content)});
@@ -39,9 +42,10 @@ export async function ingestRagDocument(env,{userId,source,text}={}){
  for(const chunk of chunks)rows.push({id:safeUuid(),documentId,userId,chunkIndex:chunk.index,content:chunk.content,charStart:chunk.start,charEnd:chunk.end,contentHash:await sha256Hex(chunk.content)});
  const documentSql="INSERT INTO rag_documents (id,user_id,title,source_name,source_type,source_url,source_date,language,license_status,content_hash,embedding_model,chunking_version,chunk_count,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?) ON CONFLICT(user_id,content_hash) DO UPDATE SET title=excluded.title,source_name=excluded.source_name,source_type=excluded.source_type,source_url=excluded.source_url,source_date=excluded.source_date,language=excluded.language,license_status=excluded.license_status,embedding_model=excluded.embedding_model,chunking_version=excluded.chunking_version,chunk_count=excluded.chunk_count,status='pending',updated_at=excluded.updated_at";
  const documentStatement=env.DB.prepare(documentSql).bind(documentId,userId,metadata.title,metadata.sourceName,metadata.sourceType,metadata.url,metadata.sourceDate,metadata.language,metadata.licenseStatus,contentHash,EMBEDDING_MODEL,"rag-chunk-v1",rows.length,now,now);
+ const deleteOldFts=env.DB.prepare("DELETE FROM rag_chunks_fts WHERE document_id=? AND user_id=?").bind(documentId,userId);
  const deleteOld=env.DB.prepare("DELETE FROM rag_chunks WHERE document_id=? AND user_id=?").bind(documentId,userId);
  const chunkStatements=rows.map(row=>env.DB.prepare("INSERT INTO rag_chunks(id,document_id,user_id,chunk_index,content,char_start,char_end,content_hash,embedding_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(row.id,documentId,userId,row.chunkIndex,row.content,row.charStart,row.charEnd,row.contentHash,row.id,now));
- await env.DB.batch([documentStatement,deleteOld,...chunkStatements]);
+ await env.DB.batch([documentStatement,deleteOldFts,deleteOld,...chunkStatements]);
  try{
   await env.RAG_VECTORIZE.upsert(rows.map((row,index)=>({id:row.id,values:vectors[index],metadata:{user_id:userId,document_id:documentId,chunk_id:row.id,language:metadata.language,source_type:metadata.sourceType}})));
   const ftsStatements=rows.map(row=>env.DB.prepare("INSERT INTO rag_chunks_fts(chunk_id,user_id,document_id,title,source_name,content) VALUES(?,?,?,?,?,?)").bind(row.id,userId,documentId,metadata.title,metadata.sourceName,row.content));
