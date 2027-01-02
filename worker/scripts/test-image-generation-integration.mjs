@@ -123,7 +123,7 @@ try {
   aiFails=true;
   const failed=await call({action:"image.generate",prompt:"A detailed watercolor forest"});
   assert.equal(failed.status,502,"provider failures must be surfaced");
-  assert.match(failed.body.error,/kota hakkınız geri bırakıldı/i);
+  assert.match(failed.body.error,/AlBiDu görsel kotası iade edildi/i);
   assert.equal(failed.body.code,"IMAGE_GENERATION_FAILED");
   assert.match(failed.body.diagnosticId,/^[0-9a-f-]{36}$/i);
   assert.equal(failed.body.providerStatus,503);
