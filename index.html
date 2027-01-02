@@ -701,6 +701,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <label><input type="checkbox" id="settingAgentGoogle"> Google Workspace e-posta, Drive ve takvimini oku</label>
         <label><input type="checkbox" id="settingAgentSlack"> Slack kanal ve mesajlarını oku</label>
         <label><input type="checkbox" id="settingAgentPubmed"> PubMed bilimsel literatüründe ara</label>
+        <label><input type="checkbox" id="settingAgentWorkspace"> AlBiDu projelerimi, kodlarımı ve kitaplığımı oku</label>
       </section>
       <div class="setting-row">
         <div class="setting-copy"><strong>Hakkımda</strong><small>Yanıtları kişiselleştirmek için</small></div>
@@ -2842,6 +2843,7 @@ async function loadUserSettings() {
     $("settingAgentGoogle").checked = enabledAgentTools.includes("google-workspace");
     $("settingAgentSlack").checked = enabledAgentTools.includes("slack");
     $("settingAgentPubmed").checked = enabledAgentTools.includes("pubmed");
+    $("settingAgentWorkspace").checked = enabledAgentTools.includes("workspace");
 
     document.documentElement.dataset.theme = userSettings.theme || "dark";
     $("accountEmail").textContent = currentUser.email || "—";
@@ -2938,7 +2940,8 @@ async function saveUserSettings() {
       $("settingAgentGithub").checked ? "github" : null,
       $("settingAgentGoogle").checked ? "google-workspace" : null,
       $("settingAgentSlack").checked ? "slack" : null,
-      $("settingAgentPubmed").checked ? "pubmed" : null
+      $("settingAgentPubmed").checked ? "pubmed" : null,
+      $("settingAgentWorkspace").checked ? "workspace" : null
     ].filter(Boolean)
   };
   userSettings = {...settingsSnapshot};
@@ -3563,7 +3566,7 @@ function renderWorkspaceSection(section) {
     "Projeler":{key:"projects",title:t("Projeler"),description:t("Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla."),placeholder:t("Proje açıklaması ve hedefleri…"),button:t("Proje oluştur")},
     "Kitaplığımız":{key:"library",title:t("Kitaplığımız"),description:t("Notlarını, metinlerini ve çalışma materyallerini kaydet."),placeholder:t("Kaydetmek istediğin metin veya not…"),button:t("Kitaplığa kaydet")},
     "Code":{key:"code",title:t("Code"),description:t("HTML, CSS ve JavaScript projeleri oluştur, güvenli önizlemede çalıştır ve dışa aktar."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")},
-    "AI Studio":{key:"assistants",title:t("AI Studio"),description:t("Özel asistan profilleri oluştur. Bağlı hesapların salt okunur araçlarını Ayarlar > AI ajanı araç izinleri bölümünden etkinleştir."),placeholder:t("Asistanın rolünü, uzmanlık alanını, çalışma biçimini ve sınırlarını yaz…"),button:t("Asistanı kaydet")},
+    "AI Studio":{key:"assistants",title:t("AI Studio"),description:t("aiStudioDescription"),placeholder:t("Asistanın rolünü, uzmanlık alanını, çalışma biçimini ve sınırlarını yaz…"),button:t("Asistanı kaydet")},
     "Data Studio":{key:"visualizations",title:t("Data Studio"),description:t("CSV ve JSON verilerinden grafikler oluştur, kaydet ve dışa aktar."),placeholder:t("Grafik verisini CSV veya JSON olarak içe aktar."),button:t("Grafiği kaydet")}
   };
   const panelHeading = panel.querySelector("#panelTitle");
