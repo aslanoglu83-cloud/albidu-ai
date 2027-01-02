@@ -82,7 +82,7 @@ jobs:
           node worker/scripts/test-daily-quota.mjs
           node worker/scripts/test-prime-entitlements.mjs
           node worker/scripts/test-workspace-store.mjs
-          node worker/scripts/test-workspace-api-contract.mjs
+          node worker/scripts/test-workspace-api-contract.mjs\n          node worker/scripts/test-integration-catalog-config.mjs
           node --check integrations/ui.js
 
   deploy:
