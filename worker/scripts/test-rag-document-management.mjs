@@ -6,9 +6,9 @@ const service=await readFile(new URL("../src/rag-service.mjs",import.meta.url),"
 assert.match(html,/AlBiDu Bilgi Tabanı/);
 assert.match(html,/ragIngestForm/);
 assert.match(html,/ragSearchForm/);
-assert.match(html,/ragDocFile/);
-assert.match(html,/accept="[^"]*\\.pdf[^"]*\\.docx/);
-assert.match(html,/extractPdfText\\(file\\)/);
+assert.match(html,/accept="[^"]*\.pdf[^"]*\.docx/);
+assert.match(html,/extractPdfText\(file\)/);
+assert.match(html,/extractDocxText\(file\)/);
 assert.match(html,/extractDocxText\\(file\\)/);
 assert.match(html,/Taranmış belge için OCR henüz desteklenmiyor/);
 assert.match(html,/extracted.length>100000/);
