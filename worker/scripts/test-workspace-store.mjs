@@ -60,6 +60,7 @@ assert.deepEqual((await listWorkspaceItems(db,{userId:USER_A})).map(x=>x.title),
 assert.deepEqual((await listWorkspaceItems(db,{userId:USER_B})).map(x=>x.title),["B project"]);
 assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"library"})).length,0);
 assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"visualizations"}))[0].title,"Sales chart");
+assert.equal((await listWorkspaceItems(db,{userId:USER_B,kind:"visualizations"})).length,0,"visualization records are also account-scoped");
 
 await saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_A,kind:"projects",title:"A project updated",body:"updated body",updatedAt:"2027-01-02T13:00:00.000Z"}});
 assert.equal((await listWorkspaceItems(db,{userId:USER_A}))[0].title,"A project updated");

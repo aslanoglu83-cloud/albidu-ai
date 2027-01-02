@@ -16,6 +16,9 @@ assert.match(html, /dataStudioFile/);
 assert.match(html, /dataStudioPreview/);
 assert.match(html, /visualizations:Array\.isArray\(value\.visualizations\)/);
 assert.match(html, /workspace\.save/);
+assert.match(html, /window\.albiduDataStudioLoad/);
+assert.match(html, /format:"albidu-chart-v1"/);
+assert.match(html, /kind:"visualizations"/);
 
 const json=parseDataset(JSON.stringify([{month:"Jan",sales:12},{month:"Feb",sales:18}]));
 assert.deepEqual(json.columns,["month","sales"]);
