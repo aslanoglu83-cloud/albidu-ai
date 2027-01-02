@@ -41,6 +41,11 @@ assert.equal(statusMap(urlSafe.checks).get("integration_crypto").status,"ready",
 
 const ready=buildAdminReadiness(configuredEnv,request,"en");
 const checks=statusMap(ready.checks);
+const productionConfigured=buildAdminReadiness({...configuredEnv,IYZICO_BASE_URL:"https://api.iyzipay.com"},request,"en");
+assert.equal(statusMap(productionConfigured.checks).get("payments").status,"manual_check","production credentials still require a live payment and webhook test");
+const authWithoutServiceRole=buildAdminReadiness({...configuredEnv,SUPABASE_SERVICE_ROLE_KEY:""},request,"en");
+assert.equal(statusMap(authWithoutServiceRole.checks).get("auth").status,"ready","Supabase Auth must not require the service-role key");
+
 for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","auth","workspace","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
   assert.equal(checks.get(id).status,"ready",id+" should be ready when its dependencies are configured");
 }
