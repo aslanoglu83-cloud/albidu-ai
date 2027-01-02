@@ -1,10 +1,10 @@
-const KINDS = new Set(["projects","library","code","assistants"]);
+const KINDS = new Set(["projects","library","code","assistants","visualizations"]);
 const initializedDatabases = new WeakSet();
 const CREATE_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS workspace_items (
  id TEXT PRIMARY KEY NOT NULL,
  user_id TEXT NOT NULL,
- kind TEXT NOT NULL CHECK (kind IN ('projects','library','code','assistants')),
+ kind TEXT NOT NULL CHECK (kind IN ('projects','library','code','assistants','visualizations')),
  title TEXT NOT NULL,
  body TEXT NOT NULL,
  updated_at TEXT NOT NULL
