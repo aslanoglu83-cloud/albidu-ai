@@ -35,6 +35,8 @@ jobs:
           node worker/scripts/test-rag-document-management.mjs
           node worker/scripts/test-rag-eval-dataset.mjs
           node worker/scripts/test-rag-shared-schema.mjs
+          node worker/scripts/test-rag-shared-service.mjs
+          node worker/scripts/test-rag-shared-api-contract.mjs
 
       - name: Verify Cloudflare audit credential
         env:
@@ -80,13 +82,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT 'private_documents' AS kind, COUNT(*) AS count FROM rag_documents UNION ALL SELECT 'private_chunks', COUNT(*) FROM rag_chunks UNION ALL SELECT 'feedback', COUNT(*) FROM rag_feedback UNION ALL SELECT 'shared_documents', COUNT(*) FROM rag_shared_documents UNION ALL SELECT 'shared_chunks', COUNT(*) FROM rag_shared_chunks UNION ALL SELECT 'approved_sources', COUNT(*) FROM rag_source_registry WHERE enabled=1;" --json > /tmp/rag-counts.json
+          npx --yes wrangler@4 d1 execute albidu-ai-staging-db --remote --config wrangler.staging.toml --command "SELECT 'private_documents' AS kind, COUNT(*) AS count FROM rag_documents UNION ALL SELECT 'private_chunks', COUNT(*) FROM rag_chunks UNION ALL SELECT 'feedback', COUNT(*) FROM rag_feedback UNION ALL SELECT 'shared_documents', COUNT(*) FROM rag_shared_documents UNION ALL SELECT 'shared_chunks', COUNT(*) FROM rag_shared_chunks UNION ALL SELECT 'approved_sources', COUNT(*) FROM rag_source_registry WHERE enabled=1 UNION ALL SELECT 'due_sources', COUNT(*) FROM rag_source_registry WHERE enabled=1 AND next_check_at IS NOT NULL AND julianday(next_check_at) <= julianday('now');" --json > /tmp/rag-counts.json
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const raw = JSON.parse(readFileSync("/tmp/rag-counts.json", "utf8"));
             const rows = raw?.[0]?.results || raw?.results || [];
             const counts = Object.fromEntries(rows.map(row => [row.kind, Number(row.count)]));
-            for (const key of ["private_documents", "private_chunks", "feedback", "shared_documents", "shared_chunks", "approved_sources"]) {
+            for (const key of ["private_documents", "private_chunks", "feedback", "shared_documents", "shared_chunks", "approved_sources", "due_sources"]) {
               if (!Number.isFinite(counts[key])) throw new Error("Missing RAG count: " + key);
             }
             const summary = [
@@ -100,12 +102,13 @@ jobs:
               "| Shared documents | " + counts.shared_documents + " |",
               "| Shared chunks | " + counts.shared_chunks + " |",
               "| Approved sources | " + counts.approved_sources + " |",
+              "| Sources due for review | " + counts.due_sources + " |",
               "",
               counts.shared_documents > 0 && counts.shared_chunks > 0
                 ? "Shared corpus data exists. This is not a retrieval-accuracy or semantic-grounding pass."
                 : "**BLOCKED: staging shared corpus is empty. Live retrieval evaluation cannot be accepted yet.**",
               "",
-              "The audit reads aggregate counts only; it does not export document contents or user data."
+              "The audit reads aggregate counts only; it does not export document contents or user data. Due-source count is a review signal, not an automatic fetch/reindex operation."
             ].join("\n");
             console.log(summary);
             const fs = await import("node:fs");

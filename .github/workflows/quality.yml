@@ -44,8 +44,11 @@ jobs:
           node worker/scripts/test-rag-api-contract.mjs
       - name: Validate 50-question RAG evaluation set
         run: node worker/scripts/test-rag-eval-dataset.mjs
-      - name: Validate shared RAG corpus schema
-        run: node worker/scripts/test-rag-shared-schema.mjs
+      - name: Validate shared RAG corpus and service
+        run: |
+          node worker/scripts/test-rag-shared-schema.mjs
+          node worker/scripts/test-rag-shared-service.mjs
+          node worker/scripts/test-rag-shared-api-contract.mjs
       - name: Test private RAG answer feedback controls
         run: node worker/scripts/test-rag-feedback-ui.mjs
       - name: Test private-document RAG chat grounding
