@@ -3694,7 +3694,7 @@ document.querySelectorAll("[data-action]").forEach(button => {
 });
 
 ["cameraInput","photoInput"].forEach(id => {
-  $(id).addEventListener("change", event => {
+  $(id).addEventListener("change", async event => {
     const files = Array.from(event.target.files || []);
     if (files.length) {
       await readImageAttachments(files);
