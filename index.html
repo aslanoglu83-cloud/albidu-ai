@@ -611,6 +611,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <div class="composer">
           <div class="menu" id="plusMenu">
             <button data-action="upgrade">⭐ Planını yükselt</button>
+            <button data-action="image">🎨 Görsel oluştur</button>
             <button data-action="camera">📷 Kamera</button>
             <button data-action="photos">🖼️ Fotoğraflar</button>
             <button data-action="files">📎 Dosyalar</button>
@@ -2511,6 +2512,41 @@ async function sendMessage() {
       return;
     }
 
+    const imageRequest = /^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i.test(prompt);
+    if (imageRequest) {
+      const imagePrompt = prompt.replace(/^(?:görsel|resim|fotoğraf)\s*(?:oluştur|üret)\s*[:：-]?\s*/i, "").trim();
+      if (imagePrompt.length < 8) throw new Error("Nasıl bir görsel istediğinizi en az birkaç kelimeyle açıklayın.");
+      setStatus("Görsel hazırlanıyor…");
+      const imageResponse = await fetch(API_URL, {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
+        body:JSON.stringify({action:"image.generate",prompt:imagePrompt})
+      });
+      let imageResult = {};
+      try { imageResult = await imageResponse.json(); }
+      catch { throw new Error("Görsel servisi okunabilir yanıt vermedi."); }
+      if (!isCurrentRequestSession()) return;
+      if (!imageResponse.ok || !imageResult.success || !imageResult.image) {
+        throw new Error(imageResult.error || "Görsel üretilemedi.");
+      }
+      answerBubble.textContent = "Görselin hazır. Günlük kullanım: " +
+        (imageResult.quota?.used ?? "?") + "/" + (imageResult.quota?.limit ?? "?");
+      const image = document.createElement("img");
+      image.alt = imagePrompt;
+      image.src = "data:" + (imageResult.mimeType || "image/jpeg") + ";base64," + imageResult.image;
+      image.loading = "eager";
+      image.style.cssText = "display:block;max-width:min(100%,768px);height:auto;border-radius:14px;margin-top:12px;border:1px solid var(--line)";
+      answerBubble.appendChild(image);
+      const last = currentMessages[currentMessages.length - 1];
+      if (last?.role === "assistant") last.content = "Görsel oluşturuldu: " + imagePrompt + " (Görsel bu sohbet sürümünde kalıcı saklanmıyor.)";
+      await saveConversation();
+      if (!isCurrentRequestSession()) return;
+      setStatus("Görsel oluşturuldu. Kalıcı görsel kitaplığı ve fotoğraf düzenleme sonraki aşamada eklenecek.");
+      pendingAttachments = [];
+      renderAttachments();
+      return;
+    }
+
     const response = await fetch(API_URL, {
       method:"POST",
       headers:{
@@ -3568,6 +3604,7 @@ document.querySelectorAll("[data-action]").forEach(button => {
   button.addEventListener("click", () => {
     const action = button.dataset.action;
 
+    if (action === "image") { $("prompt").value = "Görsel oluştur: "; $("prompt").focus(); }
     if (action === "camera") $("cameraInput").click();
     if (action === "photos") $("photoInput").click();
     if (action === "files") $("fileInput").click();
