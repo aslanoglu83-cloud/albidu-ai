@@ -10,4 +10,7 @@ assert.equal(manifest.theme_color,"#071329");assert.ok(manifest.icons.some(icon=
 assert.match(sw,/request\.method!=="GET"/);assert.match(sw,/url\.origin!==self\.location\.origin/);
 assert.match(sw,/url\.search/);assert.match(sw,/api\|auth\|payments\|integrations/);
 assert.match(sw,/request\.mode==="navigate"/);assert.match(sw,/self\.clients\.claim/);assert.match(sw,/cache\.addAll\(SHELL\)/);
+assert.match(sw,/const response=await fetch\(request\)/);
+assert.match(sw,/await cache\.put\(request,response\.clone\(\)\)/);
+assert.match(sw,/return cached\|\|new Response/);
 console.log("PWA_INSTALLABILITY_PASSED: install manifest, scoped app-shell caching and no authenticated/API response caching.");

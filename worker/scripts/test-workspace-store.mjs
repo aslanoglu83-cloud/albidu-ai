@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
   listWorkspaceItems,
+  listWorkspaceItemSummaries,
+  getWorkspaceItem,
   saveWorkspaceItem,
   deleteWorkspaceItem
 } from "../src/workspace-store.mjs";
@@ -22,6 +24,19 @@ class FakeD1 {
         return {
           async all() {
             if (!sql.includes("SELECT")) throw new Error("Unexpected all query");
+            if (sql.includes("WHERE id=? AND user_id=? AND kind=?")) {
+              const [id,userId,kind] = args;
+              const row = db.rows.find(item => item.id === id && item.user_id === userId && item.kind === kind);
+              return {results: row ? [{id:row.id,kind:row.kind,title:row.title,body:row.body,updatedAt:row.updated_at}] : []};
+            }
+            if (sql.includes("SELECT id,kind,title,updated_at AS updatedAt")) {
+              const hasKind = sql.includes("AND kind=?");
+              const [userId,kindOrLimit,maybeLimit] = args;
+              const kind = hasKind ? kindOrLimit : null;
+              const limit = hasKind ? maybeLimit : kindOrLimit;
+              const rows = db.rows.filter(row => row.user_id === userId && (!kind || row.kind === kind)).slice(0,limit);
+              return {results: rows.map(({id,kind,title,updated_at}) => ({id,kind,title,updatedAt:updated_at}))};
+            }
             const [userId, kind] = args;
             const rows = db.rows.filter(row => row.user_id === userId && (!kind || row.kind === kind));
             return {results: rows.map(({id,kind,title,body,updated_at}) => ({id,kind,title,body,updatedAt:updated_at}))};
@@ -60,6 +75,12 @@ assert.deepEqual((await listWorkspaceItems(db,{userId:USER_A})).map(x=>x.title),
 assert.deepEqual((await listWorkspaceItems(db,{userId:USER_B})).map(x=>x.title),["B project"]);
 assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"library"})).length,0);
 assert.equal((await listWorkspaceItems(db,{userId:USER_A,kind:"visualizations"}))[0].title,"Sales chart");
+const summaries=await listWorkspaceItemSummaries(db,{userId:USER_A,kind:"projects",limit:10});
+assert.equal(summaries.length,1);
+assert.equal(Object.hasOwn(summaries[0],"body"),false,"workspace summary must not return project bodies");
+assert.equal((await getWorkspaceItem(db,{userId:USER_A,id:ITEM_A,kind:"projects"})).body,"private A");
+assert.equal(await getWorkspaceItem(db,{userId:USER_B,id:ITEM_A,kind:"projects"}),null,"workspace item must be isolated by user");
+
 assert.equal((await listWorkspaceItems(db,{userId:USER_B,kind:"visualizations"})).length,0,"visualization records are also account-scoped");
 
 await saveWorkspaceItem(db,{userId:USER_A,item:{id:ITEM_A,kind:"projects",title:"A project updated",body:"updated body",updatedAt:"2027-01-02T13:00:00.000Z"}});

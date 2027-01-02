@@ -33,6 +33,8 @@ jobs:
         run: node scripts/test-code-studio.mjs
       - name: Test AlBiDu AI Studio
         run: node scripts/test-ai-studio.mjs
+      - name: Test read-only AI agent tool execution
+        run: node worker/scripts/test-agent-tools.mjs
       - name: Test Data Studio charts
         run: node scripts/test-data-studio.mjs
       - name: Test integration provider configuration status
