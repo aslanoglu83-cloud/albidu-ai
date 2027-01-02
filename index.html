@@ -561,6 +561,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
       <button class="nav-item" data-section="Projeler"><span class="nav-icon">▦</span><span class="nav-label">Projeler</span></button>
       <button class="nav-item" data-section="Kitaplığımız"><span class="nav-icon">▤</span><span class="nav-label">Kitaplığımız</span></button>
       <button class="nav-item" data-section="Code"><span class="nav-icon">⌘</span><span class="nav-label">Code</span></button>
+      <button class="nav-item" data-section="AI Studio"><span class="nav-icon">✦</span><span class="nav-label">AI Studio</span></button>
       <button class="nav-item" data-section="Keşfet"><span class="nav-icon">✧</span><span class="nav-label">Keşfet</span></button>
       <button class="nav-item" data-section="Eklentiler"><span class="nav-icon">⧉</span><span class="nav-label">Eklentiler</span></button>
       <div class="nav-divider"></div>
@@ -2895,10 +2896,11 @@ function readWorkspaceData() {
     return {
       projects:Array.isArray(value.projects) ? value.projects : [],
       library:Array.isArray(value.library) ? value.library : [],
-      code:Array.isArray(value.code) ? value.code : []
+      code:Array.isArray(value.code) ? value.code : [],
+      assistants:Array.isArray(value.assistants) ? value.assistants : []
     };
   } catch {
-    return {projects:[],library:[],code:[]};
+    return {projects:[],library:[],code:[],assistants:[]};
   }
 }
 function writeWorkspaceData(data) {
@@ -3341,11 +3343,12 @@ function renderWorkspaceSection(section) {
   window.albiduActiveWorkspaceSection = section;
   const t = key => window.albiduI18nText ? window.albiduI18nText(key) : key;
   const panel = $("workspacePanel");
-  panel.classList.remove("admin-mode");
+  panel.classList.remove("admin-mode","code-studio-active");
   const config = {
     "Projeler":{key:"projects",title:t("Projeler"),description:t("Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla."),placeholder:t("Proje açıklaması ve hedefleri…"),button:t("Proje oluştur")},
     "Kitaplığımız":{key:"library",title:t("Kitaplığımız"),description:t("Notlarını, metinlerini ve çalışma materyallerini kaydet."),placeholder:t("Kaydetmek istediğin metin veya not…"),button:t("Kitaplığa kaydet")},
-    "Code":{key:"code",title:t("Code"),description:t("HTML, CSS ve JavaScript projeleri oluştur, güvenli önizlemede çalıştır ve dışa aktar."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")}
+    "Code":{key:"code",title:t("Code"),description:t("HTML, CSS ve JavaScript projeleri oluştur, güvenli önizlemede çalıştır ve dışa aktar."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")},
+    "AI Studio":{key:"assistants",title:t("AI Studio"),description:t("Kendi özel AI asistan profillerini oluştur ve sohbetlerinde kullan."),placeholder:t("Asistanın rolünü, uzmanlık alanını, çalışma biçimini ve sınırlarını yaz…"),button:t("Asistanı kaydet")}
   };
   const panelHeading = panel.querySelector("#panelTitle");
   if (panelHeading) panelHeading.textContent = t(section);
@@ -3458,6 +3461,15 @@ function renderWorkspaceSection(section) {
     '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="'+t("Başlık / ad")+'" aria-label="'+t("Başlık")+'"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="'+t("İçerik")+'"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
     '<div class="workspace-items" id="workspaceItems"></div>'+
     '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.")+'</p>';
+  if(section==="AI Studio"){
+    $("workspaceBody").maxLength=3000;
+    const note=document.createElement("p");
+    note.className="ai-studio-note";
+    note.textContent="Bu alan, mevcut AlBiDu AI modelini kendi rol ve talimatlarınla özelleştirir. Kendi modelini eğitmez veya ayrı bir model barındırmaz. Güvenlik, gizlilik ve kaynak doğrulama kuralları her zaman önceliklidir.";
+    $("workspaceForm").after(note);
+  } else {
+    $("workspaceBody").maxLength=30000;
+  }
   if (section === "Code") {
     panel.classList.add("code-studio-active");
     const studio = document.createElement("section");
@@ -3538,7 +3550,7 @@ function renderWorkspaceSection(section) {
     const item=document.createElement("article");
     item.className="workspace-item";
     const title=document.createElement("strong"); title.textContent=entry.title;
-    const body=document.createElement("p"); body.textContent=section==="Code" && String(entry.body||"").includes('"format": "albidu-web-project-v1"') ? "HTML/CSS/JavaScript web projesi · Düzenle ile çalışma alanına yükle." : (entry.body || t("İçerik yok."));
+    const body=document.createElement("p"); body.textContent=section==="Code" && String(entry.body||"").includes('"format": "albidu-web-project-v1"') ? "HTML/CSS/JavaScript web projesi · Düzenle ile çalışma alanına yükle." : section==="AI Studio" ? "Özel AI asistan profili · Etkinleştir ile sohbetlerinde kullan." : (entry.body || t("İçerik yok."));
     const actions=document.createElement("div"); actions.className="workspace-item-actions";
     const edit=document.createElement("button"); edit.type="button"; edit.textContent=t("Düzenle");
     edit.addEventListener("click",()=>{
@@ -3563,6 +3575,27 @@ function renderWorkspaceSection(section) {
     remove.addEventListener("click",()=>{if(!confirm(t("Bu kayıt silinsin mi?")))return;const fresh=readWorkspaceData();fresh[cfg.key].splice(index,1);if(writeWorkspaceData(fresh))renderWorkspaceSection(section);});
     const copy=document.createElement("button"); copy.type="button"; copy.textContent=t("Kopyala");
     copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(entry.body||entry.title);setStatus(t("İçerik panoya kopyalandı."));}catch{setStatus(t("Panoya kopyalama desteklenmiyor."));}});
+    if(section==="AI Studio"){
+      const activate=document.createElement("button");
+      activate.type="button";
+      activate.textContent=userSettings.instructions.includes("Asistan adı: "+entry.title) ? "Etkin asistan" : "Asistanı etkinleştir";
+      activate.disabled=userSettings.instructions.includes("Asistan adı: "+entry.title);
+      activate.addEventListener("click",async()=>{
+        if(!currentUser){setStatus("Asistanı etkinleştirmek için giriş yapın.");return;}
+        $("settingTheme").value=userSettings.theme||"dark";
+        $("settingInstructions").value="Asistan adı: "+entry.title+String.fromCharCode(10)+"Rol ve çalışma talimatları:"+String.fromCharCode(10)+String(entry.body||"");
+        $("settingAbout").value=userSettings.about||"";
+        $("settingMemory").checked=userSettings.memory!==false;
+        await saveUserSettings();
+        if(/başarısız/i.test($("settingsSaveStatus").textContent)){
+          setStatus("Asistan ayarları kaydedilemedi. "+$("settingsSaveStatus").textContent);
+        }else{
+          setStatus(entry.title+" asistanı sohbetlerin için etkinleştirildi.");
+          renderWorkspaceSection("AI Studio");
+        }
+      });
+      actions.append(activate);
+    }
     actions.append(edit,copy,remove);item.append(title,body,actions);list.appendChild(item);
   });
   $("workspaceForm").addEventListener("submit",event=>{
