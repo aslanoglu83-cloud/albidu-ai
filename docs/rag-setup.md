@@ -1,6 +1,6 @@
 # AlBiDu AI RAG setup and release gates
 
-This runbook describes the tenant-scoped RAG service and staged release process. The document-management UI currently supports pasted text and UTF-8 TXT/Markdown/CSV/JSON files up to 100 KB. Explicit private-document questions can be grounded in retrieved passages when both `RAG_ENABLED=true` and `RAG_CHAT_ENABLED=true`; these flags remain false until staging validation. PDF/DOCX extraction and the full shared-corpus research workflow remain separate release stages. This does not enable production RAG by itself.
+This runbook describes the tenant-scoped RAG service and staged release process. The document-management UI supports pasted text and UTF-8 TXT/Markdown/CSV/JSON plus PDF and DOCX text extraction, with a 100 KB file and 100,000 extracted-character limit. PDF extraction is limited to 20 pages and scanned-image OCR is not supported. DOCX extraction uses Mammoth. Explicit private-document questions can be grounded in retrieved passages when both `RAG_ENABLED=true` and `RAG_CHAT_ENABLED=true`; these flags remain false until staging validation. The full shared-corpus research workflow remains a separate release stage. This does not enable production RAG by itself.
 
 ## Architecture
 
@@ -61,4 +61,4 @@ Only then set RAG_ENABLED=true in staging. Production requires a separate index,
 - Search: at most 12 results, hybrid retrieval, reranking on by default.
 - RAG actions are behind RAG_ENABLED and a per-user application rate-limit key.
 - Admin bypasses AlBiDu's application quota only; Cloudflare model/index limits and charges still apply.
-- No PDF/DOCX parsing, URL crawler, shared public corpus, automated source licensing decision, or automatic weekly re-index scheduler is claimed complete by this foundation.
+- No scanned-PDF OCR, URL crawler, shared public corpus, automated source licensing decision, or automatic weekly re-index scheduler is claimed complete by this foundation.
