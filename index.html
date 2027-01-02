@@ -3522,10 +3522,10 @@ function renderWorkspaceSection(section) {
       $("prompt").value = [
         "AlBiDu Code görevi: Bu web projesini iyileştir. Önce gereksinimi analiz et; erişilebilir, duyarlı ve güvenli HTML/CSS/JavaScript üret. Çıktıyı üç ayrı bölümde ver: HTML, CSS, JavaScript. Harici ağ bağımlılığı ekleme.",
         "Proje: " + title,
-        "HTML:\\n" + htmlEditor.value,
-        "CSS:\\n" + cssEditor.value,
-        "JavaScript:\\n" + jsEditor.value
-      ].join("\\n\\n");
+        "HTML:" + String.fromCharCode(10) + htmlEditor.value,
+        "CSS:" + String.fromCharCode(10) + cssEditor.value,
+        "JavaScript:" + String.fromCharCode(10) + jsEditor.value
+      ].join(String.fromCharCode(10) + String.fromCharCode(10));
       window.albiduPendingCodeTask = true;
       setStatus("AlBiDu Code AI isteği hazırlanıyor…");
       sendMessage();

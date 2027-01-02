@@ -19,7 +19,7 @@ assert.match(html, /String\.fromCharCode\(92\)/);
 assert.match(html, /srcdoc = documentText/);
 assert.match(html, /format: "albidu-web-project-v1"/);
 assert.match(html, /window\.albiduPendingCodeTask = true/);
-assert.match(html, /HTML:\\n/);
+assert.match(html, /String\.fromCharCode\(10\)/);
 assert.match(html, /HTML dosyasını indir/);
 assert.match(html, /bulut senkronizasyonu ve canlı yayın henüz etkin değildir/);
 
