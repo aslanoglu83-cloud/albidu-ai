@@ -7,8 +7,12 @@ const statusMap = checks => new Map(checks.map(check => [check.id,check]));
 const missing = buildAdminReadiness({},request,"tr");
 const missingChecks=statusMap(missing.checks);
 assert.equal(missingChecks.get("admin_rights").status,"ready");
-assert.equal(missingChecks.get("web_publishing").status,"not_implemented");
-assert.equal(missingChecks.get("image_analysis").status,"not_implemented");
+assert.equal(missingChecks.get("web_publishing").status,"ready");
+assert.equal(missingChecks.get("custom_domain").status,"needs_configuration");
+assert.equal(missingChecks.get("image_analysis").status,"needs_configuration");
+assert.equal(missingChecks.get("image_analysis_model_license").status,"manual_check");
+assert.equal(missingChecks.get("pwa").status,"ready");
+assert.equal(missingChecks.get("ai_agents").status,"not_implemented");
 assert.equal(missingChecks.get("custom_model_training").status,"not_implemented");
 assert.equal(missingChecks.get("native_app_build").status,"not_implemented");
 assert.match(missingChecks.get("admin_rights").detail,/ham fotoğraf dosya boyutu sınırı uygulanmaz/);
@@ -50,10 +54,21 @@ assert.equal(statusMap(productionConfigured.checks).get("payments").status,"manu
 const authWithoutServiceRole=buildAdminReadiness({...configuredEnv,SUPABASE_SERVICE_ROLE_KEY:""},request,"en");
 assert.equal(statusMap(authWithoutServiceRole.checks).get("auth").status,"ready","Supabase Auth must not require the service-role key");
 
-for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","auth","workspace","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
+for(const id of ["admin_rights","code_studio","ai_studio","data_studio","web_publishing","pwa","ai","auth","workspace","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
   assert.equal(checks.get(id).status,"ready",id+" should be ready when its dependencies are configured");
 }
 assert.equal(checks.get("images").status,"external_limit_unknown");
+assert.equal(checks.get("web_publishing").status,"ready");
+assert.match(checks.get("web_publishing").detail,/public Worker URLs/);
+assert.equal(checks.get("custom_domain").status,"needs_configuration");
+assert.equal(checks.get("pwa").status,"ready");
+assert.equal(checks.get("native_app_build").status,"not_implemented");
+assert.equal(checks.get("image_analysis").status,"needs_configuration");
+const imageFlags=buildAdminReadiness({...configuredEnv,IMAGE_ANALYSIS_ENABLED:"true",IMAGE_ANALYSIS_META_LICENSE_ACCEPTED:"true"},request,"en");
+assert.equal(statusMap(imageFlags.checks).get("image_analysis").status,"manual_check","enabled vision model still requires real production validation");
+assert.equal(statusMap(imageFlags.checks).get("image_analysis_model_license").status,"manual_check");
+
+assert.equal(checks.get("ai_agents").status,"not_implemented");
 assert.equal(checks.get("prime_schema").status,"manual_check","secret presence must not prove production migrations are applied");
 assert.match(checks.get("prime_schema").detail,/does not prove production migrations and RLS schema are applied/);
 assert.equal(checks.get("payments").status,"needs_configuration","sandbox endpoint must not be reported as live-ready");
