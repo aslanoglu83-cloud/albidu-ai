@@ -8,16 +8,17 @@ const helper = readFileSync("worker/src/model-output.mjs", "utf8");
 
 const chatStart = worker.indexOf("const modelResult = await env.AI.run(MODEL, {");
 assert.notEqual(chatStart, -1, "Normal chat must call the model");
-const chatEnd = worker.indexOf("return sse(answer);", chatStart);
+const chatEnd = worker.indexOf("return sse(groundedAnswer);", chatStart);
 assert.notEqual(chatEnd, -1, "Normal chat must return the normalized SSE envelope");
-const chatBlock = worker.slice(chatStart, chatEnd + "return sse(answer);".length);
+const chatBlock = worker.slice(chatStart, chatEnd + "return sse(groundedAnswer);".length);
 
 assert.ok(chatBlock.includes("stream: false"));
 assert.ok(chatBlock.includes('reasoning_effort: "low"'));
 assert.match(chatBlock, /max_tokens:\s*isCodeTask\s*\?\s*6144\s*:\s*4096/);
 assert.ok(chatBlock.includes("const answer = extractAIAnswer(modelResult)"));
 assert.ok(chatBlock.includes("if (!answer)"));
-assert.ok(chatBlock.includes("return sse(answer)"));
+assert.ok(chatBlock.includes("return sse(groundedAnswer)"));
+assert.ok(chatBlock.includes("validatePrivateKnowledgeCitations(answer,privateKnowledgeResults)"));
 assert.ok(worker.includes('import { extractAIAnswer } from "./model-output.mjs"'));
 assert.ok(worker.includes("const describeAIResultShape = result =>"));
 assert.ok(worker.includes("outputItemTypes:"));
