@@ -14,7 +14,7 @@ assert.match(ui, /imageResult\.image/);
 assert.match(worker, /flux-2-klein-9b/);
 assert.match(worker, /input_image_/);
 assert.match(worker, /rawReferenceImages\.length > 4/);
-assert.match(worker, /optional close-up of person 1/);
+assert.match(worker, /buildImageReferencePrompt/);
 assert.match(worker, /readJpegDimensions/);
 assert.match(ui, /pendingImageAttachments/);
 assert.match(ui, /referenceImages:/);
