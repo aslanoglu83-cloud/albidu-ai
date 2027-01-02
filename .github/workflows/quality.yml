@@ -43,6 +43,8 @@ jobs:
         run: node scripts/test-personal-memory-answers.mjs
       - name: Test integration encryption keyring
         run: node integrations/scripts/test-credential-keyring.mjs
+      - name: Test integration provider adapter safety
+        run: node integrations/scripts/test-provider-adapters.mjs
       - name: Test account-scoped cloud workspace storage
         run: |
           node worker/scripts/test-workspace-store.mjs

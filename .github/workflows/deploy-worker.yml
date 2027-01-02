@@ -86,6 +86,7 @@ jobs:
           node worker/scripts/test-admin-readiness.mjs
           node scripts/test-personal-memory-answers.mjs
           node integrations/scripts/test-credential-keyring.mjs
+          node integrations/scripts/test-provider-adapters.mjs
           node worker/scripts/test-integration-catalog-config.mjs
           node --check integrations/ui.js
 
