@@ -132,6 +132,41 @@ jobs:
           fi
 
       - name: Deploy to Cloudflare Workers
+        id: deploy_worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 deploy --config wrangler.toml
+        run: |
+          npx --yes wrangler@4 deploy --config wrangler.toml
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify production Worker health
+        id: smoke_test
+        run: |
+          set -euo pipefail
+          URL="https://albidu-ai-api.aslanoglu83.workers.dev/health"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error "$URL" -o /tmp/albidu-health.json; then
+              if node --input-type=module -e '
+                import { readFileSync } from "node:fs";
+                const body = JSON.parse(readFileSync("/tmp/albidu-health.json", "utf8"));
+                if (body.ok !== true || body.service !== "albidu-ai-api" || body.status !== "healthy") process.exit(1);
+              '; then
+                echo "Production Worker health check passed."
+                exit 0
+              fi
+            fi
+            echo "Health check attempt $attempt/12 failed; waiting 5 seconds."
+            sleep 5
+          done
+          echo "::error::Production Worker did not pass the health check."
+          exit 1
+
+      - name: Automatically roll back failed deployment
+        if: failure() && steps.deploy_worker.outputs.deployed == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "Post-deploy verification failed. Rolling back to the previously uploaded Worker version."
+          npx --yes wrangler@4 rollback --config wrangler.toml --message "Automatic rollback: AlBiDu production health check failed"
+          echo "Rollback command completed. Verify health and deployment history in Cloudflare."
