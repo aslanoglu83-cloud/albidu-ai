@@ -1,0 +1,314 @@
+{
+  "version": "1.0.0",
+  "domain": "AlBiDu AI ürün, güvenlik, entegrasyon ve operasyon dokümantasyonu",
+  "target_user": "AlBiDu AI ürün yöneticisi ve kurum içi teknik/operasyon sorumlusu; sonraki aşamada kurumsal müşteriler",
+  "language": "tr",
+  "question_count": 20,
+  "questions": [
+    {
+      "id": "RAG-001",
+      "language": "tr",
+      "audience": "beginner",
+      "query": "AlBiDu AI için hangi gelir modeli öncelikli?",
+      "expected_sources": [
+        "docs/CONTRACTED_REVENUE_PLAN.md"
+      ],
+      "must_include": [
+        "sabit ücretli doğrudan sponsorluk",
+        "tercihen peşin ödeme"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-002",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Bir sponsorluk sözleşmesinde hangi ticari ve operasyonel maddeler açıkça tanımlanmalı?",
+      "expected_sources": [
+        "docs/CONTRACTED_REVENUE_PLAN.md"
+      ],
+      "must_include": [
+        "süre",
+        "yerleşim",
+        "teslimatlar",
+        "ücret",
+        "ödeme zamanı",
+        "iptal/iade",
+        "raporlama"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-003",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Sponsor, AlBiDu'nun yapay zekâ yanıtlarını veya araştırma kaynak sıralamasını etkileyebilir mi?",
+      "expected_sources": [
+        "docs/CONTRACTED_REVENUE_PLAN.md"
+      ],
+      "must_include": [
+        "hayır",
+        "yanıtları veya kaynak sıralamasını etkileyemez"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-004",
+      "language": "tr",
+      "audience": "beginner",
+      "query": "AlBiDu özel sohbet ekranında reklam gösterecek mi?",
+      "expected_sources": [
+        "docs/GLOBAL_PRIVACY_ADS_LOCALIZATION_GATE.md"
+      ],
+      "must_include": [
+        "özel sohbet içinde reklam gösterilmez"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-005",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Mevcut tercih paneli Google reklamları için sertifikalı CMP ve IAB TCF sinyali sağlıyor mu?",
+      "expected_sources": [
+        "docs/GLOBAL_PRIVACY_ADS_LOCALIZATION_GATE.md"
+      ],
+      "must_include": [
+        "hayır",
+        "Google sertifikalı CMP değil",
+        "TCF TC String üretmez"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-006",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Avrupa Ekonomik Alanı, Birleşik Krallık ve İsviçre'de kişiselleştirilmiş reklamlar hangi koşullardan önce açılmamalı?",
+      "expected_sources": [
+        "docs/GLOBAL_PRIVACY_ADS_LOCALIZATION_GATE.md"
+      ],
+      "must_include": [
+        "sertifikalı CMP",
+        "IAB TCF",
+        "geçerli rıza"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-007",
+      "language": "tr",
+      "audience": "beginner",
+      "query": "Gizlilik bildirimini tamamlamak için hangi yayıncı ve veri sorumlusu bilgileri gerekiyor?",
+      "expected_sources": [
+        "docs/PRIVACY_PUBLISHER_INPUTS.md"
+      ],
+      "must_include": [
+        "yasal ad",
+        "iş adresi",
+        "iletişim e-postası",
+        "veri işleme ve saklama bilgileri"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-008",
+      "language": "tr",
+      "audience": "expert",
+      "query": "AlBiDu'nun verileri hangi ülkede veya bölgede barındırılıyor?",
+      "expected_sources": [
+        "docs/PRIVACY_PUBLISHER_INPUTS.md"
+      ],
+      "must_include": [
+        "belgelerde doğrulanmış bölge bilgisi yok",
+        "canlı yapılandırma ve sözleşmelerden doğrulanmalı"
+      ],
+      "abstain": true
+    },
+    {
+      "id": "RAG-009",
+      "language": "tr",
+      "audience": "expert",
+      "query": "AlBiDu'da sohbet ve yüklenen dosyalar için kesin veri saklama süresi kaç gündür?",
+      "expected_sources": [
+        "docs/PRIVACY_PUBLISHER_INPUTS.md"
+      ],
+      "must_include": [
+        "kesin süre belirtilmemiş",
+        "doğrulanması gereken açık bilgi"
+      ],
+      "abstain": true
+    },
+    {
+      "id": "RAG-010",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Google Workspace entegrasyonu hangi OAuth izinlerini talep ediyor?",
+      "expected_sources": [
+        "docs/PRODUCTION_PROVIDER_SETUP.md"
+      ],
+      "must_include": [
+        "openid",
+        "email",
+        "profile",
+        "gmail.readonly",
+        "drive.metadata.readonly",
+        "calendar.events.readonly"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-011",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Gmail salt okunur kapsamı herkese açık üretim uygulamasında ek bir Google incelemesi gerektirebilir mi?",
+      "expected_sources": [
+        "docs/PRODUCTION_PROVIDER_SETUP.md"
+      ],
+      "must_include": [
+        "restricted scope",
+        "OAuth doğrulaması",
+        "güvenlik değerlendirmesi"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-012",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Slack entegrasyonunun tanımlı salt okunur kapsamları nelerdir?",
+      "expected_sources": [
+        "docs/PRODUCTION_PROVIDER_SETUP.md"
+      ],
+      "must_include": [
+        "channels:read",
+        "channels:history",
+        "groups:history"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-013",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Üretim OAuth callback adresi nedir?",
+      "expected_sources": [
+        "docs/PRODUCTION_PROVIDER_SETUP.md"
+      ],
+      "must_include": [
+        "https://albidu-ai-api.aslanoglu83.workers.dev/integrations/oauth/callback"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-014",
+      "language": "tr",
+      "audience": "expert",
+      "query": "INTEGRATION_ENCRYPTION_KEY hangi biçimde saklanmalıdır?",
+      "expected_sources": [
+        "docs/PRODUCTION_PROVIDER_SETUP.md"
+      ],
+      "must_include": [
+        "base64",
+        "32-byte"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-015",
+      "language": "tr",
+      "audience": "beginner",
+      "query": "Crossref DOI eşleşmesi bir makalenin hakemli veya bilimsel olarak kaliteli olduğunu kanıtlar mı?",
+      "expected_sources": [
+        "docs/research-source-registry.md"
+      ],
+      "must_include": [
+        "hayır",
+        "DOI eşleşmesi hakemlilik veya kalite kanıtı değildir"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-016",
+      "language": "tr",
+      "audience": "beginner",
+      "query": "AlBiDu arXiv üzerindeki çalışmaları nasıl etiketlemeli?",
+      "expected_sources": [
+        "docs/research-source-registry.md"
+      ],
+      "must_include": [
+        "ön baskı",
+        "hakemli yayın olarak etiketlenmez",
+        "sürüm numarası"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-017",
+      "language": "tr",
+      "audience": "expert",
+      "query": "RAG bilgi tabanında hangi embedding modeli ve vektör boyutu kullanılıyor?",
+      "expected_sources": [
+        "docs/rag-setup.md"
+      ],
+      "must_include": [
+        "@cf/baai/bge-m3",
+        "1024"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-018",
+      "language": "tr",
+      "audience": "expert",
+      "query": "RAG hibrit arama hangi yöntemleri birleştiriyor ve sonuçlar nasıl yeniden sıralanıyor?",
+      "expected_sources": [
+        "docs/rag-setup.md"
+      ],
+      "must_include": [
+        "Vectorize",
+        "D1 FTS5",
+        "BM25",
+        "reciprocal-rank fusion",
+        "bge-reranker-base"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-019",
+      "language": "tr",
+      "audience": "expert",
+      "query": "Kullanıcı A, kullanıcı B'nin RAG belgelerini vektör metadata'sını değiştirerek okuyabilir mi?",
+      "expected_sources": [
+        "docs/rag-setup.md"
+      ],
+      "must_include": [
+        "hayır",
+        "authenticated user_id filtresi",
+        "D1 üzerinde tekrar kullanıcı kontrolü"
+      ],
+      "abstain": false
+    },
+    {
+      "id": "RAG-020",
+      "language": "tr",
+      "audience": "beginner",
+      "query": "RAG bilgi tabanına hangi dosyalar eklenebilir ve PDF için hangi sınırlar geçerlidir?",
+      "expected_sources": [
+        "docs/rag-setup.md"
+      ],
+      "must_include": [
+        "TXT",
+        "Markdown",
+        "CSV",
+        "JSON",
+        "PDF",
+        "DOCX",
+        "100 KB",
+        "20 sayfa",
+        "OCR desteklenmiyor"
+      ],
+      "abstain": false
+    }
+  ]
+}
