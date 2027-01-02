@@ -66,7 +66,8 @@ assert.deepEqual(notReadyBody.checks, {
   ai: false,
   database: false,
   auth: false,
-  imageRateLimiter: false
+  imageRateLimiter: false,
+  chatRateLimiter: false
 });
 
 const ready = await worker.fetch(
@@ -76,7 +77,8 @@ const ready = await worker.fetch(
     DB: { prepare: () => ({}) },
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
-    INTEGRATION_RATE_LIMITER: { limit: async () => ({ success: true }) }
+    INTEGRATION_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    CHAT_RATE_LIMITER: { limit: async () => ({ success: true }) }
   },
   {}
 );
@@ -85,7 +87,8 @@ assert.deepEqual((await ready.json()).checks, {
   ai: true,
   database: true,
   auth: true,
-  imageRateLimiter: true
+  imageRateLimiter: true,
+  chatRateLimiter: true
 });
 
 const wrongReadyMethod = await worker.fetch(
