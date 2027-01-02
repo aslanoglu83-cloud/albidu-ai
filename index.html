@@ -3163,7 +3163,7 @@ function renderWorkspaceSection(section) {
   if (panelHeading) panelHeading.textContent = t(section);
   panel.classList.remove("hidden");
   panel.classList.add("active");
-  $("panelToggle").textContent = "Yan paneli gizle";
+  $("panelToggle").textContent = window.albiduAppLanguage === "en" ? "Hide side panel" : "Yan paneli gizle";
   if (!config[section]) {
     const descriptions = {
       "Keşfet":t("AlBiDu AI için hazır kullanım örnekleri."),
