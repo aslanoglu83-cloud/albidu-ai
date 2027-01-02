@@ -29,6 +29,8 @@ jobs:
 
       - name: Validate AlBiDu AI frontend
         run: node scripts/validate.mjs
+      - name: Test public publisher content and SEO
+        run: node scripts/test-public-publisher-site.mjs
       - name: Test authentication session isolation
         run: node scripts/test-auth-session-isolation.mjs
       - name: Test signup password security
