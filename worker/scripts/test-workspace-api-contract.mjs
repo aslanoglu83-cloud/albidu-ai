@@ -17,5 +17,6 @@ assert.match(html, /callWorkspaceApi\("workspace\.save"/);
 assert.match(html, /callWorkspaceApi\("workspace\.list"/);
 assert.match(html, /callWorkspaceApi\("workspace\.delete"/);
 assert.match(html, /workspaceCloudLoadedUsers/);
+assert.match(html, /sessionData\.session\?\.user\?\.id !== expectedUserId/);
 
 console.log("WORKSPACE_API_CONTRACT_PASSED: authenticated ownership, D1 CRUD routing and browser cloud sync.");

@@ -28,4 +28,4 @@ assert.doesNotMatch(worker, /if \(isCodeTask && !hasPrime\)/);
 assert.match(worker, /if \(isAdmin\) return null/);
 assert.match(worker, /limit: 10/);
 
-console.log("ALBIDU_CODE_STUDIO_PASSED: isolated preview, local project save, HTML export, AI code routing and Free quota contract.");
+console.log("ALBIDU_CODE_STUDIO_PASSED: isolated preview, cloud project save, HTML export, AI code routing and Free quota contract.");

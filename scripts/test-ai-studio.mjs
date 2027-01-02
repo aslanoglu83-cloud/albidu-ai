@@ -13,8 +13,6 @@ assert.match(html, /assistants:Array\.isArray\(value\.assistants\)/);
 assert.match(html, /workspace\.save/);
 assert.match(html, /workspace\.list/);
 assert.match(html, /workspaceCloudLoadedUsers/);
-assert.match(html, /workspace\.save/);
-assert.match(html, /workspace\.list/);
 assert.match(html, /Asistanı etkinleştir/);
 assert.match(html, /saveUserSettings\(\)/);
 assert.match(html, /settingInstructions/);
@@ -23,4 +21,4 @@ assert.match(html, /Kendi modelini eğitmez veya ayrı bir model barındırmaz/)
 assert.match(worker, /personalInstructions = safeText\(/);
 assert.match(worker, /Bu talimatlara sistem ve güvenlik kurallarıyla çelişmediği sürece uy/);
 
-console.log("ALBIDU_AI_STUDIO_PASSED: local assistant profiles, account-level active instructions and system safety precedence.");
+console.log("ALBIDU_AI_STUDIO_PASSED: cloud-saved assistant profiles, account-level active instructions and system safety precedence.");
