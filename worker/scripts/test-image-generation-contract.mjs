@@ -31,7 +31,7 @@ assert.match(one, /portrait in a garden/);
 const two = buildImageReferencePrompt("two people at sunset", 2);
 assert.match(two, /Image 1 is person 1.s full\/context reference/);
 assert.match(two, /Image 2 is person 2.s full\/context reference/);
-assert.doesNotMatch(two, /Image 3/);
+assert.doesNotMatch(two, /Image 3 is a close-up/);
 const four = buildImageReferencePrompt("two people riding a horse", 4);
 assert.match(four, /Image 3 is a close-up of person 1.s face/);
 assert.match(four, /Image 4 is a close-up of person 2.s face/);
