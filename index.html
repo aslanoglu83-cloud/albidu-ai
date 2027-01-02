@@ -355,6 +355,15 @@ button{cursor:pointer;color:inherit}
 .admin-stat small{display:block;color:var(--muted);font-size:11px}
 .admin-stat strong{display:block;font-size:22px;margin-top:5px;overflow-wrap:anywhere}
 .admin-section{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.admin-readiness-intro{font-size:12px;color:var(--muted);margin:4px 0 10px}
+.readiness-row{align-items:flex-start}
+.readiness-row>div{min-width:0;flex:1}
+.readiness-row strong{font-size:12px}
+.readiness-pill{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:999px;padding:4px 8px;font-size:10px;font-weight:700;white-space:nowrap;flex-shrink:0}
+.readiness-pill.ready{color:#58c995;border-color:#287b5b}
+.readiness-pill.needs{color:#e8bd66;border-color:#8d6d2f}
+.readiness-pill.external,.readiness-pill.manual{color:#8db7ed;border-color:#426a9e}
+.readiness-pill.missing,.readiness-pill.disabled{color:#e58c92;border-color:#8e454b}
 .admin-list{display:grid;gap:7px;margin-top:10px}
 .admin-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#0d1d39}
 .admin-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px;overflow-wrap:anywhere}
@@ -3062,9 +3071,44 @@ async function renderAdminDashboard() {
   panel.classList.remove("hidden");
   panel.classList.add("active", "admin-mode");
   $("panelToggle").textContent = window.albiduAppLanguage === "en" ? "Hide side panel" : "Yan paneli gizle";
-  panel.innerHTML = '<h3>'+t("Yönetim Paneli")+'</h3><p>'+t("Üyeler, sohbetler ve kullanım özeti.")+'</p><button class="secondary" id="adminRefresh">↻ '+t("Verileri yenile")+'</button><div id="adminStats" class="admin-grid"></div><section class="admin-section"><h4>'+t("Kayıtlı üyeler")+'</h4><div id="adminUsers" class="admin-list">'+t("Yükleniyor…")+'</div></section><section class="admin-section"><h4>'+t("Son konuşmalar")+'</h4><div id="adminConversations" class="admin-list">'+t("Yükleniyor…")+'</div></section><section class="admin-section"><h4>'+t("Konuşma inceleme")+'</h4><div id="adminConversationDetail" class="admin-detail">'+t("İncelemek için bir konuşma seçin. Her görüntüleme denetim kaydına yazılır.")+'</div></section>';
+  panel.innerHTML = '<h3>'+t("Yönetim Paneli")+'</h3><p>'+t("Üyeler, sohbetler ve kullanım özeti.")+'</p><button class="secondary" id="adminRefresh">↻ '+t("Verileri yenile")+'</button><section class="admin-section"><h4>'+t("Üretim hazırlığı")+'</h4><p class="admin-readiness-intro">'+t("Sistem özelliklerinin gerçek yapılandırma durumunu ve dış servis engellerini gösterir.")+'</p><div id="adminReadiness" class="admin-list">'+t("Yükleniyor…")+'</div></section><div id="adminStats" class="admin-grid"></div><section class="admin-section"><h4>'+t("Kayıtlı üyeler")+'</h4><div id="adminUsers" class="admin-list">'+t("Yükleniyor…")+'</div></section><section class="admin-section"><h4>'+t("Son konuşmalar")+'</h4><div id="adminConversations" class="admin-list">'+t("Yükleniyor…")+'</div></section><section class="admin-section"><h4>'+t("Konuşma inceleme")+'</h4><div id="adminConversationDetail" class="admin-detail">'+t("İncelemek için bir konuşma seçin. Her görüntüleme denetim kaydına yazılır.")+'</div></section>';
 
   $("adminRefresh").addEventListener("click", renderAdminDashboard);
+  const readinessBox = $("adminReadiness");
+  try {
+    const readiness = await callAdminApi("admin.readiness", {language:window.albiduAppLanguage === "en" ? "en" : "tr"});
+    readinessBox.replaceChildren();
+    const statusLabels = {
+      ready:t("Hazır"),
+      needs_configuration:t("Yapılandırma gerekli"),
+      external_limit_unknown:t("Harici sağlayıcı sınırı"),
+      external_dependency:t("Dış servis ayarına bağlı"),
+      manual_check:t("Panelde kontrol"),
+      not_implemented:t("Henüz geliştirilmedi"),
+      security_disabled:t("Güvenlik nedeniyle kapalı")
+    };
+    const statusClasses = {
+      ready:"ready",needs_configuration:"needs",external_limit_unknown:"external",
+      external_dependency:"external",manual_check:"manual",not_implemented:"missing",security_disabled:"disabled"
+    };
+    for (const item of readiness?.checks || []) {
+      const row=document.createElement("div");
+      row.className="admin-row readiness-row";
+      const info=document.createElement("div");
+      const title=document.createElement("strong");
+      title.textContent=item.label || item.id;
+      const detail=document.createElement("small");
+      detail.textContent=item.detail || "";
+      info.append(title,detail);
+      const status=document.createElement("span");
+      status.className="readiness-pill "+(statusClasses[item.status]||"missing");
+      status.textContent=statusLabels[item.status] || item.status;
+      row.append(info,status);
+      readinessBox.append(row);
+    }
+  } catch (error) {
+    readinessBox.textContent=t("Hazırlık durumu alınamadı")+": "+(error?.message || String(error));
+  }
   let stats = {};
   let users = [];
   let conversations = [];
