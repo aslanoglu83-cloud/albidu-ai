@@ -13,7 +13,15 @@ for (const [name, pattern] of [
   ["storage reads are protected", /try\s*\{\s*return localStorage\.getItem\(KEY\)/],
   ["storage writes are protected", /try\s*\{\s*localStorage\.setItem\(KEY, language\)/],
   ["Prime upgrade star is preserved", /upgrade-star/],
-  ["language selector accessibility", /setAttribute\("aria-label",d\.language\)/]
+  ["language selector accessibility", /setAttribute\("aria-label",d\.language\)/],
+  ["settings panel translations", /phoneVerification:/],
+  ["Prime checkout translations", /primeDescriptionLong:/],
+  ["composer translations", /composerPlaceholder:/],
+  ["safe text-node translation helper", /function setFirstTextWithin/],
+  ["settings translation is scoped to direct settings rows", /\.settings-content > \.setting-row \.setting-copy strong/],
+  ["phone verification status is translated by known state", /phoneStatusMap/],
+  ["phone verification messages preserve unknown dynamic errors", /if\(phoneHelpMap\[phoneHelp\.textContent\]\)/],
+  ["settings save status is preserved and translated by known state", /settingsStatusMap/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
