@@ -50,9 +50,20 @@ try {
   });
   assert.equal(missing.status, 503);
   assert.equal(missing.body.code, "CHAT_RATE_LIMITER_UNAVAILABLE",
-    "missing rate-limit binding must fail closed");
+    "missing rate-limit binding must fail closed for regular users");
 
-  console.log("Chat inference rate-limit tests passed.");
+  // Verified site owner bypasses the AlBiDu application-level chat limiter.
+  user.email = "admin@example.com";
+  const adminWithoutLimiter = await call({
+    SUPABASE_URL: "https://unit-test.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "test-key",
+    ADMIN_EMAIL: "admin@example.com"
+  });
+  assert.notEqual(adminWithoutLimiter.body.code, "CHAT_RATE_LIMITER_UNAVAILABLE");
+  assert.notEqual(adminWithoutLimiter.body.code, "CHAT_RATE_LIMITED",
+    "admin requests must not be blocked by the AlBiDu chat limiter");
+
+  console.log("Chat inference rate-limit and admin-exemption tests passed.");
 } finally {
   globalThis.fetch = originalFetch;
 }
