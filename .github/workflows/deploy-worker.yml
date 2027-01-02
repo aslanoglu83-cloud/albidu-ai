@@ -10,6 +10,7 @@ on:
       - "migrations/**"
       - ".github/workflows/deploy-worker.yml"
       - ".github/workflows/quality.yml"
+      - ".github/workflows/production-health-check.yml"
   workflow_dispatch:
 
 permissions:
