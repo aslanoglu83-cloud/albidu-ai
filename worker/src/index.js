@@ -596,6 +596,35 @@ export default {
       return json({ ok: true, service: "albidu-ai-api", status: "healthy" });
     }
 
+    // Readiness is distinct from liveness: report missing critical bindings without exposing values.
+    if (requestUrl.pathname === "/ready") {
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ error: "GET yöntemi gerekli." }), {
+          status: 405,
+          headers: {
+            ...cors,
+            "Allow": "GET",
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store"
+          }
+        });
+      }
+      const checks = {
+        ai: Boolean(env.AI && typeof env.AI.run === "function"),
+        database: Boolean(env.DB && typeof env.DB.prepare === "function"),
+        auth: Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY),
+        imageRateLimiter: Boolean(env.INTEGRATION_RATE_LIMITER &&
+          typeof env.INTEGRATION_RATE_LIMITER.limit === "function")
+      };
+      const ready = Object.values(checks).every(Boolean);
+      return json({
+        ok: ready,
+        service: "albidu-ai-api",
+        status: ready ? "ready" : "not_ready",
+        checks
+      }, ready ? 200 : 503);
+    }
+
     if (requestUrl.pathname === "/payments/iyzico/webhook") {
       if (request.method !== "POST") return new Response(null, { status: 405 });
       return handleIyzicoWebhook(request, env);
