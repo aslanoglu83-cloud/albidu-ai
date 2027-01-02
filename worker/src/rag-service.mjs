@@ -9,6 +9,9 @@ function extractVectors(result,expected){
  const candidate=result?.data??result?.embeddings??result?.result?.data??result?.result?.embeddings??result;
  let vectors=Array.isArray(candidate)?candidate:null;
  if(vectors&&vectors.length===VECTOR_DIMENSIONS&&vectors.every(x=>typeof x==="number"))vectors=[vectors];
+ if(vectors&&vectors.length&&vectors.every(item=>item&&typeof item==="object"&&!Array.isArray(item))) {
+  vectors=vectors.map(item=>item.embedding??item.values??item.vector);
+ }
  if(!vectors||vectors.length!==expected)throw new Error("Embedding provider returned an unexpected vector count");
  return vectors.map(vector=>validateEmbedding(vector,{dimensions:VECTOR_DIMENSIONS}));
 }
@@ -19,6 +22,7 @@ function buildFtsQuery(query){
  return unique.map(term=>'"'+term.replace(/"/g,'""')+'"').join(" OR ");
 }
 function safeUuid(){return crypto.randomUUID();}
+function uuidFromHash(hash){const value=String(hash).slice(0,32);return value.slice(0,8)+"-"+value.slice(8,12)+"-4"+value.slice(13,16)+"-8"+value.slice(17,20)+"-"+value.slice(20,32);}
 export async function ingestRagDocument(env,{userId,source,text}={}){
  requireDb(env?.DB);requireUser(userId);
  if(!env.AI||typeof env.AI.run!=="function")throw new Error("RAG embedding model is unavailable");
@@ -27,16 +31,21 @@ export async function ingestRagDocument(env,{userId,source,text}={}){
  const normalizedText=String(text??"").replace(/\r\n?/g,"\n").trim();
  if(!normalizedText||normalizedText.length>100000)throw new RangeError("Document text must contain 1 to 100000 characters");
  const contentHash=await sha256Hex(normalizedText);
- const existing=await env.DB.prepare("SELECT id,chunk_count,status FROM rag_documents WHERE user_id=? AND content_hash=? LIMIT 1").bind(userId,contentHash).first();
- if(existing?.status==="indexed")return {documentId:existing.id,chunkCount:existing.chunk_count,alreadyIndexed:true};
+ const existingByHash=await env.DB.prepare("SELECT id,chunk_count,status,content_hash FROM rag_documents WHERE user_id=? AND content_hash=? LIMIT 1").bind(userId,contentHash).first();
+ const existingBySource=metadata.url?await env.DB.prepare("SELECT id,chunk_count,status,content_hash FROM rag_documents WHERE user_id=? AND source_url=? ORDER BY updated_at DESC LIMIT 1").bind(userId,metadata.url).first():null;
+ const existing=existingByHash||existingBySource;
+ if(existing?.status==="indexed"&&existing.content_hash===contentHash)return {documentId:existing.id,chunkCount:existing.chunk_count,alreadyIndexed:true};
  const oldChunks=existing?.id?await env.DB.prepare("SELECT id FROM rag_chunks WHERE document_id=? AND user_id=?").bind(existing.id,userId).all():{results:[]};
  const oldIds=(oldChunks?.results||[]).map(row=>row.id).filter(Boolean);
- if(oldIds.length&&typeof env.RAG_VECTORIZE.deleteByIds==="function")await env.RAG_VECTORIZE.deleteByIds(oldIds);
+ if(oldIds.length){
+  if(typeof env.RAG_VECTORIZE.deleteByIds!=="function")throw new Error("Vector index does not support safe re-index cleanup");
+  await env.RAG_VECTORIZE.deleteByIds(oldIds);
+ }
  const chunks=chunkRagText(normalizedText);
  if(chunks.length>100)throw new RangeError("A document may contain at most 100 chunks");
  const embeddingResult=await env.AI.run(EMBEDDING_MODEL,{text:chunks.map(chunk=>chunk.content)});
  const vectors=extractVectors(embeddingResult,chunks.length);
- const documentId=existing?.id||safeUuid();
+ const documentId=existing?.id||uuidFromHash(await sha256Hex(userId+":"+contentHash));
  const now=new Date().toISOString();
  const rows=[];
  for(const chunk of chunks)rows.push({id:safeUuid(),documentId,userId,chunkIndex:chunk.index,content:chunk.content,charStart:chunk.start,charEnd:chunk.end,contentHash:await sha256Hex(chunk.content)});
