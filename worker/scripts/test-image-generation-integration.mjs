@@ -165,6 +165,7 @@ try {
   ]);
   const referencePhoto = "data:image/jpeg;base64," + Buffer.from(jpegBytes).toString("base64");
   const beforeTransientRetry=aiCalls;
+  const chargedBeforeTransientRetry=[...db.rows.values()].filter(x=>x.status==="charged"&&x.type==="image").length;
   aiFailOnce=true;
   const multiReference = await call({
     action:"image.generate",
@@ -174,7 +175,7 @@ try {
   assert.equal(multiReference.status,200,"two reference photos should succeed after a transient nested provider error");
   assert.equal(aiCalls,beforeTransientRetry+2,"nested 503 provider errors must retry exactly once with a fresh multipart body");
   assert.equal(multiReference.body.quota.used,1,"a successful retry must charge exactly one image quota unit");
-  assert.equal([...db.rows.values()].filter(x=>x.status==="charged"&&x.type==="image").length,11,
+  assert.equal([...db.rows.values()].filter(x=>x.status==="charged"&&x.type==="image").length,chargedBeforeTransientRetry+1,
     "successful retry must commit one quota reservation only");
   const fourReferences = await call({
     action:"image.generate",
@@ -202,7 +203,7 @@ try {
   assert.equal(primeBlocked.status,429,"Prime must be blocked after its 10-image daily limit");
   assert.equal(primeBlocked.body.code,"IMAGE_QUOTA_REACHED");
   assert.equal(primeBlocked.body.limit,10);
-  assert.equal(aiCalls,before + 10,"Prime quota must block the eleventh inference");
+  assert.equal(aiCalls,before + 11,"Prime quota must block the eleventh inference; the transient reference request uses one retry");
 
   console.log("IMAGE_GENERATION_INTEGRATION_PASSED: auth, text generation, two/four-photo reference generation, Free quota 2, Prime quota 10, rollback, rate limit, validation");
 } finally {
