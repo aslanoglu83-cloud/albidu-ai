@@ -20,7 +20,8 @@ for (const [name, pattern] of [
   ["safe text-node translation helper", /function setFirstTextWithin/],
   ["settings translation is scoped to direct settings rows", /\.settings-content > \.setting-row \.setting-copy strong/],
   ["phone verification status is translated by known state", /phoneStatusMap/],
-  ["phone verification messages preserve unknown dynamic errors", /if\(phoneHelpMap\[phoneHelp\.textContent\]\)/]
+  ["phone verification messages preserve unknown dynamic errors", /if\(phoneHelpMap\[phoneHelp\.textContent\]\)/],
+  ["settings save status is preserved and translated by known state", /settingsStatusMap/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
