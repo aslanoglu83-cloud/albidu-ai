@@ -64,6 +64,10 @@ assert.equal(checks.get("custom_domain").status,"needs_configuration");
 assert.equal(checks.get("pwa").status,"ready");
 assert.equal(checks.get("native_app_build").status,"not_implemented");
 assert.equal(checks.get("image_analysis").status,"needs_configuration");
+const imageFlags=buildAdminReadiness({...configuredEnv,IMAGE_ANALYSIS_ENABLED:"true",IMAGE_ANALYSIS_META_LICENSE_ACCEPTED:"true"},request,"en");
+assert.equal(statusMap(imageFlags.checks).get("image_analysis").status,"manual_check","enabled vision model still requires real production validation");
+assert.equal(statusMap(imageFlags.checks).get("image_analysis_model_license").status,"manual_check");
+
 assert.equal(checks.get("ai_agents").status,"not_implemented");
 assert.equal(checks.get("prime_schema").status,"manual_check","secret presence must not prove production migrations are applied");
 assert.match(checks.get("prime_schema").detail,/does not prove production migrations and RLS schema are applied/);
