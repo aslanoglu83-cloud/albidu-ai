@@ -21,11 +21,11 @@ assert.match(html, /format: "albidu-web-project-v1"/);
 assert.match(html, /window\.albiduPendingCodeTask = true/);
 assert.match(html, /String\.fromCharCode\(10\)/);
 assert.match(html, /HTML dosyasını indir/);
-assert.match(html, /bulut senkronizasyonu ve canlı yayın henüz etkin değildir/);
+assert.match(html, /Projeler hesabınıza bulutta kaydedilir; canlı web yayını ve özel sunucu çalıştırma henüz etkin değildir/);
 
 assert.match(worker, /const isCodeTask = requestedTaskType === "code"/);
 assert.doesNotMatch(worker, /if \(isCodeTask && !hasPrime\)/);
 assert.match(worker, /if \(isAdmin\) return null/);
 assert.match(worker, /limit: 10/);
 
-console.log("ALBIDU_CODE_STUDIO_PASSED: isolated preview, local project save, HTML export, AI code routing and Free quota contract.");
+console.log("ALBIDU_CODE_STUDIO_PASSED: isolated preview, cloud project save, HTML export, AI code routing and Free quota contract.");

@@ -81,6 +81,8 @@ jobs:
           node worker/scripts/test-image-generation-integration.mjs
           node worker/scripts/test-daily-quota.mjs
           node worker/scripts/test-prime-entitlements.mjs
+          node worker/scripts/test-workspace-store.mjs
+          node worker/scripts/test-workspace-api-contract.mjs
           node --check integrations/ui.js
 
   deploy:

@@ -5,6 +5,7 @@ import { extractAIAnswer } from "./model-output.mjs";
 import { runAIWithRetry, runAIWithResearchFallback } from "./ai-runtime.mjs";
 import { classifyAIWorkerError, getAIUserFacingFailureMessage } from "./ai-error-diagnostics.mjs";
 import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-quota.mjs";
+import { listWorkspaceItems, saveWorkspaceItem, deleteWorkspaceItem } from "./workspace-store.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
@@ -895,6 +896,47 @@ export default {
           cors,
           isAdmin
         });
+      }
+
+      // Account-scoped cloud workspace storage. Every query is bound to the
+      // authenticated user ID; client-supplied ownership is never accepted.
+      const workspaceAction = safeText(body.action, 60);
+      if (workspaceAction.startsWith("workspace.")) {
+        if (!env.DB || typeof env.DB.prepare !== "function" || typeof env.DB.batch !== "function") {
+          return json({ error: "Bulut çalışma alanı veritabanı şu anda kullanılamıyor.", code: "WORKSPACE_DB_UNAVAILABLE" }, 503);
+        }
+        try {
+          if (workspaceAction === "workspace.list") {
+            const kind = body.kind == null ? null : safeText(body.kind, 30);
+            const items = await listWorkspaceItems(env.DB, { userId: authenticatedUser.id, kind });
+            return json({ success: true, items });
+          }
+          if (workspaceAction === "workspace.save") {
+            const raw = body.item;
+            const item = {
+              id: safeText(raw?.id, 50),
+              kind: safeText(raw?.kind, 30),
+              title: typeof raw?.title === "string" ? raw.title : "",
+              body: typeof raw?.body === "string" ? raw.body : "",
+              updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : ""
+            };
+            const saved = await saveWorkspaceItem(env.DB, { userId: authenticatedUser.id, item });
+            return json({ success: true, item: saved });
+          }
+          if (workspaceAction === "workspace.delete") {
+            const deleted = await deleteWorkspaceItem(env.DB, {
+              userId: authenticatedUser.id,
+              id: safeText(body.id, 50),
+              kind: safeText(body.kind, 30)
+            });
+            return json({ success: true, deleted });
+          }
+          return json({ error: "Bilinmeyen çalışma alanı işlemi." }, 400);
+        } catch (error) {
+          console.error("WORKSPACE_API_ERROR", workspaceAction, safeText(error?.message || "unknown", 160));
+          const status = error instanceof TypeError || error instanceof RangeError ? 400 : 500;
+          return json({ error: status === 400 ? error.message : "Çalışma alanı işlemi tamamlanamadı." }, status);
+        }
       }
 
       // Protect normal chat and task inference from bursts. Image generation,
