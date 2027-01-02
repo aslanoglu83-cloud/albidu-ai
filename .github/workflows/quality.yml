@@ -58,6 +58,8 @@ jobs:
           node scripts/test-app-i18n.mjs
       - name: Test public publisher content and SEO
         run: node scripts/test-public-publisher-site.mjs
+      - name: Test installable PWA and offline cache isolation
+        run: node scripts/test-pwa.mjs
       - name: Test privacy consent manager and EU locales
         run: node scripts/test-consent-manager.mjs
       - name: Test authentication session isolation

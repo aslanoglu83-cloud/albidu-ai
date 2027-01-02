@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#071329">
+<link rel="manifest" href="./manifest.webmanifest">
 <meta name="description" content="AlBiDu AI - Bilgiye açılan akıllı kapı.">
 <title>AlBiDu AI</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -4197,6 +4198,15 @@ document.addEventListener("keydown", event => {
     $("plusMenu").classList.remove("open");
   }
 });
+
+/* Installable PWA. Authenticated APIs and account data are never cached. */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    const basePath = new URL("./", document.baseURI).pathname;
+    navigator.serviceWorker.register(basePath + "sw.js", {scope:basePath})
+      .catch(error => console.warn("ALBIDU_PWA_REGISTRATION_FAILED", String(error?.message || error).slice(0,120)));
+  }, {once:true});
+}
 
 /* UYGULAMAYI BAŞLAT */
 (async function startApplication() {
