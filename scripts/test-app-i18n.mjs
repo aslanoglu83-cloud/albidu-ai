@@ -33,7 +33,10 @@ for (const [name, pattern] of [
   ["workspace rendering is refreshed on language switch", /window\.albiduRenderWorkspaceSection\(activeSection\)/],
   ["workspace editing form state is preserved", /snapshot\.editIndex/],
   ["workspace refresh does not overwrite admin mode", /classList\.contains\("admin-mode"\)/],
-  ["workspace sections have English copy", /Create projects, edit their descriptions/ ]
+  ["workspace sections have English copy", /Create projects, edit their descriptions/ ],
+  ["task workspace translations are exposed", /"New task \/ reminder"/],
+  ["task workspace rerender is race guarded", /renderGeneration !== taskWorkspaceRenderGeneration/],
+  ["task form state is preserved across language changes", /taskSnapshot\.recurrence/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
