@@ -562,6 +562,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
       <button class="nav-item" data-section="Kitaplığımız"><span class="nav-icon">▤</span><span class="nav-label">Kitaplığımız</span></button>
       <button class="nav-item" data-section="Code"><span class="nav-icon">⌘</span><span class="nav-label">Code</span></button>
       <button class="nav-item" data-section="AI Studio"><span class="nav-icon">✦</span><span class="nav-label">AI Studio</span></button>
+      <button class="nav-item" data-section="Data Studio"><span class="nav-icon">▥</span><span class="nav-label">Data Studio</span></button>
       <button class="nav-item" data-section="Keşfet"><span class="nav-icon">✧</span><span class="nav-label">Keşfet</span></button>
       <button class="nav-item" data-section="Eklentiler"><span class="nav-icon">⧉</span><span class="nav-label">Eklentiler</span></button>
       <div class="nav-divider"></div>
@@ -2889,7 +2890,7 @@ async function saveUserSettings() {
 
 /* HESAP BAZLI YEREL ÇALIŞMA ALANI
    Bu sürüm verileri aynı tarayıcıda kullanıcı hesabına göre saklar.
-   Bulut senkronizasyonu henüz etkin değildir; bu konuda yanlış güvence verilmez. */
+   Bulut senkronizasyonu hesap bazlı D1 çalışma alanıyla sağlanır; tarayıcı kopyası çevrimdışı yedektir. */
 function workspaceStorageKey() {
   return "albidu_workspace_v1_" + (currentUser?.id || "guest");
 }
@@ -2900,10 +2901,11 @@ function readWorkspaceData() {
       projects:Array.isArray(value.projects) ? value.projects : [],
       library:Array.isArray(value.library) ? value.library : [],
       code:Array.isArray(value.code) ? value.code : [],
-      assistants:Array.isArray(value.assistants) ? value.assistants : []
+      assistants:Array.isArray(value.assistants) ? value.assistants : [],
+      visualizations:Array.isArray(value.visualizations) ? value.visualizations : []
     };
   } catch {
-    return {projects:[],library:[],code:[],assistants:[]};
+    return {projects:[],library:[],code:[],assistants:[],visualizations:[]};
   }
 }
 async function callWorkspaceApi(action, payload = {}, expectedUserId = currentUser?.id) {
@@ -2929,7 +2931,7 @@ async function callWorkspaceApi(action, payload = {}, expectedUserId = currentUs
 
 function writeWorkspaceData(data, cloudChange = null) {
   try {
-    const kinds = ["projects","library","code","assistants"];
+    const kinds = ["projects","library","code","assistants","visualizations"];
     const normalized = {};
     for (const kind of kinds) {
       normalized[kind] = (Array.isArray(data?.[kind]) ? data[kind] : []).map(item => ({
@@ -3445,7 +3447,8 @@ function renderWorkspaceSection(section) {
     "Projeler":{key:"projects",title:t("Projeler"),description:t("Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla."),placeholder:t("Proje açıklaması ve hedefleri…"),button:t("Proje oluştur")},
     "Kitaplığımız":{key:"library",title:t("Kitaplığımız"),description:t("Notlarını, metinlerini ve çalışma materyallerini kaydet."),placeholder:t("Kaydetmek istediğin metin veya not…"),button:t("Kitaplığa kaydet")},
     "Code":{key:"code",title:t("Code"),description:t("HTML, CSS ve JavaScript projeleri oluştur, güvenli önizlemede çalıştır ve dışa aktar."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")},
-    "AI Studio":{key:"assistants",title:t("AI Studio"),description:t("Kendi özel AI asistan profillerini oluştur ve sohbetlerinde kullan."),placeholder:t("Asistanın rolünü, uzmanlık alanını, çalışma biçimini ve sınırlarını yaz…"),button:t("Asistanı kaydet")}
+    "AI Studio":{key:"assistants",title:t("AI Studio"),description:t("Kendi özel AI asistan profillerini oluştur ve sohbetlerinde kullan."),placeholder:t("Asistanın rolünü, uzmanlık alanını, çalışma biçimini ve sınırlarını yaz…"),button:t("Asistanı kaydet")},
+    "Data Studio":{key:"visualizations",title:t("Data Studio"),description:t("CSV ve JSON verilerinden grafikler oluştur, kaydet ve dışa aktar."),placeholder:t("Grafik verisini CSV veya JSON olarak içe aktar."),button:t("Grafiği kaydet")}
   };
   const panelHeading = panel.querySelector("#panelTitle");
   if (panelHeading) panelHeading.textContent = t(section);
@@ -3558,6 +3561,87 @@ function renderWorkspaceSection(section) {
     '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="'+t("Başlık / ad")+'" aria-label="'+t("Başlık")+'"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="'+t("İçerik")+'"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
     '<div class="workspace-items" id="workspaceItems"></div>'+
     '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Kayıtlar hesabınıza bulutta senkronize edilir; bu tarayıcıda da yedeklenir.")+'</p>';
+  if(section==="Data Studio"){
+    panel.classList.add("code-studio-active");
+    $("workspaceForm").classList.add("hidden");
+    const studio=document.createElement("section");
+    studio.className="workspace-item data-studio";
+    studio.innerHTML=
+      '<strong>AlBiDu Data Studio</strong>'+
+      '<p>CSV veya JSON verini yükle; sütunları seç; sütun, çizgi veya pasta grafik oluştur ve hesabına kaydet.</p>'+
+      '<label>Grafik adı <input id="dataStudioTitle" maxlength="160" value="Yeni veri grafiği"></label>'+
+      '<label>CSV / JSON dosyası <input id="dataStudioFile" type="file" accept=".csv,.json,text/csv,application/json"></label>'+
+      '<label>Veri <textarea id="dataStudioInput" maxlength="90000" rows="9" spellcheck="false" placeholder="Tarih,Satış\nOcak,120\nŞubat,180"></textarea></label>'+
+      '<div class="data-studio-controls">'+
+        '<label>Grafik türü <select id="dataStudioType"><option value="bar">Sütun</option><option value="line">Çizgi</option><option value="pie">Pasta</option></select></label>'+
+        '<label>Etiket sütunu <select id="dataStudioLabel"></select></label>'+
+        '<label>Değer sütunu <select id="dataStudioValue"></select></label>'+
+      '</div>'+
+      '<input id="dataStudioItemId" type="hidden">'+
+      '<div class="workspace-item-actions">'+
+        '<button type="button" id="dataStudioRender">Grafik oluştur</button>'+
+        '<button type="button" id="dataStudioSave">Grafiği kaydet</button>'+
+      '</div>'+
+      '<p id="dataStudioStatus" class="data-studio-note" role="status">Örnek veri yükleniyor…</p>'+
+      '<div id="dataStudioPreview" class="data-studio-preview" aria-live="polite"></div>';
+    $("workspaceForm").after(studio);
+    const dataInput=$("dataStudioInput"), fileInput=$("dataStudioFile");
+    const titleInput=$("dataStudioTitle"), typeSelect=$("dataStudioType");
+    const labelSelect=$("dataStudioLabel"), valueSelect=$("dataStudioValue");
+    const getDataStudio=async()=>window.albiduDataStudio || (window.albiduDataStudio=await import("./assets/data-studio.mjs"));
+    const draw=async()=>{
+      try{
+        const api=await getDataStudio();
+        const parsed=api.parseDataset(dataInput.value);
+        const previousLabel=labelSelect.value, previousValue=valueSelect.value;
+        labelSelect.replaceChildren(); valueSelect.replaceChildren();
+        for(const column of parsed.columns){
+          const optionA=document.createElement("option"); optionA.value=column; optionA.textContent=column; labelSelect.append(optionA);
+          const optionB=document.createElement("option"); optionB.value=column; optionB.textContent=column; valueSelect.append(optionB);
+        }
+        if(parsed.columns.includes(previousLabel)) labelSelect.value=previousLabel;
+        const numericColumn=parsed.columns.find(column=>parsed.rows.some(row=>String(row[column]??"").trim()!=="" && Number.isFinite(Number(String(row[column]).replace(/,/g,"")))));
+        if(parsed.columns.includes(previousValue)) valueSelect.value=previousValue;
+        else if(numericColumn) valueSelect.value=numericColumn;
+        if(labelSelect.value===valueSelect.value && parsed.columns.length>1) labelSelect.value=parsed.columns.find(column=>column!==valueSelect.value)||parsed.columns[0];
+        $("dataStudioPreview").innerHTML=api.buildSvgChart(parsed.rows,{
+          type:typeSelect.value,labelKey:labelSelect.value,valueKey:valueSelect.value,
+          title:titleInput.value.trim()||"Veri grafiği"
+        });
+        $("dataStudioStatus").textContent=parsed.rows.length+" satır · "+parsed.columns.length+" sütun · ilk 100 kayıt grafikte gösterilir.";
+        return parsed;
+      }catch(error){
+        $("dataStudioPreview").textContent="";
+        $("dataStudioStatus").textContent=error.message;
+        throw error;
+      }
+    };
+    dataInput.value="Ay,Satış\nOcak,120\nŞubat,180\nMart,150\nNisan,240";
+    $("dataStudioRender").addEventListener("click",()=>{draw().catch(()=>{});});
+    fileInput.addEventListener("change",async()=>{
+      const file=fileInput.files?.[0]; if(!file)return;
+      if(file.size>90000){$("dataStudioStatus").textContent="Dosya 90 KB sınırını aşıyor.";return;}
+      try{dataInput.value=await file.text();await draw();}
+      catch(error){$("dataStudioStatus").textContent=error.message;}
+    });
+    $("dataStudioSave").addEventListener("click",async()=>{
+      try{
+        await draw();
+        const chart={format:"albidu-chart-v1",raw:dataInput.value,type:typeSelect.value,labelKey:labelSelect.value,valueKey:valueSelect.value,title:titleInput.value.trim()||"Veri grafiği"};
+        const data=readWorkspaceData();
+        const id=$("dataStudioItemId").value||crypto.randomUUID();
+        const record={id,title:chart.title,body:JSON.stringify(chart),updatedAt:new Date().toISOString()};
+        const existingIndex=data.visualizations.findIndex(item=>item.id===id);
+        if(existingIndex>=0)data.visualizations[existingIndex]=record;else data.visualizations.unshift(record);
+        if(writeWorkspaceData(data,{type:"save",item:{...record,kind:"visualizations"}})){
+          renderWorkspaceSection("Data Studio");
+          setStatus("Grafik hesabınıza buluta kaydedildi.");
+        }
+      }catch(error){$("dataStudioStatus").textContent=error.message;}
+    });
+    for(const selector of [typeSelect,labelSelect,valueSelect]) selector.addEventListener("change",()=>{draw().catch(()=>{});});
+    draw().catch(()=>{});
+  }
   if(section==="AI Studio"){
     $("workspaceBody").maxLength=3000;
     const note=document.createElement("p");
@@ -3647,12 +3731,27 @@ function renderWorkspaceSection(section) {
     const item=document.createElement("article");
     item.className="workspace-item";
     const title=document.createElement("strong"); title.textContent=entry.title;
-    const body=document.createElement("p"); body.textContent=section==="Code" && String(entry.body||"").includes('"format": "albidu-web-project-v1"') ? "HTML/CSS/JavaScript web projesi · Düzenle ile çalışma alanına yükle." : section==="AI Studio" ? "Özel AI asistan profili · Etkinleştir ile sohbetlerinde kullan." : (entry.body || t("İçerik yok."));
+    const body=document.createElement("p"); body.textContent=section==="Code" && String(entry.body||"").includes('"format": "albidu-web-project-v1"') ? "HTML/CSS/JavaScript web projesi · Düzenle ile çalışma alanına yükle." : section==="AI Studio" ? "Özel AI asistan profili · Etkinleştir ile sohbetlerinde kullan." : section==="Data Studio" ? "Kaydedilmiş veri grafiği · Düzenle ile grafiği yeniden aç." : (entry.body || t("İçerik yok."));
     const actions=document.createElement("div"); actions.className="workspace-item-actions";
     const edit=document.createElement("button"); edit.type="button"; edit.textContent=t("Düzenle");
     edit.addEventListener("click",()=>{
       $("workspaceName").value=entry.title;
       $("workspaceBody").value=entry.body||"";
+      if(section==="Data Studio" && entry.body){
+        try{
+          const saved=JSON.parse(entry.body);
+          if(saved?.format==="albidu-chart-v1"){
+            $("dataStudioItemId").value=entry.id||"";
+            $("dataStudioTitle").value=String(saved.title||entry.title||"");
+            $("dataStudioInput").value=String(saved.raw||"");
+            $("dataStudioType").value=String(saved.type||"bar");
+            $("dataStudioRender").click();
+            $("dataStudioLabel").value=String(saved.labelKey||"");
+            $("dataStudioValue").value=String(saved.valueKey||"");
+            $("dataStudioRender").click();
+          }
+        }catch{}
+      }
       if(section==="Code" && entry.body){
         try{
           const saved=JSON.parse(entry.body);
