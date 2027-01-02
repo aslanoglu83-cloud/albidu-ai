@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {buildAgentToolset,runAgentToolLoop} from "../src/agent-tools.mjs";
+import {buildAgentToolset,filterAgentToolset,runAgentToolLoop} from "../src/agent-tools.mjs";
 const connections=[
  {id:"gh-1",provider_id:"github",status:"connected",granted_permissions:["repo.read.public"]},
  {id:"google-1",provider_id:"google-workspace",status:"connected",granted_permissions:["gmail.read","profile.read"]},
@@ -14,6 +14,13 @@ assert.ok(toolset.tools.some(t=>t.function.name==="albidu_pubmed_search_literatu
 assert.ok(toolset.tools.some(t=>t.function.name==="albidu_workspace_list_workspace_items"));
 assert.ok(toolset.tools.some(t=>t.function.name==="albidu_workspace_get_workspace_item"));
 assert.equal(toolset.toolMap.albidu_workspace_get_workspace_item.connectionId,null);
+const codeOnly=filterAgentToolset(toolset,["workspace","github"]);
+assert.ok(codeOnly.tools.some(t=>t.function.name==="albidu_workspace_get_workspace_item"));
+assert.ok(codeOnly.tools.some(t=>t.function.name==="albidu_github_get_repository"));
+assert.ok(!codeOnly.tools.some(t=>t.function.name.includes("google_workspace")));
+assert.ok(!codeOnly.tools.some(t=>t.function.name.includes("slack")));
+assert.ok(!codeOnly.tools.some(t=>t.function.name.includes("pubmed")));
+
 assert.ok(!toolset.tools.some(t=>t.function.name==="albidu_google_workspace_list_drive_files"));
 assert.equal(toolset.toolMap.albidu_github_get_repository.connectionId,"gh-1");
 assert.equal(buildAgentToolset({enabledProviders:["github"],connections:[]}).tools.length,0);
