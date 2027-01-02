@@ -39,6 +39,14 @@ namespace_id = "2027010101"
 limit = 30
 period = 60
 
+[[ratelimits]]
+name = "CHAT_RATE_LIMITER"
+namespace_id = "2027010201"
+
+[ratelimits.simple]
+limit = 60
+period = 60
+
 [observability]
 enabled = true
 
