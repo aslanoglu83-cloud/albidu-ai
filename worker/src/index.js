@@ -9,6 +9,7 @@ import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-
 import { listWorkspaceItems, listWorkspaceItemSummaries, getWorkspaceItem, saveWorkspaceItem, deleteWorkspaceItem } from "./workspace-store.mjs";
 import { publishSite, unpublishSite, listPublishedSites, getPublishedSiteBySlug, listPublishedSiteVersions, restorePublishedSiteVersion } from "./published-sites.mjs";
 import { buildAgentToolset, filterAgentToolset, runAgentToolLoop } from "./agent-tools.mjs";
+import { ingestRagDocument, searchRagKnowledge, saveRagFeedback } from "./rag-service.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
@@ -977,6 +978,36 @@ export default {
           console.error("WORKSPACE_API_ERROR", workspaceAction, safeText(error?.message || "unknown", 160));
           const status = error instanceof TypeError || error instanceof RangeError ? 400 : 500;
           return json({ error: status === 400 ? error.message : "Çalışma alanı işlemi tamamlanamadı." }, status);
+        }
+      }
+
+      const ragAction = safeText(body.action,60);
+      if (ragAction.startsWith("rag.")) {
+        if (env.RAG_ENABLED !== "true") return json({error:"Bilgi tabanı henüz etkinleştirilmedi.",code:"RAG_NOT_ENABLED"},503);
+        if (!isAdmin) {
+          const limiter=env.CHAT_RATE_LIMITER;
+          if(!limiter||typeof limiter.limit!=="function")return json({error:"Bilgi tabanı hız sınırı yapılandırılmamış.",code:"RAG_RATE_LIMIT_UNAVAILABLE"},503);
+          const limited=await limiter.limit({key:"rag:"+authenticatedUser.id});
+          if(!limited?.success)return json({error:"Bilgi tabanı istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.",code:"RAG_RATE_LIMITED"},429);
+        }
+        try {
+          if(ragAction==="rag.ingest"){
+            const result=await ingestRagDocument(env,{userId:authenticatedUser.id,source:body.source,text:body.text});
+            return json({success:true,...result});
+          }
+          if(ragAction==="rag.search"){
+            const result=await searchRagKnowledge(env,{userId:authenticatedUser.id,query:body.query,limit:body.limit,rerank:body.rerank!==false});
+            return json({success:true,...result});
+          }
+          if(ragAction==="rag.feedback"){
+            const result=await saveRagFeedback(env.DB,{userId:authenticatedUser.id,answerId:body.answerId,type:body.type,correction:body.correction});
+            return json({success:true,...result});
+          }
+          return json({error:"Bilinmeyen bilgi tabanı işlemi."},400);
+        } catch(error) {
+          console.error("RAG_API_ERROR",ragAction,safeText(error?.message||"unknown",160));
+          const status=error instanceof TypeError||error instanceof RangeError?400:/not configured|unavailable/i.test(String(error?.message||""))?503:500;
+          return json({error:status===400?error.message:status===503?"Bilgi tabanı hizmeti henüz yapılandırılmadı.":"Bilgi tabanı işlemi tamamlanamadı.",code:"RAG_OPERATION_FAILED"},status);
         }
       }
 

@@ -18,6 +18,7 @@ assert.equal(missingChecks.get("custom_model_training").status,"not_implemented"
 assert.equal(missingChecks.get("native_app_build").status,"not_implemented");
 assert.match(missingChecks.get("admin_rights").detail,/ham fotoğraf dosya boyutu sınırı uygulanmaz/);
 assert.equal(missingChecks.get("ai").status,"needs_configuration");
+assert.equal(missingChecks.get("rag").status,"needs_configuration");
 assert.equal(missingChecks.get("payments").status,"needs_configuration");
 assert.equal(missingChecks.get("google").status,"needs_configuration");
 assert.match(missingChecks.get("google").detail,/GOOGLE_CLIENT_ID/);
@@ -64,6 +65,8 @@ assert.equal(statusMap(authWithoutServiceRole.checks).get("auth").status,"ready"
 for(const id of ["admin_rights","code_studio","ai_studio","data_studio","web_publishing","pwa","ai","auth","workspace","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
   assert.equal(checks.get(id).status,"ready",id+" should be ready when its dependencies are configured");
 }
+assert.equal(checks.get("rag").status,"needs_configuration");
+assert.equal(statusMap(buildAdminReadiness({...configuredEnv,RAG_ENABLED:"true",RAG_VECTORIZE:{}},request,"en").checks).get("rag").status,"manual_check");
 assert.equal(checks.get("images").status,"external_limit_unknown");
 assert.equal(checks.get("web_publishing").status,"ready");
 assert.match(checks.get("web_publishing").detail,/public Worker URLs/);
