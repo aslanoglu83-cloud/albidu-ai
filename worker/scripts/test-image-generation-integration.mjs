@@ -138,7 +138,7 @@ try {
   const rateLimited=await call({action:"image.generate",prompt:"A lighthouse on a cliff"});
   assert.equal(rateLimited.status,429);
   assert.equal(rateLimited.body.error.includes("Çok sık"),true);
-  assert.equal(aiCalls,4,"rate limited and quota blocked requests must not call AI");
+  assert.equal(aiCalls,6,"each provider failure gets one bounded retry; rate limited and quota blocked requests must not call AI");
 
   const before=aiCalls;
   const short=await call({action:"image.generate",prompt:"tiny"});
