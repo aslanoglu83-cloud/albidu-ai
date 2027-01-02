@@ -27,7 +27,8 @@ for (const [name, pattern] of [
   ["auth feedback translation is exposed safely", /window\.albiduTranslateMessage = message =>/],
   ["password recovery state titles are preserved", /recoveryTitleReset:/],
   ["register password guidance is localized", /registerPasswordPlaceholder:/],
-  ["dynamic recovery request state is preserved", /"İstek gönderildi":"Request sent"/]
+  ["dynamic recovery request state is preserved", /"İstek gönderildi":"Request sent"/],
+  ["missing SMS provider explains email fallback", /Unable to get SMS provider/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
