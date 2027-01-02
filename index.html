@@ -415,6 +415,11 @@ button{cursor:pointer;color:inherit}
   border:1px solid var(--line);background:#172b4c;
   border-radius:10px;padding:8px 12px
 }
+.agent-tool-permissions{display:grid;gap:9px;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(13,27,53,.55);margin:10px 0 14px}
+.agent-tool-permissions h4{margin:0;font-size:13px}
+.agent-tool-permissions p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.agent-tool-permissions label{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.45}
+.agent-tool-permissions input{margin-top:2px;accent-color:var(--accent)}
 .settings-content{padding:22px;overflow:auto}
 .settings-content h4{margin:0 0 10px}
 .setting-row{
@@ -689,6 +694,14 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <div class="setting-copy"><strong>Asistan talimatları</strong><small>Yanıt tercihlerin</small></div>
         <div class="setting-control"><textarea id="settingInstructions" rows="3" placeholder="Asistan için talimatlar..."></textarea></div>
       </div>
+      <section class="agent-tool-permissions" aria-labelledby="agentToolsHeading">
+        <h4 id="agentToolsHeading">AI ajanı araç izinleri</h4>
+        <p id="agentToolsHelp">Yalnızca salt okunur araçlar açılır. Asistan, seçtiğin bağlı hesaplardan yalnızca isteğinle ilgili bilgileri okuyabilir.</p>
+        <label><input type="checkbox" id="settingAgentGithub"> GitHub depo ve iş akışı bilgilerini oku</label>
+        <label><input type="checkbox" id="settingAgentGoogle"> Google Workspace e-posta, Drive ve takvimini oku</label>
+        <label><input type="checkbox" id="settingAgentSlack"> Slack kanal ve mesajlarını oku</label>
+        <label><input type="checkbox" id="settingAgentPubmed"> PubMed bilimsel literatüründe ara</label>
+      </section>
       <div class="setting-row">
         <div class="setting-copy"><strong>Hakkımda</strong><small>Yanıtları kişiselleştirmek için</small></div>
         <div class="setting-control"><textarea id="settingAbout" rows="3" placeholder="Hakkımda..."></textarea></div>
@@ -2824,6 +2837,11 @@ async function loadUserSettings() {
     $("settingInstructions").value = userSettings.instructions || "";
     $("settingAbout").value = userSettings.about || "";
     $("settingMemory").checked = userSettings.memory !== false;
+    const enabledAgentTools = Array.isArray(userSettings.agentTools) ? userSettings.agentTools : [];
+    $("settingAgentGithub").checked = enabledAgentTools.includes("github");
+    $("settingAgentGoogle").checked = enabledAgentTools.includes("google-workspace");
+    $("settingAgentSlack").checked = enabledAgentTools.includes("slack");
+    $("settingAgentPubmed").checked = enabledAgentTools.includes("pubmed");
 
     document.documentElement.dataset.theme = userSettings.theme || "dark";
     $("accountEmail").textContent = currentUser.email || "—";
@@ -2915,7 +2933,13 @@ async function saveUserSettings() {
     theme:$("settingTheme").value,
     instructions:$("settingInstructions").value,
     about:$("settingAbout").value,
-    memory:$("settingMemory").checked
+    memory:$("settingMemory").checked,
+    agentTools:[
+      $("settingAgentGithub").checked ? "github" : null,
+      $("settingAgentGoogle").checked ? "google-workspace" : null,
+      $("settingAgentSlack").checked ? "slack" : null,
+      $("settingAgentPubmed").checked ? "pubmed" : null
+    ].filter(Boolean)
   };
   userSettings = {...settingsSnapshot};
 
@@ -3539,7 +3563,7 @@ function renderWorkspaceSection(section) {
     "Projeler":{key:"projects",title:t("Projeler"),description:t("Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla."),placeholder:t("Proje açıklaması ve hedefleri…"),button:t("Proje oluştur")},
     "Kitaplığımız":{key:"library",title:t("Kitaplığımız"),description:t("Notlarını, metinlerini ve çalışma materyallerini kaydet."),placeholder:t("Kaydetmek istediğin metin veya not…"),button:t("Kitaplığa kaydet")},
     "Code":{key:"code",title:t("Code"),description:t("HTML, CSS ve JavaScript projeleri oluştur, güvenli önizlemede çalıştır ve dışa aktar."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")},
-    "AI Studio":{key:"assistants",title:t("AI Studio"),description:t("Kendi özel AI asistan profillerini oluştur ve sohbetlerinde kullan."),placeholder:t("Asistanın rolünü, uzmanlık alanını, çalışma biçimini ve sınırlarını yaz…"),button:t("Asistanı kaydet")},
+    "AI Studio":{key:"assistants",title:t("AI Studio"),description:t("Özel asistan profilleri oluştur. Bağlı hesapların salt okunur araçlarını Ayarlar > AI ajanı araç izinleri bölümünden etkinleştir."),placeholder:t("Asistanın rolünü, uzmanlık alanını, çalışma biçimini ve sınırlarını yaz…"),button:t("Asistanı kaydet")},
     "Data Studio":{key:"visualizations",title:t("Data Studio"),description:t("CSV ve JSON verilerinden grafikler oluştur, kaydet ve dışa aktar."),placeholder:t("Grafik verisini CSV veya JSON olarak içe aktar."),button:t("Grafiği kaydet")}
   };
   const panelHeading = panel.querySelector("#panelTitle");
