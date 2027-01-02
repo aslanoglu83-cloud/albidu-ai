@@ -865,7 +865,7 @@ export default {
           if (typeof dataUrl !== "string" || dataUrl.length > 850000) {
             return json({error:"Referans fotoğrafı geçersiz veya çok büyük."},400);
           }
-          const match = /^data:image\\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+          const match = /^data:image[/]jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
           if (!match || match[1].length % 4 !== 0) {
             return json({error:"Referans fotoğrafları güvenli JPEG biçiminde olmalıdır."},400);
           }
