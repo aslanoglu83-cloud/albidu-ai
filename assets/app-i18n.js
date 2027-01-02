@@ -255,9 +255,9 @@
       set("#primeRenewalNotice",d.primeRenewalNotice);
       set("#primeAvailabilityNotice",d.primePaymentsUnavailable);
       set("#primePayButton",window.albiduPrimePaymentsEnabled === true ? d.securePayment : d.paymentsUnavailableButton);
-      const availabilityNotice=$("#primeAvailabilityNotice");
+      const availabilityNotice=$("primeAvailabilityNotice");
       if(availabilityNotice) availabilityNotice.classList.toggle("hidden",window.albiduPrimePaymentsEnabled === true);
-      const payButton=$("#primePayButton");
+      const payButton=$("primePayButton");
       if(payButton) payButton.disabled=window.albiduPrimePaymentsEnabled !== true;
       const planLabels=[d.monthly,d.quarterly,d.semiannual,d.annual];
       prime.querySelectorAll(".prime-plan strong").forEach((node,index)=>{if(planLabels[index])node.textContent=planLabels[index];});
