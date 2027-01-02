@@ -2786,7 +2786,7 @@ async function renderAdminDashboard() {
   const panel = $("workspacePanel");
   panel.classList.remove("hidden");
   panel.classList.add("active", "admin-mode");
-  $("panelToggle").textContent = "Yan paneli gizle";
+  $("panelToggle").textContent = window.albiduAppLanguage === "en" ? "Hide side panel" : "Yan paneli gizle";
   panel.innerHTML = '<h3>Yönetim Paneli</h3><p>Üyeler, sohbetler ve kullanım özeti.</p><button class="secondary" id="adminRefresh">↻ Verileri yenile</button><div id="adminStats" class="admin-grid"></div><section class="admin-section"><h4>Kayıtlı üyeler</h4><div id="adminUsers" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Son konuşmalar</h4><div id="adminConversations" class="admin-list">Yükleniyor…</div></section><section class="admin-section"><h4>Konuşma inceleme</h4><div id="adminConversationDetail" class="admin-detail">İncelemek için bir konuşma seçin. Her görüntüleme denetim kaydına yazılır.</div></section>';
 
   $("adminRefresh").addEventListener("click", renderAdminDashboard);
@@ -2854,7 +2854,7 @@ async function renderAdminDashboard() {
       row.className = "admin-row";
       const info = document.createElement("div");
       const title = document.createElement("strong");
-      title.textContent = conversation.title || "Yeni sohbet";
+      title.textContent = conversation.title || t("Yeni sohbet");
       const meta = document.createElement("small");
       meta.textContent = (conversation.user_email || "Üye") + " · " + formatAdminNumber(conversation.message_count) + " mesaj · " + new Date(conversation.updated_at).toLocaleString("tr-TR");
       info.append(title,meta);
@@ -3150,24 +3150,26 @@ async function renderTaskWorkspace() {
 }
 
 function renderWorkspaceSection(section) {
+  window.albiduActiveWorkspaceSection = section;
+  const t = key => window.albiduI18nText ? window.albiduI18nText(key) : key;
   const panel = $("workspacePanel");
   panel.classList.remove("admin-mode");
   const config = {
-    "Projeler":{key:"projects",title:"Projeler",description:"Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla.",placeholder:"Proje açıklaması ve hedefleri…",button:"Proje oluştur"},
-    "Kitaplığımız":{key:"library",title:"Kitaplığımız",description:"Notlarını, metinlerini ve çalışma materyallerini kaydet.",placeholder:"Kaydetmek istediğin metin veya not…",button:"Kitaplığa kaydet"},
-    "Code":{key:"code",title:"Code",description:"Kod parçacıklarını oluştur, düzenle, kopyala ve sakla. Yapay zekâ destekli kod geliştirme için aktif Prime aboneliği gerekir.",placeholder:"Kodunu buraya yaz…",button:"Kod parçasını kaydet"}
+    "Projeler":{key:"projects",title:t("Projeler"),description:t("Projelerini oluştur, açıklamalarını düzenle ve bu tarayıcıda sakla."),placeholder:t("Proje açıklaması ve hedefleri…"),button:t("Proje oluştur")},
+    "Kitaplığımız":{key:"library",title:t("Kitaplığımız"),description:t("Notlarını, metinlerini ve çalışma materyallerini kaydet."),placeholder:t("Kaydetmek istediğin metin veya not…"),button:t("Kitaplığa kaydet")},
+    "Code":{key:"code",title:t("Code"),description:t("Kod parçacıklarını oluştur, düzenle, kopyala ve sakla. Yapay zekâ destekli kod geliştirme için aktif Prime aboneliği gerekir."),placeholder:t("Kodunu buraya yaz…"),button:t("Kod parçasını kaydet")}
   };
   const panelHeading = panel.querySelector("#panelTitle");
-  if (panelHeading) panelHeading.textContent = section;
+  if (panelHeading) panelHeading.textContent = t(section);
   panel.classList.remove("hidden");
   panel.classList.add("active");
   $("panelToggle").textContent = "Yan paneli gizle";
   if (!config[section]) {
     const descriptions = {
-      "Keşfet":"AlBiDu AI için hazır kullanım örnekleri.",
-      "Eklentiler":"Harici eklenti bağlantıları henüz yapılandırılmadı. Çalışmayan bağlantı varmış gibi gösterilmiyor.",
-      "Sabitlenmiş":"Sabitlenen içerikler için sohbet sabitleme özelliği henüz etkin değil.",
-      "Sohbetler ve görevler":"Sohbet geçmişin sol menüde listelenir. Görev otomasyonu henüz etkin değil."
+      "Keşfet":t("AlBiDu AI için hazır kullanım örnekleri."),
+      "Eklentiler":t("Harici eklenti bağlantıları henüz yapılandırılmadı. Çalışmayan bağlantı varmış gibi gösterilmiyor."),
+      "Sabitlenmiş":t("Sabitlenen içerikler için sohbet sabitleme özelliği henüz etkin değil."),
+      "Sohbetler ve görevler":t("Sohbetler ve görevler")
     };
     if (section === "Sohbetler ve görevler") {
       renderTaskWorkspace();
@@ -3186,15 +3188,15 @@ function renderWorkspaceSection(section) {
       const items = section === "Sabitlenmiş"
         ? conversations.filter(item => pinnedIds.includes(item.id))
         : conversations;
-      panel.innerHTML = '<h3>' + workspaceEscape(section) + '</h3><p>' +
+      panel.innerHTML = '<h3>' + workspaceEscape(t(section)) + '</h3><p>' +
         (section === "Sabitlenmiş"
-          ? "Daha sonra hızlıca ulaşmak istediğin sohbetler."
-          : "Hesabına kaydedilmiş sohbet geçmişin.") +
+          ? t("Daha sonra hızlıca ulaşmak istediğin sohbetler.")
+          : (window.albiduAppLanguage === "en" ? "Your saved chat history." : "Hesabına kaydedilmiş sohbet geçmişin.")) +
         '</p><div class="workspace-items" id="conversationWorkspaceItems"></div>';
       const list = $("conversationWorkspaceItems");
       if (!items.length) {
         list.innerHTML = '<div class="workspace-empty">' +
-          (section === "Sabitlenmiş" ? "Henüz sabitlenmiş sohbet yok." : "Henüz kayıtlı sohbet yok.") +
+          (section === "Sabitlenmiş" ? t("Henüz sabitlenmiş sohbet yok.") : t("Henüz kayıtlı sohbet yok.")) +
           '</div>';
       }
       items.forEach(conversation => {
@@ -3206,17 +3208,17 @@ function renderWorkspaceSection(section) {
         const lastMessage = Array.isArray(conversation.messages)
           ? [...conversation.messages].reverse().find(message => message.role === "user" || message.role === "assistant")
           : null;
-        preview.textContent = String(lastMessage?.content || "Sohbeti aç").slice(0, 220);
+        preview.textContent = String(lastMessage?.content || t("Sohbeti aç")).slice(0, 220);
         const actions = document.createElement("div");
         actions.className = "workspace-item-actions";
         const open = document.createElement("button");
         open.type = "button";
-        open.textContent = "Sohbeti aç";
+        open.textContent = t("Sohbeti aç");
         open.addEventListener("click", () => openConversation(conversation.id));
         const pin = document.createElement("button");
         pin.type = "button";
         const isPinned = pinnedIds.includes(conversation.id);
-        pin.textContent = isPinned ? "Sabitlemeyi kaldır" : "Sabitle";
+        pin.textContent = isPinned ? t("Sabitlemeyi kaldır") : t("Sabitle");
         pin.addEventListener("click", () => {
           const next = readPinned();
           const index = next.indexOf(conversation.id);
@@ -3225,7 +3227,7 @@ function renderWorkspaceSection(section) {
           try {
             savePinned(next);
             renderWorkspaceSection(section);
-            setStatus(index >= 0 ? "Sohbet sabitlemesi kaldırıldı." : "Sohbet sabitlendi.");
+            setStatus(index >= 0 ? t("Sohbet sabitlemesi kaldırıldı.") : t("Sohbet sabitlendi."));
           } catch (error) {
             setStatus("Sohbet sabitlenemedi: " + error.message);
           }
@@ -3244,19 +3246,19 @@ function renderWorkspaceSection(section) {
       return;
     }
     const panelDescription = $("panelDescription");
-    if (panelDescription) panelDescription.textContent = descriptions[section] || "Çalışma alanı";
+    if (panelDescription) panelDescription.textContent = descriptions[section] || t("Çalışma alanı");
     if (section === "Keşfet") {
-      panel.innerHTML = '<h3>Keşfet</h3><p>AlBiDu AI ile deneyebileceğin örnek komutlar:</p><div class="workspace-items">'+[
-        ["Araştırma","Bir konuyu güncel kaynaklarla araştır ve kaynakları karşılaştır."],
-        ["Dosya analizi","Bir PDF veya Word belgesi yükle, özetle ve önemli maddeleri çıkar."],
-        ["İş planı","Bir hedef için adımlar, takvim ve başarı ölçütleri oluştur."],
-        ["Kod yardımı","Kodumu incele, hataları bul ve düzeltilmiş sürümü açıkla."]
-      ].map(x=>'<div class="workspace-item"><strong>'+workspaceEscape(x[0])+'</strong><p>'+workspaceEscape(x[1])+'</p><div class="workspace-item-actions"><button type="button" data-use-prompt="'+workspaceEscape(x[1])+'">Sohbette kullan</button></div></div>').join("")+'</div>';
+      panel.innerHTML = '<h3>'+t("Keşfet")+'</h3><p>'+t("AlBiDu AI ile deneyebileceğin örnek komutlar:")+'</p><div class="workspace-items">'+[
+        [t("Araştırma"),t("Bir konuyu güncel kaynaklarla araştır ve kaynakları karşılaştır.")],
+        [t("Dosya analizi"),t("Bir PDF veya Word belgesi yükle, özetle ve önemli maddeleri çıkar.")],
+        [t("İş planı"),t("Bir hedef için adımlar, takvim ve başarı ölçütleri oluştur.")],
+        [t("Kod yardımı"),t("Kodumu incele, hataları bul ve düzeltilmiş sürümü açıkla.")]
+      ].map(x=>'<div class="workspace-item"><strong>'+workspaceEscape(x[0])+'</strong><p>'+workspaceEscape(x[1])+'</p><div class="workspace-item-actions"><button type="button" data-use-prompt="'+workspaceEscape(x[1])+'">'+t("Sohbette kullan")+'</button></div></div>').join("")+'</div>';
       panel.querySelectorAll("[data-use-prompt]").forEach(btn=>btn.addEventListener("click",()=>{$("prompt").value=btn.dataset.usePrompt;$("prompt").focus();}));
     } else {
-      panel.innerHTML = '<h3>'+workspaceEscape(section)+'</h3><p>'+workspaceEscape(descriptions[section] || "Bu bölüm henüz kullanıma açılmadı.")+'</p>';
+      panel.innerHTML = '<h3>'+workspaceEscape(t(section))+'</h3><p>'+workspaceEscape(descriptions[section] || (window.albiduAppLanguage === "en" ? "This section is not available yet." : "Bu bölüm henüz kullanıma açılmadı."))+'</p>';
       if(section==="Eklentiler"){
-        panel.innerHTML += '<div class="workspace-empty">Şu anda bu hesapta etkin bir eklenti sağlayıcısı bağlantısı bulunmuyor. Harici hesap izni veya servis bağlantısı olmadan eklenti çalıştırılamaz.</div>';
+        panel.innerHTML += '<div class="workspace-empty">'+t("Şu anda bu hesapta etkin bir eklenti sağlayıcısı bağlantısı bulunmuyor. Harici hesap izni veya servis bağlantısı olmadan eklenti çalıştırılamaz.")+'</div>';
       }
     }
     return;
@@ -3265,30 +3267,30 @@ function renderWorkspaceSection(section) {
   const data=readWorkspaceData();
   const entries=data[cfg.key];
   panel.innerHTML = '<h3>'+workspaceEscape(cfg.title)+'</h3><p>'+workspaceEscape(cfg.description)+'</p>'+
-    '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="Başlık / ad" aria-label="Başlık"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="İçerik"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
+    '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="'+t("Başlık / ad")+'" aria-label="'+t("Başlık")+'"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="'+t("İçerik")+'"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
     '<div class="workspace-items" id="workspaceItems"></div>'+
-    '<p style="font-size:11px;color:var(--muted);margin-top:14px">Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.</p>';
+    '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.")+'</p>';
   if (section === "Code") {
     const primePanel = document.createElement("section");
     primePanel.className = "workspace-item";
     const primeTitle = document.createElement("strong");
-    primeTitle.textContent = hasPrimeEntitlementInSession() ? "AlBiDu Code · Prime etkin" : "AlBiDu Code · Prime gerekli";
+    primeTitle.textContent = hasPrimeEntitlementInSession() ? t("AlBiDu Code · Prime etkin") : t("AlBiDu Code · Prime gerekli");
     const primeDescription = document.createElement("p");
     primeDescription.textContent = hasPrimeEntitlementInSession()
-      ? "Kod üretme, açıklama ve hata ayıklama isteklerini güvenli Code çalışma akışına gönderebilirsin."
-      : "Yapay zekâ destekli kod üretme ve inceleme Prime özelliğidir. Abonelik/ödeme bağlantısı henüz etkinleştirilmedi; bu ekrandan ücret alınmaz.";
+      ? t("Kod üretme, açıklama ve hata ayıklama isteklerini güvenli Code çalışma akışına gönderebilirsin.")
+      : t("Yapay zekâ destekli kod üretme ve inceleme Prime özelliğidir. Abonelik/ödeme bağlantısı henüz etkinleştirilmedi; bu ekrandan ücret alınmaz.");
     const primeButton = document.createElement("button");
     primeButton.type = "button";
-    primeButton.textContent = hasPrimeEntitlementInSession() ? "Prime ile AI kod yardımı" : "Prime planını görüntüle";
+    primeButton.textContent = hasPrimeEntitlementInSession() ? t("Prime ile AI kod yardımı") : t("Prime planını görüntüle");
     primeButton.addEventListener("click", () => {
       if (!hasPrimeEntitlementInSession()) {
-        setStatus("Prime aboneliği henüz satın alınabilir durumda değil. Ödeme altyapısı doğrulanmadan ücret alınmayacak.");
+        setStatus(t("Prime aboneliği henüz satın alınabilir durumda değil. Ödeme altyapısı doğrulanmadan ücret alınmayacak."));
         return;
       }
       const title = $("workspaceName").value.trim();
       const code = $("workspaceBody").value.trim();
       if (!code && !title) {
-        setStatus("Önce kodunu veya yapmak istediğin işi yaz.");
+        setStatus(t("Önce kodunu veya yapmak istediğin işi yaz."));
         $("workspaceBody").focus();
         return;
       }
@@ -3298,7 +3300,7 @@ function renderWorkspaceSection(section) {
         code ? "Kod / gereksinim:\\n" + code : ""
       ].filter(Boolean).join("\\n\\n");
       window.albiduPendingCodeTask = true;
-      setStatus("Prime Code isteği hazırlanıyor…");
+      setStatus(t("Prime Code isteği hazırlanıyor…"));
       sendMessage();
     });
     const primeActions = document.createElement("div");
@@ -3308,19 +3310,19 @@ function renderWorkspaceSection(section) {
     $("workspaceForm").after(primePanel);
   }
   const list=$("workspaceItems");
-  if(!entries.length) list.innerHTML='<div class="workspace-empty">Henüz kayıt yok. Yukarıdaki alanı kullanarak ilk kaydını oluştur.</div>';
+  if(!entries.length) list.innerHTML='<div class="workspace-empty">'+t("Henüz kayıt yok. Yukarıdaki alanı kullanarak ilk kaydını oluştur.")+'</div>';
   entries.forEach((entry,index)=>{
     const item=document.createElement("article");
     item.className="workspace-item";
     const title=document.createElement("strong"); title.textContent=entry.title;
-    const body=document.createElement("p"); body.textContent=entry.body || "İçerik yok.";
+    const body=document.createElement("p"); body.textContent=entry.body || t("İçerik yok.");
     const actions=document.createElement("div"); actions.className="workspace-item-actions";
-    const edit=document.createElement("button"); edit.type="button"; edit.textContent="Düzenle";
-    edit.addEventListener("click",()=>{$("workspaceName").value=entry.title;$("workspaceBody").value=entry.body||"";$("workspaceForm").dataset.editIndex=String(index);$("workspaceForm").querySelector("button").textContent="Değişiklikleri kaydet";$("workspaceName").focus();});
-    const remove=document.createElement("button"); remove.type="button"; remove.textContent="Sil";
-    remove.addEventListener("click",()=>{if(!confirm("Bu kayıt silinsin mi?"))return;const fresh=readWorkspaceData();fresh[cfg.key].splice(index,1);if(writeWorkspaceData(fresh))renderWorkspaceSection(section);});
-    const copy=document.createElement("button"); copy.type="button"; copy.textContent="Kopyala";
-    copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(entry.body||entry.title);setStatus("İçerik panoya kopyalandı.");}catch{setStatus("Panoya kopyalama desteklenmiyor.");}});
+    const edit=document.createElement("button"); edit.type="button"; edit.textContent=t("Düzenle");
+    edit.addEventListener("click",()=>{$("workspaceName").value=entry.title;$("workspaceBody").value=entry.body||"";$("workspaceForm").dataset.editIndex=String(index);$("workspaceForm").querySelector("button").textContent=t("Değişiklikleri kaydet");$("workspaceName").focus();});
+    const remove=document.createElement("button"); remove.type="button"; remove.textContent=t("Sil");
+    remove.addEventListener("click",()=>{if(!confirm(t("Bu kayıt silinsin mi?")))return;const fresh=readWorkspaceData();fresh[cfg.key].splice(index,1);if(writeWorkspaceData(fresh))renderWorkspaceSection(section);});
+    const copy=document.createElement("button"); copy.type="button"; copy.textContent=t("Kopyala");
+    copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(entry.body||entry.title);setStatus(t("İçerik panoya kopyalandı."));}catch{setStatus(t("Panoya kopyalama desteklenmiyor."));}});
     actions.append(edit,copy,remove);item.append(title,body,actions);list.appendChild(item);
   });
   $("workspaceForm").addEventListener("submit",event=>{
@@ -3332,9 +3334,11 @@ function renderWorkspaceSection(section) {
     const record={title,body,updatedAt:new Date().toISOString()};
     if(editIndex!==undefined) fresh[cfg.key][Number(editIndex)]=record;
     else fresh[cfg.key].unshift(record);
-    if(writeWorkspaceData(fresh)){renderWorkspaceSection(section);setStatus(cfg.title+" kaydedildi.");}
+    if(writeWorkspaceData(fresh)){renderWorkspaceSection(section);setStatus(cfg.title+(window.albiduAppLanguage === "en" ? " saved." : " kaydedildi."));}
   });
 }
+
+window.albiduRenderWorkspaceSection = renderWorkspaceSection;
 
 /* ARAYÜZ OLAYLARI */
 $("loginTab").addEventListener("click", () => setAuthMode("login"));
