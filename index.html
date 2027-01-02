@@ -260,6 +260,10 @@ button{cursor:pointer;color:inherit}
   border-radius:14px;background:#10213e;border:1px solid #233c60
 }
 .message.user .bubble{background:#29275c;border-color:#514b9b}
+.rag-feedback{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px;padding-top:9px;border-top:1px solid #294263;font-size:12px;color:var(--muted)}
+.rag-feedback button{border:1px solid #365174;background:#142947;border-radius:8px;padding:5px 9px;font-size:12px}
+.rag-feedback button:disabled{opacity:.55;cursor:default}
+.rag-feedback textarea{flex:1 1 100%;min-height:54px;max-width:100%;border:1px solid #365174;border-radius:8px;background:#091a32;color:var(--text);padding:8px;font-size:12px}
 .composer-wrap{
   position:relative;padding:12px 18px 18px;
   background:linear-gradient(transparent,#071329 25%)
@@ -1392,6 +1396,49 @@ function exportCvPdf(data) {
   win.document.write(html);
   win.document.close();
   win.onload = function() { win.focus(); setTimeout(function() { win.print(); }, 400); };
+}
+
+function addRagFeedbackActions(bubble, answer) {
+  if (!bubble || !currentUser || !/\[KB\s+\d+\]/i.test(String(answer||"")) || bubble.querySelector(".rag-feedback")) return;
+  const panel=document.createElement("div");
+  panel.className="rag-feedback";
+  const answerId=crypto.randomUUID();
+  const status=document.createElement("span");
+  status.setAttribute("role","status");
+  status.textContent="Bu kaynaklı yanıtı değerlendirin:";
+  const helpful=document.createElement("button");
+  helpful.type="button";helpful.textContent="👍 Faydalı";
+  const unhelpful=document.createElement("button");
+  unhelpful.type="button";unhelpful.textContent="👎 Faydalı değil";
+  const correctionToggle=document.createElement("button");
+  correctionToggle.type="button";correctionToggle.textContent="Düzeltme gönder";
+  const correction=document.createElement("textarea");
+  correction.maxLength=2000;correction.rows=2;correction.hidden=true;
+  correction.placeholder="Hatalı veya eksik bulduğunuz kısmı açıklayın…";
+  const sendCorrection=document.createElement("button");
+  sendCorrection.type="button";sendCorrection.textContent="Düzeltmeyi kaydet";sendCorrection.hidden=true;
+  const submit=async(type,value=null)=>{
+    for(const control of [helpful,unhelpful,correctionToggle,sendCorrection])control.disabled=true;
+    status.textContent="Geri bildiriminiz kaydediliyor…";
+    try{
+      await callWorkspaceApi("rag.feedback",{answerId,type,correction:value});
+      status.textContent=type==="helpful"?"Teşekkürler. Yanıt faydalı olarak kaydedildi.":type==="unhelpful"?"Teşekkürler. Yanıt iyileştirme için işaretlendi.":"Düzeltmeniz kalite incelemesi için kaydedildi.";
+      correction.disabled=true;sendCorrection.hidden=true;
+    }catch(error){
+      status.textContent="Geri bildirim kaydedilemedi: "+String(error?.message||error);
+      for(const control of [helpful,unhelpful,correctionToggle,sendCorrection])control.disabled=false;
+    }
+  };
+  helpful.addEventListener("click",()=>submit("helpful"));
+  unhelpful.addEventListener("click",()=>submit("unhelpful"));
+  correctionToggle.addEventListener("click",()=>{correction.hidden=false;sendCorrection.hidden=false;correctionToggle.hidden=true;correction.focus();});
+  sendCorrection.addEventListener("click",()=>{
+    const value=correction.value.trim();
+    if(!value){status.textContent="Lütfen düzeltme açıklamasını yazın.";return;}
+    submit("correction",value);
+  });
+  panel.append(status,helpful,unhelpful,correctionToggle,correction,sendCorrection);
+  bubble.appendChild(panel);
 }
 
 function appendMessage(role, content) {
@@ -2780,6 +2827,7 @@ async function sendMessage() {
     const lastMessage = currentMessages[currentMessages.length - 1];
     if (lastMessage?.role === "assistant") lastMessage.content = answer;
     addAssistantExportAction(answerBubble, answer);
+    addRagFeedbackActions(answerBubble, answer);
     pendingAttachments = [];
     pendingImageAttachments = [];
     renderAttachments();
