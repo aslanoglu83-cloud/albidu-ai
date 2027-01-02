@@ -45,5 +45,9 @@ for (const [name, pattern] of [
   const target = name === "task workspace rerender is race guarded" || name === "admin refresh invalidates stale task render" ? html : source;
   assert.match(target, pattern, name + " must be present");
 }
+const adminStart = html.indexOf("async function renderAdminDashboard()");
+const taskStart = html.indexOf("let taskWorkspaceRenderGeneration", adminStart);
+assert.ok(adminStart >= 0 && taskStart > adminStart, "Admin dashboard source block must be present");
+assert.doesNotMatch(html.slice(adminStart, taskStart), /\bt\(/, "Admin dashboard must not call the workspace-local translation helper");
 assert.doesNotMatch(source, /https?:\/\//, "Localization must not call an external translation service");
 console.log("Core Turkish/English localization contract checks passed.");
