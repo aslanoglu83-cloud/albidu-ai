@@ -34,6 +34,7 @@ jobs:
           node worker/scripts/test-rag-chat.mjs
           node worker/scripts/test-rag-document-management.mjs
           node worker/scripts/test-rag-eval-dataset.mjs
+          node worker/scripts/test-rag-shared-schema.mjs
 
       - name: Verify Cloudflare audit credential
         env:
