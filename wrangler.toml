@@ -7,6 +7,8 @@ preview_urls = false
 keep_vars = true
 
 [vars]
+RAG_ENABLED = "false"
+RAG_CHAT_ENABLED = "false"
 ADMIN_EMAIL = "aslanoglu83@gmail.com"
 SUPABASE_URL = "https://hkblgqjvrhiwhaszdgkl.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_9nEY6noLY6dijPBujxu8Ag_DcjlL3QN"

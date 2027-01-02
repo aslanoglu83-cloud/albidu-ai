@@ -1,6 +1,6 @@
 # AlBiDu AI RAG setup and release gates
 
-This runbook describes the tenant-scoped RAG service and staged release process. The document-management UI currently supports pasted text and UTF-8 TXT/Markdown/CSV/JSON files up to 100 KB; PDF/DOCX extraction and chat answer integration remain separate release stages. This does not enable production RAG by itself.
+This runbook describes the tenant-scoped RAG service and staged release process. The document-management UI currently supports pasted text and UTF-8 TXT/Markdown/CSV/JSON files up to 100 KB. Explicit private-document questions can be grounded in retrieved passages when both `RAG_ENABLED=true` and `RAG_CHAT_ENABLED=true`; these flags remain false until staging validation. PDF/DOCX extraction and the full shared-corpus research workflow remain separate release stages. This does not enable production RAG by itself.
 
 ## Architecture
 
