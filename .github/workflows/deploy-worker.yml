@@ -77,6 +77,7 @@ jobs:
           node worker/scripts/test-memory-safety.mjs
           node worker/scripts/test-worker-log-privacy.mjs
           node worker/scripts/test-worker-health.mjs
+          node worker/scripts/test-chat-rate-limit.mjs
           node worker/scripts/test-image-generation-integration.mjs
           node worker/scripts/test-daily-quota.mjs
           node worker/scripts/test-prime-entitlements.mjs
