@@ -10,7 +10,8 @@
       settings:"Ayarlar", collapse:"Kenar çubuğunu gizle", logout:"Çıkış yap", checking:"Oturum kontrol ediliyor…",
       upgrade:"Yükselt", share:"Paylaş", showPanel:"Yan paneli göster", hidePanel:"Yan paneli gizle",
       welcomeTitle:"Merhaba, ben AlBiDu AI.", welcomeBody:"Araştırmak, öğrenmek, yazmak ve fikirlerini geliştirmek için buradayım. Nereden başlayalım?",
-      suggestions:["Bir konuyu anlaşılır şekilde açıkla","Bir iş planı oluşturmama yardım et"],
+      suggestions:["Bir konuyu anlaşılır şekilde açıkla","Bir iş planı oluşturmama yardım et","Güncel bir konuyu araştır","Bir metni düzenle ve geliştir"],
+      upgradeMenu:"Planını yükselt", camera:"Kamera", photos:"Fotoğraflar", files:"Dosyalar", pluginsMenu:"Eklentiler",
       searchPlaceholder:"Sohbetlerde ara…", login:"Giriş yap", register:"Kayıt ol", email:"E-posta", password:"Şifre",
       emailPlaceholder:"ornek@eposta.com", passwordPlaceholder:"Şifreniz", forgot:"Şifremi unuttum",
       authTitle:"AlBiDu AI'ya hoş geldiniz", authBody:"Devam etmek için hesabınıza giriş yapın veya kayıt olun.",
@@ -47,7 +48,8 @@
       settings:"Settings", collapse:"Collapse sidebar", logout:"Log out", checking:"Checking session…",
       upgrade:"Upgrade", share:"Share", showPanel:"Show side panel", hidePanel:"Hide side panel",
       welcomeTitle:"Hello, I'm AlBiDu AI.", welcomeBody:"I'm here to help you research, learn, write and develop ideas. Where shall we start?",
-      suggestions:["Explain a topic clearly","Help me create a business plan"],
+      suggestions:["Explain a topic clearly","Help me create a business plan","Research a current topic","Edit and improve a text"],
+      upgradeMenu:"Upgrade plan", camera:"Camera", photos:"Photos", files:"Files", pluginsMenu:"Plugins",
       searchPlaceholder:"Search chats…", login:"Log in", register:"Sign up", email:"Email", password:"Password",
       emailPlaceholder:"name@example.com", passwordPlaceholder:"Your password", forgot:"Forgot password?",
       authTitle:"Welcome to AlBiDu AI", authBody:"Log in or create an account to continue.",
@@ -134,6 +136,14 @@
     const panel=$("#panelToggle"); if(panel && !panel.dataset.userToggled) panel.textContent=d.showPanel;
     set(".welcome h1",d.welcomeTitle); set(".welcome p",d.welcomeBody);
     document.querySelectorAll(".suggestions button").forEach((button,index)=>{ if(d.suggestions[index]) button.textContent=d.suggestions[index]; });
+    const menuLabels = [
+      ["#plusMenu button[data-action='upgrade']",d.upgradeMenu],
+      ["#plusMenu button[data-action='camera']",d.camera],
+      ["#plusMenu button[data-action='photos']",d.photos],
+      ["#plusMenu button[data-action='files']",d.files],
+      ["#plusMenu button[data-action='plugins']",d.pluginsMenu]
+    ];
+    menuLabels.forEach(([selector,label])=>set(selector,label));
     const search=$("#historySearch"); if(search) search.placeholder=d.searchPlaceholder;
     set(".auth-brand h2",d.authTitle); set(".auth-brand p",d.authBody);
     set("#loginTab",d.login); set("#registerTab",d.register);
