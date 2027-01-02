@@ -30,7 +30,7 @@ for (const [name, pattern] of [
   ["Prime disabled checkout does not focus hidden PII fields", /else \$\("primeCancel"\)\.focus\(\)/],
   ["Prime checkout looks up availability notice by element ID", /\$\("primeAvailabilityNotice"\)/],
   ["Prime checkout looks up payment button by element ID", /\$\("primePayButton"\)/],
-  ["Prime localization uses valid element ID lookups", /const availabilityNotice=\$\("primeAvailabilityNotice"\)/],
+  ["Prime localization uses valid querySelector lookups", /const availabilityNotice=\$\("#primeAvailabilityNotice"\)/],
   ["Prime disabled state is localized", /primePaymentsUnavailable:/],
   ["Prime privacy notice remains independently targetable", /id="primePrivacy"/],
   ["composer translations", /composerPlaceholder:/],
