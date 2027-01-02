@@ -256,7 +256,7 @@
     }
     const activeSection=window.albiduActiveWorkspaceSection;
     const localizedSections=["Projeler","Kitaplığımız","Code","Keşfet","Eklentiler","Sabitlenmiş"];
-    if(activeSection && localizedSections.includes(activeSection) && typeof window.albiduRenderWorkspaceSection === "function") {
+    if(activeSection && localizedSections.includes(activeSection) && !$("#workspacePanel")?.classList.contains("admin-mode") && typeof window.albiduRenderWorkspaceSection === "function") {
       const form=$("#workspaceForm");
       const snapshot=form?{name:$("#workspaceName")?.value||"",body:$("#workspaceBody")?.value||"",editIndex:form.dataset.editIndex}:null;
       window.albiduRenderWorkspaceSection(activeSection);
