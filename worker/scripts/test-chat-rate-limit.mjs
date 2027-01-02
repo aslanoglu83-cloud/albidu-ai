@@ -14,7 +14,7 @@ async function call(env) {
   const request = new Request("https://worker.test/", {
     method: "POST",
     headers: { Authorization: "Bearer test-token", "Content-Type": "application/json" },
-    body: JSON.stringify({ message: "Merhaba AlBiDu" })
+    body: JSON.stringify({ action: "task.create_from_text", text: "Test reminder" })
   });
   const response = await Worker.fetch(request, env, {});
   return { status: response.status, body: await response.json() };
@@ -37,6 +37,7 @@ try {
   const allowed = await call({
     SUPABASE_URL: "https://unit-test.supabase.co",
     SUPABASE_PUBLISHABLE_KEY: "test-key",
+    AI: { run: async () => ({ response: "{}" }) },
     CHAT_RATE_LIMITER: { limit: async () => ({ success: true }) }
   });
   assert.equal(allowed.status, 503);
