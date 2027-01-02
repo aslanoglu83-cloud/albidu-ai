@@ -1984,9 +1984,14 @@ function renderAttachments() {
     remove.textContent = "×";
     remove.setAttribute("aria-label", attachment.name + " fotoğrafını kaldır");
     remove.addEventListener("click", () => {
-      pendingImageAttachments.splice(index, 1);
+      // Reference positions are semantic slots. Remove this slot and every later
+      // slot so a face close-up can never silently become another person's photo.
+      const removedCount = pendingImageAttachments.length - index;
+      pendingImageAttachments.splice(index);
       renderAttachments();
-      setStatus("Fotoğraf kaldırıldı.");
+      setStatus(removedCount > 1
+        ? "Fotoğraf ve sonraki referanslar, kişi eşleşmelerinin karışmaması için kaldırıldı. Gerekli fotoğrafları sırayla yeniden ekleyin."
+        : "Fotoğraf kaldırıldı.");
     });
     chip.append(preview, label, remove);
     box.appendChild(chip);
@@ -2035,7 +2040,7 @@ async function readImageAttachments(fileList) {
     }
   }
   renderAttachments();
-  if (added) setStatus(added + " fotoğraf eklendi. Sıra: 1) birinci kişinin tam fotoğrafı, 2) ikinci kişinin tam fotoğrafı, 3) birinci kişinin yüz yakın planı, 4) ikinci kişinin yüz yakın planı. Son iki fotoğraf isteğe bağlıdır.");
+  if (added) setStatus(added + " fotoğraf eklendi. Sıra: 1) birinci kişinin tam fotoğrafı, 2) ikinci kişinin tam fotoğrafı, 3) birinci kişinin yüz yakın planı, 4) ikinci kişinin yüz yakın planı. Yüz yakın planları, yüz benzerliğini artırmaya yardımcı olmak için özellikle önerilir.");
 }
 
 let pdfJsPromise = null;
