@@ -53,9 +53,7 @@ export function buildAdminReadiness(env,request,language="tr") {
     catch { return false; }
   })();
   const iyzicoReadyForLiveVerification = iyzicoConfigured && iyzicoProductionEndpoint;
-  const imageAnalysisLicenseAccepted = env?.IMAGE_ANALYSIS_META_LICENSE_ACCEPTED === "true";
   const imageAnalysisEnabled = env?.IMAGE_ANALYSIS_ENABLED === "true";
-  const imageAnalysisReady = imageAnalysisLicenseAccepted && imageAnalysisEnabled;
   const checks = [
     check("admin_rights","Yönetici ayrıcalıkları","Admin privileges","ready",
       "AlBiDu günlük kullanım kotası, uygulama görsel hız sınırı ve yöneticiye özel ham fotoğraf dosya boyutu sınırı uygulanmaz; tarayıcı güvenlik ve model başına referans sınırları ile dış sağlayıcı kotaları geçerlidir.",
@@ -75,12 +73,15 @@ export function buildAdminReadiness(env,request,language="tr") {
     check("custom_domain","Özel alan adı","Custom domain","needs_configuration",
       "Özel alan adı için alan adının sahibi tarafından sağlanması ve Cloudflare DNS/Workers custom-domain yapılandırmasının yapılması gerekir.",
       "A custom domain requires a domain supplied by its owner and Cloudflare DNS/Workers custom-domain configuration."),
-    check("image_analysis","Sohbette fotoğraf analizi","Chat photo analysis",imageAnalysisReady?"manual_check":"needs_configuration",
-      imageAnalysisReady?"Vision modeli etkinleştirildi; üretim kullanımı öncesinde gerçek tarayıcı ve OCR doğrulaması gerekir.":"Görsel analiz kodu hazır ancak Meta Llama 3.2 Vision lisans/Kullanım Politikası onayı ve IMAGE_ANALYSIS_ENABLED ayarı tamamlanmadığı için kapalı.",
-      imageAnalysisReady?"The vision model is enabled; real browser and OCR validation is still required before production use.":"Image analysis code is deployed but remains disabled until the Meta Llama 3.2 Vision license/AUP is accepted and IMAGE_ANALYSIS_ENABLED is configured."),
-    check("image_analysis_model_license","Fotoğraf analiz modeli lisansı","Photo analysis model license","manual_check",
-      imageAnalysisLicenseAccepted?"Meta model lisans onayı ortamda işaretli; kullanım koşulları ve gerçek üretim testi ayrıca doğrulanmalı.":"Meta Llama 3.2 11B Vision lisansı ve kabul edilebilir kullanım politikası hesap sahibi tarafından onaylanmadı.",
-      imageAnalysisLicenseAccepted?"Meta model license acceptance is flagged in the environment; terms and live production behavior still require verification.":"The account owner has not accepted the Meta Llama 3.2 11B Vision license and acceptable-use policy."),
+    check("image_analysis","Sohbette fotoğraf analizi","Chat photo analysis",imageAnalysisEnabled?"manual_check":"needs_configuration",
+      imageAnalysisEnabled?"Gemma 4 Vision etkinleştirildi; OCR, farklı görsel türleri ve gerçek tarayıcı senaryoları üretimde doğrulanmalı.":"Gemma 4 Vision akışı hazır ancak beklenmedik model maliyetini önlemek için IMAGE_ANALYSIS_ENABLED varsayılan olarak kapalı.",
+      imageAnalysisEnabled?"Gemma 4 Vision is enabled; OCR, different image types and real browser scenarios still require production validation.":"The Gemma 4 Vision flow is implemented but IMAGE_ANALYSIS_ENABLED remains off by default to prevent unexpected model charges."),
+    check("image_analysis_model_license","Fotoğraf analiz modeli lisansı","Photo analysis model license","ready",
+      "Google Gemma 4 modeli Apache 2.0 lisansıyla yayımlanır; ticari kullanım mümkündür. Üçüncü taraf model bildirimi THIRD_PARTY_NOTICES.md dosyasına eklendi.",
+      "Google Gemma 4 is released under Apache 2.0, which permits commercial use. Third-party model attribution is included in THIRD_PARTY_NOTICES.md."),
+    check("image_analysis_cost","Fotoğraf analiz sağlayıcı maliyeti","Photo analysis provider cost","manual_check",
+      "Cloudflare Workers AI kullanımı ölçümlenir. Özellik yalnızca açıkça etkinleştirildiğinde çağrı yapar; ücretsiz günlük tahsis ve ücretli birim fiyatları izlenmelidir.",
+      "Cloudflare Workers AI usage is metered. The feature makes calls only when explicitly enabled; free daily allocation and paid unit rates must be monitored."),
     check("ai_agents","Araç kullanan AI ajanları","Tool-using AI agents","manual_check",
       "Kullanıcı tarafından açılan salt okunur GitHub, Google Workspace, Slack, PubMed ve AlBiDu çalışma alanı araçları; bağlantı/izin denetimi, sınırlı araç çağrısı ve hesap bazlı veri izolasyonuyla eklendi. Gerçek kullanıcı senaryoları ve sağlayıcı bağlantıları ayrıca doğrulanmalı.",
       "User-enabled read-only GitHub, Google Workspace, Slack, PubMed and AlBiDu workspace tools are implemented with connection/permission checks, bounded calls and account-scoped isolation. Real user scenarios and provider connections still require validation."),
