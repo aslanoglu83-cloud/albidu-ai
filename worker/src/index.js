@@ -880,7 +880,7 @@ export default {
             success: true,
             mimeType: "image/jpeg",
             image: generated.image,
-            quota: { used: imageReservation.used, limit: imageReservation.limit, remaining: Math.max(0, imageReservation.limit - imageReservation.used - 1) }
+            quota: { used: imageReservation.used, limit: imageReservation.limit, remaining: Math.max(0, imageReservation.limit - imageReservation.used) }
           });
         } catch (error) {
           try { await releaseDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id }); }
