@@ -80,6 +80,9 @@ assert.match(healthWorkflow, /id="primeRenewalNotice"/, "Production health check
 assert.match(healthWorkflow, /id="primeAvailabilityNotice"/, "Production health checks must verify the disabled Prime checkout notice");
 assert.match(healthWorkflow, /PRIME_PAYMENTS_UI_ENABLED = false/, "Production health checks must verify Prime payments remain disabled");
 assert.match(healthWorkflow, /primePaymentsUnavailable/, "Production health checks must verify the localized disabled-payment message");
+assert.match(healthWorkflow, /const availabilityNotice=\$\("primeAvailabilityNotice"\)/, "Production health checks must verify checkout uses the ID helper correctly");
+assert.match(healthWorkflow, /const availabilityNotice=\$\("#primeAvailabilityNotice"\)/, "Production health checks must verify localization uses querySelector correctly");
+assert.match(healthWorkflow, /paymentsUnavailableButton/, "Production health checks must verify the disabled payment button label");
 assert.match(healthWorkflow, /primeRenewalNotice/, "Production health checks must verify the Prime disclosure translation bundle");
 assert.match(healthWorkflow, /how-to-verify-ai-sources\.html/, "Production health checks must verify the source guide");
 assert.doesNotMatch(source, /https?:\/\//, "Localization must not call an external translation service");
