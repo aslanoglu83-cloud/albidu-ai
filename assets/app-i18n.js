@@ -251,6 +251,10 @@
       prime.querySelectorAll(".prime-fields label").forEach((node,index)=>setFirstTextWithin(node,fieldLabels[index]));
       set(".prime-privacy",d.primePrivacy); set("#primeCancel",d.cancel); set("#primePayButton",d.securePayment);
     }
+    const currentStatus=$("#status");
+    if(currentStatus?.textContent && typeof window.albiduTranslateMessage === "function") {
+      currentStatus.textContent=window.albiduTranslateMessage(currentStatus.textContent);
+    }
     const currentAuthMessage=$("#authMessage");
     if(currentAuthMessage?.textContent && typeof window.albiduTranslateMessage === "function") {
       currentAuthMessage.textContent=window.albiduTranslateMessage(currentAuthMessage.textContent);
@@ -334,6 +338,7 @@
     if(panel) panel.addEventListener("click",()=>{panel.dataset.userToggled="true";const d=dictionaries[getLanguage()];panel.textContent=$("#workspacePanel")?.classList.contains("hidden")?d.showPanel:d.hidePanel;});
   }
 
+  const uiMessageTranslations = {"Ödeme doğrulandı. Prime üyeliğiniz etkinleştirildi; oturum bilgileri yenileniyor.":"Payment verified. Your Prime membership is active; refreshing session information.","Ödeme doğrulanamadı veya tamamlanmadı. Hesabınızdan ücret alındığını düşünüyorsanız destek ekibine işlem referansıyla başvurun.":"Payment could not be verified or was not completed. If you believe you were charged, contact support with the transaction reference.","Ödeme servisi şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.":"The payment service is currently unavailable. Please try again later.","Ödeme sonucu bilinmiyor.":"Payment result is unknown.","Excel dosyası hazırlandı ve indirildi.":"The Excel file is ready and has been downloaded.","Word belgesi hazırlandı ve indirildi.":"The Word document is ready and has been downloaded.","PDF penceresi açılamadı. Tarayıcıda açılır pencere iznini etkinleştirin.":"The PDF window could not be opened. Enable pop-ups in your browser.","PDF penceresi açılamadı. Tarayıcı açılır pencere iznini etkinleştirin.":"The PDF window could not be opened. Enable pop-ups in your browser.","PDF'ye aktarılacak önceki bir AlBiDu AI yanıtı bulunamadı.":"No previous AlBiDu AI response was found to export as a PDF.","Son AlBiDu AI yanıtı yazdırma penceresinde açıldı. Hedef olarak “PDF olarak kaydet” seçin; bu işlem henüz doğrudan indirme değildir.":"The latest AlBiDu AI response opened in the print window. Select “Save as PDF” as the destination; this does not directly download a PDF.","Devam eden yanıt tamamlanınca başka bir sohbete geçebilirsiniz.":"You can switch to another chat after the current response finishes.","Devam eden yanıt tamamlanınca yeni sohbet başlatabilirsiniz.":"You can start a new chat after the current response finishes.","Devam eden yanıt tamamlanmadan çıkış yapılamaz.":"You cannot log out until the current response finishes.","Ek kaldırıldı.":"Attachment removed.","Toplam ek boyutu 10 MB sınırını aşıyor; kalan dosyalar eklenmedi.":"The total attachment size exceeds the 10 MB limit; remaining files were not added.","Eklerin toplam metin sınırı doldu; kalan dosyalar eklenmedi.":"The total extracted-text limit was reached; remaining files were not added.","Sayfa bağlantısı panoya kopyalandı.":"Page link copied to clipboard.","Paylaşım başlatılamadı.":"Sharing could not be started.","Prime paketini satın almak için önce giriş yapın.":"Log in before purchasing a Prime plan.","Oturum bulunamadı. Yeniden giriş yapın.":"Session not found. Please log in again.","Ödeme e-posta adresi oturum hesabınızla aynı olmalıdır.":"The payment email address must match the signed-in account.","Güvenli ödeme sayfasına yönlendiriliyorsunuz…":"Redirecting you to the secure payment page…","Ödeme başlatılamadı.":"Payment could not be started.","Eklenti bağlantıları henüz etkinleştirilmedi.":"Plugin connections have not been enabled yet.","Görsel seçildi. Görsel analizi henüz etkinleştirilmedi; şu anda metin belgeleri destekleniyor.":"Image selected. Image analysis is not enabled yet; text documents are currently supported.","AlBiDu AI yanıt hazırlıyor…":"AlBiDu AI is preparing a response…","GitHub dosyası güvenli bağlantı üzerinden okunuyor…":"Reading the GitHub file through a secure connection…","GitHub dosyası okundu; kod incelemesi hazırlanıyor…":"GitHub file read; preparing code review…","Excel dışa aktarma başarısız: ":"Excel export failed: ","Word dışa aktarma başarısız: ":"Word export failed: ","Çıkış yapılamadı: ":"Could not log out: ","Cihaz yedeği oluşturulamadı; bulut kaydı deneniyor. ":"Could not create a device backup; attempting cloud save. ","Çalışma alanı kaydedilemedi. Tarayıcı depolama alanı dolu olabilir: ":"Workspace could not be saved. Browser storage may be full: ","Sohbet bu cihazda yedeklendi; buluta kaydedilemedi: ":"Chat was backed up on this device but could not be saved to the cloud: ","Sohbet buluta kaydedildi; cihaz yedeği oluşturulamadı: ":"Chat was saved to the cloud but a device backup could not be created: ","Sohbet ne buluta ne de cihaz yedeğine kaydedilebildi. Bulut: ":"Chat could not be saved to the cloud or device backup. Cloud: "};
   const authMessageTranslations = {
     "Güvenlik doğrulaması yüklenemedi. Sayfayı yenileyip tekrar deneyin.":"The security check could not be loaded. Refresh the page and try again.",
     "Güvenlik doğrulaması tamamlandı.":"Security check completed.",
@@ -368,6 +373,10 @@
     }
     if (getLanguage() === "en") {
       if (authMessageTranslations[message]) return authMessageTranslations[message];
+      if (uiMessageTranslations[message]) return uiMessageTranslations[message];
+      for (const [original, translated] of Object.entries(uiMessageTranslations)) {
+        if (original.endsWith(": ") && message.startsWith(original)) return translated + message.slice(original.length);
+      }
       if (message.startsWith("Supabase bağlantısı başlatılamadı: ")) {
         return "Could not initialize the Supabase connection: " + message.slice("Supabase bağlantısı başlatılamadı: ".length);
       }
@@ -375,6 +384,11 @@
     }
     const original = Object.entries(authMessageTranslations).find(([, translated]) => translated === message)?.[0];
     if (original) return original;
+    const uiOriginal = Object.entries(uiMessageTranslations).find(([, translated]) => translated === message)?.[0];
+    if (uiOriginal) return uiOriginal;
+    for (const [originalPrefix, translatedPrefix] of Object.entries(uiMessageTranslations)) {
+      if (translatedPrefix.endsWith(": ") && message.startsWith(translatedPrefix)) return originalPrefix + message.slice(translatedPrefix.length);
+    }
     if (message.startsWith("Could not initialize the Supabase connection: ")) {
       return "Supabase bağlantısı başlatılamadı: " + message.slice("Could not initialize the Supabase connection: ".length);
     }
