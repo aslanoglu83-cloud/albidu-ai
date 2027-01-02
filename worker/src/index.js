@@ -727,14 +727,8 @@ export default {
       // ayrıcalıklı anahtar yalnızca sunucu tarafında ve bu dar kapsamlı yolda kullanılır.
       if (String(body.action || "").startsWith("admin.")) {
         if (!isAdmin) return json({ error: "Bu işlem yalnızca yönetici hesabına açıktır." }, 403);
-        const adminLimiter = env.INTEGRATION_RATE_LIMITER;
-        if (!adminLimiter || typeof adminLimiter.limit !== "function") {
-          return json({ error: "Yönetim güvenlik sınırı yapılandırılmadı." }, 503);
-        }
-        const adminLimited = await adminLimiter.limit({ key: "admin-api:" + authenticatedUser.id });
-        if (adminLimited?.success !== true) {
-          return json({ error: "Yönetim paneli için istek sınırına ulaşıldı. Lütfen daha sonra tekrar deneyin." }, 429);
-        }
+        // The owner is exempt from AlBiDu's application-level rate limits.
+        // Admin identity, service-role checks and audit logging remain mandatory.
         const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
         if (!serviceKey) return json({ error: "Yönetim servisi henüz güvenli biçimde yapılandırılmadı.", code: "ADMIN_SERVICE_UNAVAILABLE" }, 503);
         const adminHeaders = {
@@ -905,7 +899,10 @@ export default {
 
       // Protect normal chat and task inference from bursts. Image generation,
       // integrations and admin APIs have their own dedicated rate-limit policies.
-      if (safeText(body.action, 60) !== "image.generate") {
+      // AlBiDu application-level request throttling applies to regular accounts.
+      // The verified site owner is exempt from app quotas and app rate limits;
+      // provider/platform limits and authentication/authorization remain enforced.
+      if (!isAdmin && safeText(body.action, 60) !== "image.generate") {
         const chatLimiter = env.CHAT_RATE_LIMITER;
         if (!chatLimiter || typeof chatLimiter.limit !== "function") {
           return json({ error: "Sohbet güvenlik sınırı yapılandırılmamış.", code: "CHAT_RATE_LIMITER_UNAVAILABLE" }, 503);
