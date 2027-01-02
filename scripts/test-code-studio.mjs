@@ -22,7 +22,7 @@ assert.match(html, /window\.albiduPendingCodeTask = true/);
 assert.match(html, /String\.fromCharCode\(10\)/);
 assert.match(html, /HTML dosyasını indir/);
 assert.match(html, /const codeStudioTemplates/);
-const templateMatch=html.match(/const codeStudioTemplates = (\\{[\\s\\S]*?\\});\\n    const htmlEditor/);
+const templateMatch=html.match(/const codeStudioTemplates = (\{[\s\S]*?\});\n    const htmlEditor/);
 assert.ok(templateMatch,"starter template registry must be parseable JSON");
 const templates=JSON.parse(templateMatch[1]);
 for (const name of ["landing","todo","calculator","dashboard"]) {
