@@ -40,7 +40,7 @@ globalThis.fetch=async (url,init) => {
   return originalFetch(url,init);
 };
 const db=new FakeD1();
-let aiCalls=0, rateAllowed=true, aiFails=false;
+let aiCalls=0, rateAllowed=true, aiFails=false, aiFailOnce=false;
 const env={
   SUPABASE_URL:"https://unit-test.supabase.co",
   SUPABASE_PUBLISHABLE_KEY:"test-public-key",
@@ -77,6 +77,10 @@ const env={
     } else {
       assert.equal(model,"@cf/black-forest-labs/flux-1-schnell");
       assert.equal(input.steps,4);
+    }
+    if(aiFailOnce) {
+      aiFailOnce=false;
+      throw {errors:[{code:"MODEL_UNAVAILABLE",message:"Service temporarily unavailable",status:503}]};
     }
     if(aiFails) { const error = new Error("mock provider failure"); error.status = 503; error.code = "MODEL_UNAVAILABLE"; throw error; }
     return {image:"A".repeat(180)};
@@ -160,13 +164,18 @@ try {
     ...Array(100).fill(0),0xff,0xd9
   ]);
   const referencePhoto = "data:image/jpeg;base64," + Buffer.from(jpegBytes).toString("base64");
+  const beforeTransientRetry=aiCalls;
+  aiFailOnce=true;
   const multiReference = await call({
     action:"image.generate",
     prompt:"Combine both people in a cinematic beach portrait at sunset",
     referenceImages:[referencePhoto,referencePhoto]
   });
-  assert.equal(multiReference.status,200,"two reference photos should be accepted");
-  assert.equal(multiReference.body.quota.used,1);
+  assert.equal(multiReference.status,200,"two reference photos should succeed after a transient nested provider error");
+  assert.equal(aiCalls,beforeTransientRetry+2,"nested 503 provider errors must retry exactly once with a fresh multipart body");
+  assert.equal(multiReference.body.quota.used,1,"a successful retry must charge exactly one image quota unit");
+  assert.equal([...db.rows.values()].filter(x=>x.status==="charged"&&x.type==="image").length,11,
+    "successful retry must commit one quota reservation only");
   const fourReferences = await call({
     action:"image.generate",
     prompt:"Keep both people recognizable in a cinematic beach portrait at sunset",
