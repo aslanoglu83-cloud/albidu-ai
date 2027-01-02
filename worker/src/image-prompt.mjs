@@ -17,7 +17,7 @@ export function orderImageReferences(referenceImages) {
 }
 
 /**
- * Build a FLUX.2 Klein prompt using BFL's documented one-based image references.
+ * Build a FLUX.2 Klein prompt using Cloudflare's documented zero-based image references.
  * Face close-ups are deliberately assigned the first model slots.
  */
 export function buildImageReferencePrompt(scenePrompt, referenceCount) {
@@ -31,30 +31,30 @@ export function buildImageReferencePrompt(scenePrompt, referenceCount) {
   const identity = [];
   if (referenceCount === 1) {
     identity.push(
-      "Image 1 is the full/context reference for person 1.",
+      "Image 0 is the full/context reference for person 1.",
       "Preserve this person's recognizable facial identity and appearance as closely as the model allows."
     );
   } else if (referenceCount === 2) {
     identity.push(
-      "Image 1 is person 1's full/context reference. Image 2 is person 2's full/context reference.",
+      "Image 0 is person 1's full/context reference. Image 1 is person 2's full/context reference.",
       "Preserve the two distinct people and never swap, merge, duplicate or replace either person."
     );
   } else if (referenceCount === 3) {
     identity.push(
       "There are exactly two distinct people in the scene.",
-      "Image 1 is the authoritative close-up facial identity reference for person 1.",
-      "Image 2 is person 1's full/context reference. Image 3 is person 2's full/context reference.",
-      "For person 1, derive facial details from Image 1; use Image 2 only for body, proportions, hair silhouette, clothing and general context.",
+      "Image 0 is the authoritative close-up facial identity reference for person 1.",
+      "Image 1 is person 1's full/context reference. Image 2 is person 2's full/context reference.",
+      "For person 1, derive facial details from Image 0; use Image 1 only for body, proportions, hair silhouette, clothing and general context.",
       "Keep person 1 and person 2 distinct. Never transfer facial features between them or replace either with a lookalike."
     );
   } else {
     identity.push(
       "There are exactly two distinct people in the scene.",
-      "Image 1 is the authoritative close-up facial identity reference for person 1.",
-      "Image 2 is the authoritative close-up facial identity reference for person 2.",
-      "Image 3 is person 1's full/context reference. Image 4 is person 2's full/context reference.",
-      "For facial identity, Images 1 and 2 are the primary and authoritative references. Images 3 and 4 are for body, proportions, hair silhouette, clothing and general context only.",
-      "Match person 1 only to Image 1 and Image 3. Match person 2 only to Image 2 and Image 4.",
+      "Image 0 is the authoritative close-up facial identity reference for person 1.",
+      "Image 1 is the authoritative close-up facial identity reference for person 2.",
+      "Image 2 is person 1's full/context reference. Image 3 is person 2's full/context reference.",
+      "For facial identity, Images 0 and 1 are the primary and authoritative references. Images 2 and 3 are for body, proportions, hair silhouette, clothing and general context only.",
+      "Match person 1 only to Image 0 and Image 2. Match person 2 only to Image 1 and Image 3.",
       "Preserve each person's own face separately: facial shape, eyes, eyebrows, nose, lips, jawline, ears, hairline, skin tone and distinctive visible features.",
       "Never swap, blend, merge, duplicate or transfer facial features between the two people. Never replace either person with a lookalike, generic model or invented face."
     );
