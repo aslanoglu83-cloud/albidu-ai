@@ -2609,7 +2609,17 @@ async function sendMessage() {
       catch { throw new Error("Görsel servisi okunabilir yanıt vermedi."); }
       if (!isCurrentRequestSession()) return;
       if (!imageResponse.ok || !imageResult.success || !imageResult.image) {
-        throw new Error(imageResult.error || "Görsel üretilemedi.");
+        const details = [
+          imageResult.error || "Görsel üretilemedi.",
+          imageResult.diagnosticId ? "Tanı kodu: " + imageResult.diagnosticId : "",
+          imageResult.diagnosticClass ? "Hata sınıfı: " + imageResult.diagnosticClass : "",
+          imageResult.providerStatus ? "Sağlayıcı HTTP: " + imageResult.providerStatus : "",
+          imageResult.providerCode ? "Sağlayıcı kodu: " + imageResult.providerCode : "",
+          imageResult.code ? "İşlem kodu: " + imageResult.code : "",
+          imageResult.quotaRestored === true ? "Kota iadesi: doğrulandı." :
+            imageResult.quotaRestored === false ? "Kota iadesi: doğrulanamadı." : ""
+        ].filter(Boolean);
+        throw new Error(details.join("\\n"));
       }
       answerBubble.textContent = "Görselin hazır. Günlük kullanım: " +
         (imageResult.quota?.used ?? "?") + "/" + (imageResult.quota?.limit ?? "?");
