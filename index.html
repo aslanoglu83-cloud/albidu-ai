@@ -747,6 +747,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
     <h2 id="primeTitle">AlBiDu Prime</h2>
     <p>Paketi seçin ve ödeme bilgilerinizi girin. Kart bilgileriniz AlBiDu AI tarafından alınmaz; güvenli ödeme sayfasında iyzico üzerinden tamamlanır.</p>
     <form id="primeCheckoutForm">
+      <p class="prime-privacy" id="primeRenewalNotice">Bu ödeme tek seferliktir; otomatik yenileme yapılmaz. Paket süresi sonunda devam etmek için yeniden satın almanız gerekir.</p>
       <div class="prime-grid">
         <label class="prime-plan"><input type="radio" name="primePlan" value="prime-monthly" checked><span><strong>Aylık</strong><small>299 TL</small></span></label>
         <label class="prime-plan"><input type="radio" name="primePlan" value="prime-quarterly"><span><strong>3 Aylık</strong><small>799 TL</small></span></label>
@@ -763,7 +764,7 @@ html[data-theme="light"] .auth-tabs button.active{background:#e9e8ff;color:#302b
         <label class="full">Fatura adresi<input name="registrationAddress" maxlength="300" autocomplete="street-address" required></label>
         <label>Ülke<input name="country" value="Türkiye" maxlength="80" autocomplete="country-name" required></label>
       </div>
-      <p class="prime-privacy">Kimlik ve adres bilgileri yalnızca ödeme sağlayıcısının zorunlu alıcı doğrulaması için iletilir; bu form kart numarası veya CVV istemez. Ödeme sistemi şu anda kapalıysa işlem başlatılmaz.</p>
+      <p class="prime-privacy" id="primePrivacy">Kimlik ve adres bilgileri yalnızca ödeme sağlayıcısının zorunlu alıcı doğrulaması için iletilir; bu form kart numarası veya CVV istemez. Ödeme sistemi şu anda kapalıysa işlem başlatılmaz.</p>
       <div class="prime-actions">
         <button type="button" id="primeCancel">Vazgeç</button>
         <button class="primary-pay" type="submit" id="primePayButton">Güvenli ödemeye geç</button>
