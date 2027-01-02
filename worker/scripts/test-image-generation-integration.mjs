@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import Worker from "../src/index.js";
 
 class FakeD1 {
-  constructor() { this.rows = new Map(); }
+  constructor() { this.rows = new Map(); this.failRelease = false; }
   async batch(items) { assert.equal(items.length, 2); return [{success:true},{success:true}]; }
   prepare(sql) {
     return { sql, bind: (...args) => ({
@@ -113,8 +113,18 @@ try {
   assert.match(failed.body.diagnosticId,/^[0-9a-f-]{36}$/i);
   assert.equal(failed.body.providerStatus,503);
   assert.equal(failed.body.providerCode,"MODEL_UNAVAILABLE");
+  assert.equal(failed.body.quotaRestored,true,"successful reservation release must be reported");
   assert.equal([...db.rows.values()].filter(x=>x.status==="reserved"&&x.type==="image").length,0,
     "failed generation must release its reservation");
+
+  // A release operation that reports zero changes must never be described as a refund.
+  db.failRelease=true;
+  const refundNotConfirmed=await call({action:"image.generate",prompt:"A detailed watercolor mountain"});
+  assert.equal(refundNotConfirmed.status,502);
+  assert.equal(refundNotConfirmed.body.quotaRestored,false);
+  assert.match(refundNotConfirmed.body.error,/iadesi doğrulanamadı/i);
+  db.failRelease=false;
+  for (const [id,row] of db.rows) if(row.status==="reserved"&&row.type==="image") db.rows.delete(id);
   aiFails=false;
 
   const second=await call({action:"image.generate",prompt:"A red vintage bicycle in a studio"});
