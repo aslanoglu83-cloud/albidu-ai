@@ -830,6 +830,69 @@ export default {
       // 3. GÖREV / HATIRLATMA DOĞAL DİL API
       // --------------------------------------------------------
 
+      // 3A. GÖRSEL ÜRETİM API — Cloudflare Workers AI / FLUX.1 schnell
+      if (safeText(body.action, 60) === "image.generate") {
+        const imagePrompt = safeText(body.prompt, 1800).trim();
+        if (!imagePrompt) return json({ error: "Görsel açıklaması boş olamaz." }, 400);
+        if (imagePrompt.length < 8) return json({ error: "Daha açıklayıcı bir görsel komutu yazın." }, 400);
+        if (!env.AI || typeof env.AI.run !== "function") {
+          return json({ error: "Görsel üretim servisi şu anda yapılandırılmamış." }, 503);
+        }
+        if (!env.DB || typeof env.DB.prepare !== "function") {
+          return json({ error: "Görsel kullanım kotası doğrulanamıyor; işlem güvenlik nedeniyle durduruldu." }, 503);
+        }
+        const imageLimiter = env.INTEGRATION_RATE_LIMITER;
+        if (!imageLimiter || typeof imageLimiter.limit !== "function") {
+          return json({ error: "Görsel üretim güvenlik sınırı yapılandırılmamış." }, 503);
+        }
+        const limited = await imageLimiter.limit({ key: "image-generate:" + authenticatedUser.id });
+        if (limited?.success !== true) return json({ error: "Çok sık görsel isteği gönderildi. Lütfen bir dakika sonra tekrar deneyin." }, 429);
+        const metadata = authenticatedUser.app_metadata || {};
+        const expiry = Date.parse(metadata.current_period_end || metadata.prime_expires_at || "");
+        const hasPrime = metadata.plan === "prime" && metadata.subscription_status === "active" &&
+          Number.isFinite(expiry) && expiry > Date.now();
+        const imageLimit = isAdmin ? 10 : (hasPrime ? 10 : 2);
+        let imageReservation;
+        try {
+          imageReservation = await reserveDailyUsage(env.DB, {
+            userId: authenticatedUser.id, usageType: "image", timeZone: "UTC", limit: imageLimit
+          });
+        } catch {
+          console.error("IMAGE_QUOTA_RESERVATION_ERROR");
+          return json({ error: "Görsel kotası şu anda doğrulanamıyor. Lütfen daha sonra tekrar deneyin." }, 503);
+        }
+        if (!imageReservation.allowed) {
+          return json({
+            error: "Günlük görsel üretim kotanız doldu.",
+            code: "IMAGE_QUOTA_REACHED",
+            used: imageReservation.used,
+            limit: imageReservation.limit,
+            date: imageReservation.date
+          }, 429);
+        }
+        try {
+          const generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+            prompt: imagePrompt,
+            steps: 4
+          });
+          if (!generated || typeof generated.image !== "string" || !generated.image.length) {
+            throw new Error("IMAGE_OUTPUT_EMPTY");
+          }
+          await commitDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id });
+          return json({
+            success: true,
+            mimeType: "image/jpeg",
+            image: generated.image,
+            quota: { used: imageReservation.used, limit: imageReservation.limit, remaining: Math.max(0, imageReservation.limit - imageReservation.used - 1) }
+          });
+        } catch (error) {
+          try { await releaseDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id }); }
+          catch { console.error("IMAGE_QUOTA_RELEASE_ERROR"); }
+          console.error("IMAGE_GENERATION_ERROR", String(error?.message || error).slice(0, 180));
+          return json({ error: "Görsel üretilemedi. Kota hakkınız geri bırakıldı; lütfen farklı bir açıklamayla yeniden deneyin." }, 502);
+        }
+      }
+
       const taskAction = safeText(body.action, 60);
 
       if (taskAction === "task.create_from_text") {
