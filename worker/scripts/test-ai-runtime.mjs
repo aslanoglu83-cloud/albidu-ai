@@ -46,6 +46,12 @@ await assert.rejects(() => runAIWithRetry({ run: async () => {
   throw new Error("HTTP 429 - 3036: You have used up your daily free allocation");
 }}, "test-model", {}, { attempts: 3, delayMs: 0, sleep: async () => {} }));
 assert.equal(accountLimitWithHttpCalls, 1, "HTTP 429 must not override non-retryable Workers AI daily allocation code 3036");
+let bareAccountLimitCalls = 0;
+await assert.rejects(() => runAIWithRetry({ run: async () => {
+  bareAccountLimitCalls++;
+  throw new Error("HTTP 429 - 3036");
+}}, "test-model", {}, { attempts: 3, delayMs: 0, sleep: async () => {} }));
+assert.equal(bareAccountLimitCalls, 1, "bare provider code 3036 with HTTP 429 is never retried");
 
 let invalidModelCalls = 0;
 await assert.rejects(() => runAIWithResearchFallback({ run: async () => {
