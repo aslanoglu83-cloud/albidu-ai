@@ -35,4 +35,34 @@ assert.doesNotMatch(sql, /grant\s+(insert|update|delete|all)[^;]*\bto\s+(anon|au
 assert.doesNotMatch(sql, /^\\s*(?:card_number|cvv|raw_payload|webhook_body)\\s+/m,
   "Card data and raw webhook bodies must not be stored.");
 
+
+const tuning = readFileSync(
+  new URL("../../supabase/migrations/20270102140045_payment_rls_and_fk_index_tuning.sql", import.meta.url),
+  "utf8"
+).toLowerCase();
+
+for (const policy of ["payment_customers_read_own","payment_orders_read_own","prime_subscriptions_read_own"]) {
+  const start=tuning.indexOf("create policy "+policy);
+  assert.notEqual(start,-1,policy+" must be recreated by the performance migration");
+  const block=tuning.slice(start,tuning.indexOf(";",start)+1);
+  assert.match(block,/using\s*\(\(select auth\.uid\(\)\)\s*=\s*user_id\)/,
+    policy+" must evaluate auth.uid() once per query and preserve owner isolation");
+}
+
+for (const index of [
+  "admin_audit_logs_admin_user_id_idx",
+  "integration_audit_log_connection_id_idx",
+  "integration_connections_manifest_id_idx",
+  "integration_mcp_user_grants_connection_owner_idx",
+  "integration_mcp_user_grants_manifest_id_idx",
+  "messages_conversation_owner_fk_idx",
+  "payment_customers_user_id_idx",
+  "payment_orders_plan_id_idx",
+  "prime_subscriptions_last_payment_order_id_idx",
+  "prime_subscriptions_plan_id_idx"
+]) {
+  assert.match(tuning,new RegExp("create index if not exists "+index+"\\b"),
+    index+" must cover its foreign-key lookup");
+}
+
 console.log("Prime payment schema security regression: all checks passed.");
