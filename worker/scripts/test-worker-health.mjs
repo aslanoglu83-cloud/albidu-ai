@@ -53,4 +53,47 @@ const wrongMethod = await worker.fetch(
 assert.equal(wrongMethod.status, 405, "Health endpoint must reject non-GET methods");
 assert.equal(wrongMethod.headers.get("allow"), "GET", "405 response must advertise the allowed method");
 
-console.log("Worker health endpoint and CORS tests passed.");
+const notReady = await worker.fetch(
+  new Request("https://albidu-ai-api.example.workers.dev/ready"),
+  {},
+  {}
+);
+assert.equal(notReady.status, 503, "Readiness must fail when critical bindings are missing");
+const notReadyBody = await notReady.json();
+assert.equal(notReadyBody.ok, false);
+assert.equal(notReadyBody.status, "not_ready");
+assert.deepEqual(notReadyBody.checks, {
+  ai: false,
+  database: false,
+  auth: false,
+  imageRateLimiter: false
+});
+
+const ready = await worker.fetch(
+  new Request("https://albidu-ai-api.example.workers.dev/ready"),
+  {
+    AI: { run: async () => ({ image: "test" }) },
+    DB: { prepare: () => ({}) },
+    SUPABASE_URL: "https://example.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
+    INTEGRATION_RATE_LIMITER: { limit: async () => ({ success: true }) }
+  },
+  {}
+);
+assert.equal(ready.status, 200, "Readiness must pass when all critical bindings exist");
+assert.deepEqual((await ready.json()).checks, {
+  ai: true,
+  database: true,
+  auth: true,
+  imageRateLimiter: true
+});
+
+const wrongReadyMethod = await worker.fetch(
+  new Request("https://albidu-ai-api.example.workers.dev/ready", { method: "POST" }),
+  {},
+  {}
+);
+assert.equal(wrongReadyMethod.status, 405);
+assert.equal(wrongReadyMethod.headers.get("allow"), "GET");
+
+console.log("Worker liveness, readiness and CORS tests passed.");
