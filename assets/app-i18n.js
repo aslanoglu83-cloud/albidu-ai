@@ -156,21 +156,43 @@
     set(".settings-head h3",d.settingsTitle);
     set(".settings-content > h4",d.preferences);
     const settingStrong=[d.theme,d.instructions,d.about,d.memory,d.accountEmail,d.prime];
-    document.querySelectorAll(".settings-content .setting-row .setting-copy strong").forEach((node,index)=>{if(settingStrong[index])node.textContent=settingStrong[index];});
+    document.querySelectorAll(".settings-content > .setting-row .setting-copy strong").forEach((node,index)=>{if(settingStrong[index])node.textContent=settingStrong[index];});
     const settingSmall=[d.appearance,d.responsePreferences,d.personalize,d.memoryDescription,d.primeDescription];
-    document.querySelectorAll(".settings-content .setting-row .setting-copy small").forEach((node,index)=>{if(settingSmall[index])node.textContent=settingSmall[index];});
+    document.querySelectorAll(".settings-content > .setting-row .setting-copy small").forEach((node,index)=>{if(settingSmall[index])node.textContent=settingSmall[index];});
     set("#settingTheme option[value='dark']",d.dark); set("#settingTheme option[value='light']",d.light);
     const instructions=$("#settingInstructions"); if(instructions) instructions.placeholder=d.instructionsPlaceholder;
     const about=$("#settingAbout"); if(about) about.placeholder=d.aboutPlaceholder;
     set("#accountPhoneHeading",d.phoneVerification);
     setFirstText(".account-phone-panel > .auth-help",d.phoneHelp);
-    set("#accountPhoneStatus",d.notVerified);
+    const phoneStatus=$("#accountPhoneStatus");
+    if(phoneStatus) {
+      const phoneStatusMap = lang === "en"
+        ? {"Henüz doğrulanmadı":"Not verified yet","Doğrulanmış":"Verified","Doğrulama bekliyor":"Verification pending"}
+        : {"Not verified yet":"Henüz doğrulanmadı","Verified":"Doğrulanmış","Verification pending":"Doğrulama bekliyor"};
+      if(phoneStatusMap[phoneStatus.textContent]) phoneStatus.textContent=phoneStatusMap[phoneStatus.textContent];
+    }
     setFirstText('label[for="accountPhoneInput"]',d.mobileTurkey);
     setFirstText('label[for="accountPhoneOtp"]',d.smsVerificationCode);
     const phoneInput=$("#accountPhoneInput"); if(phoneInput) phoneInput.placeholder="+90 5XX XXX XX XX";
     const otpInput=$("#accountPhoneOtp"); if(otpInput) otpInput.placeholder=d.smsCodePlaceholder;
     set("#accountPhoneSendBtn",d.sendSmsCode); set("#accountPhoneVerifyBtn",d.verifyPhone);
-    set("#accountPhoneHelp",d.smsProviderRequirement);
+    const phoneHelp=$("#accountPhoneHelp");
+    if(phoneHelp) {
+      const phoneHelpMap = lang === "en"
+        ? {
+            "SMS doğrulaması için Supabase Auth içinde Phone confirmations açık ve SMS sağlayıcısı yapılandırılmış olmalıdır.":d.smsProviderRequirement,
+            "SMS doğrulama isteği gönderiliyor…":"Sending SMS verification request…",
+            "SMS kodu gönderildi. Kodu 60 saniye içinde girerek numaranızı doğrulayın.":"SMS code sent. Enter it within 60 seconds to verify your number.",
+            "Telefon numaranız doğrulandı. Şifre kurtarmada SMS yöntemini kullanabilirsiniz.":"Your phone number is verified. You can use SMS for password recovery."
+          }
+        : {
+            "SMS verification requires Phone confirmations to be enabled in Supabase Auth and an SMS provider to be configured.":d.smsProviderRequirement,
+            "Sending SMS verification request…":"SMS doğrulama isteği gönderiliyor…",
+            "SMS code sent. Enter it within 60 seconds to verify your number.":"SMS kodu gönderildi. Kodu 60 saniye içinde girerek numaranızı doğrulayın.",
+            "Your phone number is verified. You can use SMS for password recovery.":"Telefon numaranız doğrulandı. Şifre kurtarmada SMS yöntemini kullanabilirsiniz."
+          };
+      if(phoneHelpMap[phoneHelp.textContent]) phoneHelp.textContent=phoneHelpMap[phoneHelp.textContent];
+    }
     const settingsUpgrade=$(".settings-upgrade-btn[data-action='upgrade']");
     if(settingsUpgrade) settingsUpgrade.textContent="★ "+d.upgradePlan;
     set("#settingsSaveStatus",d.settingsTitle); set("#settingsSave",d.save);
