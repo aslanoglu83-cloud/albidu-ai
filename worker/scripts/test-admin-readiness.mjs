@@ -37,7 +37,8 @@ const configuredEnv={
 const urlSafeKey=btoa(String.fromCharCode(251,255).repeat(16)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
 const urlSafe=buildAdminReadiness({...configuredEnv,INTEGRATION_ENCRYPTION_KEY:urlSafeKey},request,"en");
 assert.equal(statusMap(urlSafe.checks).get("integration_crypto").status,"ready","base64url encryption keys must be recognized like the credential keyring resolver");
-\nconst ready=buildAdminReadiness(configuredEnv,request,"en");
+
+const ready=buildAdminReadiness(configuredEnv,request,"en");
 const checks=statusMap(ready.checks);
 for(const id of ["admin_rights","code_studio","ai_studio","data_studio","ai","auth","workspace","prime_schema","payments","integration_crypto","google","github","slack","dropbox","supabase_plugin","cloudflare_plugin","pubmed"]) {
   assert.equal(checks.get(id).status,"ready",id+" should be ready when its dependencies are configured");
