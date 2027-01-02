@@ -26,6 +26,8 @@ for (const [name, pattern] of [
   ["Prime payments remain disabled until explicitly enabled", /const PRIME_PAYMENTS_UI_ENABLED = false/],
   ["Prime personal fields stay hidden while payments are disabled", /primeFields\.classList\.toggle\("hidden",!paymentsEnabled\)/],
   ["Prime submit is blocked while payments are disabled", /window\.albiduPrimePaymentsEnabled !== true/],
+  ["Prime buyer email is not populated while disabled", /if\(paymentsEnabled\) form\.elements\.email\.value/],
+  ["Prime disabled checkout does not focus hidden PII fields", /else \$\("primeCancel"\)\.focus\(\)/],
   ["Prime disabled state is localized", /primePaymentsUnavailable:/],
   ["Prime privacy notice remains independently targetable", /id="primePrivacy"/],
   ["composer translations", /composerPlaceholder:/],
