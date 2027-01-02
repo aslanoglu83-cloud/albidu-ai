@@ -1,0 +1,40 @@
+name: AlBiDu AI - Scheduled Staging Health Check
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: albidu-staging-health-check
+  cancel-in-progress: true
+
+jobs:
+  health:
+    name: Verify staging Worker dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check staging Worker liveness and readiness
+        env:
+          WORKER_BASE_URL: https://albidu-ai-staging-api.aslanoglu83.workers.dev
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --retry-all-errors --max-time 20 "$WORKER_BASE_URL/health" -o /tmp/albidu-staging-health.json
+          curl --fail --silent --show-error --location --retry 2 --retry-delay 3 --retry-all-errors --max-time 20 "$WORKER_BASE_URL/ready" -o /tmp/albidu-staging-ready.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const health = JSON.parse(readFileSync("/tmp/albidu-staging-health.json", "utf8"));
+            const ready = JSON.parse(readFileSync("/tmp/albidu-staging-ready.json", "utf8"));
+            if (health.ok !== true || health.service !== "albidu-ai-api" || health.status !== "healthy") {
+              throw new Error("Staging Worker liveness check failed.");
+            }
+            if (ready.ok !== true || ready.service !== "albidu-ai-api" || ready.status !== "ready" ||
+                !ready.checks || Object.values(ready.checks).some(value => value !== true)) {
+              throw new Error("Staging Worker readiness or dependency check failed.");
+            }
+            console.log("Staging Worker is healthy; AI, database, auth and rate-limit dependencies are ready.");
+          '
