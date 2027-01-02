@@ -10,6 +10,8 @@ assert.match(i18n, /set\(\x27\[data-section="AI Studio"\] \.nav-label\x27,d\.aiS
 assert.match(i18n, /"Asistanı etkinleştir":"Activate assistant"/);
 assert.match(html, /"AI Studio":\{key:"assistants"/);
 assert.match(html, /assistants:Array\.isArray\(value\.assistants\)/);
+assert.match(html, /workspace\.save/);
+assert.match(html, /workspace\.list/);
 assert.match(html, /Asistanı etkinleştir/);
 assert.match(html, /saveUserSettings\(\)/);
 assert.match(html, /settingInstructions/);

@@ -21,7 +21,7 @@ assert.match(html, /format: "albidu-web-project-v1"/);
 assert.match(html, /window\.albiduPendingCodeTask = true/);
 assert.match(html, /String\.fromCharCode\(10\)/);
 assert.match(html, /HTML dosyasını indir/);
-assert.match(html, /bulut senkronizasyonu ve canlı yayın henüz etkin değildir/);
+assert.match(html, /Projeler hesabınıza bulutta kaydedilir; canlı web yayını ve özel sunucu çalıştırma henüz etkin değildir/);
 
 assert.match(worker, /const isCodeTask = requestedTaskType === "code"/);
 assert.doesNotMatch(worker, /if \(isCodeTask && !hasPrime\)/);
