@@ -8,6 +8,10 @@ const integrationApi = readFileSync("worker/src/integrations-api.js", "utf8");
 assert.match(integrationApi, /oauthConfigurationIssue\(item\.id,env,origin\)/);
 assert.match(integrationApi, /status:configurationIssue\?"configuration_required":"connectable"/);
 assert.match(integrationApi, /dropbox: "Dropbox"/);
+// The verified owner must not be blocked by missing or exhausted AlBiDu app-level
+// integration rate limits; the integration gateway still enforces provider access.
+assert.match(integrationApi, /if \(!isAdmin && \(!rateLimiter \|\| typeof rateLimiter\.limit !== "function"\)\)/);
+assert.match(integrationApi, /rateLimit: async \(\{ userId, providerId, toolName, scope \}\) => \{\s*if \(isAdmin\) return true;/);
 assert.match(integrationApi, /api\.dropboxapi\.com\/2\/users\/get_current_account/);
 assert.doesNotMatch(integrationApi, /\["oauth2",\s*"oauth2_or_app",\s*"oauth2_or_pat"/);
 
