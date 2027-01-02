@@ -2040,7 +2040,7 @@ async function readImageAttachments(fileList) {
     }
   }
   renderAttachments();
-  if (added) setStatus(added + " fotoğraf eklendi. Sıra: 1) birinci kişinin tam fotoğrafı, 2) ikinci kişinin tam fotoğrafı, 3) birinci kişinin yüz yakın planı, 4) ikinci kişinin yüz yakın planı. Yüz yakın planları, yüz benzerliğini artırmaya yardımcı olmak için özellikle önerilir.");
+  if (added) setStatus(added + " fotoğraf eklendi. Sıra: 1) birinci kişinin tam fotoğrafı, 2) ikinci kişinin tam fotoğrafı, 3) birinci kişinin yüz yakın planı, 4) ikinci kişinin yüz yakın planı. Yüz benzerliği için 3. ve 4. fotoğrafları net, önden çekilmiş yüz yakın planı olarak ekleyin; sistem bu yakın planları modelin ilk ve öncelikli kimlik referansları olarak gönderir. Tam fotoğraflar beden ve sahne bağlamı içindir.");
 }
 
 let pdfJsPromise = null;
