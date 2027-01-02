@@ -297,25 +297,29 @@
         });
       }
     }
-    const picker=$("#appLanguageSelect");
-    if(picker) {
-      picker.value=lang;
-      picker.setAttribute("aria-label",d.language);
-      picker.title=d.language;
-    }
+    ["#appLanguageSelect","#authLanguageSelect"].forEach(selector=>{
+      const picker=$(selector);
+      if(picker) {
+        picker.value=lang;
+        picker.setAttribute("aria-label",d.language);
+        picker.title=d.language;
+      }
+    });
   }
   function init() {
-    const actions=$(".top-actions");
-    if(actions && !$("#appLanguageSelect")) {
+    const createLanguagePicker = (container, id, prepend = false) => {
+      if(!container || $("#"+id)) return;
       const select=document.createElement("select");
-      select.id="appLanguageSelect";
+      select.id=id;
       select.setAttribute("aria-label","Language / Dil");
       select.title="Language / Dil";
       select.style.cssText="background:#122545;color:#edf4ff;border:1px solid #263d60;border-radius:10px;padding:8px 9px;max-width:116px";
       select.innerHTML='<option value="tr">Türkçe</option><option value="en">English</option>';
-      actions.prepend(select);
+      if(prepend) container.prepend(select); else container.appendChild(select);
       select.addEventListener("change",()=>{saveLanguage(select.value);apply(select.value);});
-    }
+    };
+    createLanguagePicker($(".top-actions"),"appLanguageSelect",true);
+    createLanguagePicker($(".auth-brand"),"authLanguageSelect",false);
     apply(getLanguage());
     ["#loginTab","#registerTab"].forEach(selector=>$(selector)?.addEventListener("click",()=>setTimeout(()=>apply(getLanguage()),0)));
     const panel=$("#panelToggle");

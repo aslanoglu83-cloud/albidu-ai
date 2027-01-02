@@ -15,6 +15,8 @@ for (const [name, pattern] of [
   ["storage writes are protected", /try\s*\{\s*localStorage\.setItem\(KEY, language\)/],
   ["Prime upgrade star is preserved", /upgrade-star/],
   ["language selector accessibility", /setAttribute\("aria-label",d\.language\)/],
+  ["login overlay has its own language selector", /authLanguageSelect/],
+  ["both language selectors share the saved preference", /createLanguagePicker\(\$\("\.auth-brand"\),"authLanguageSelect"/],
   ["settings panel translations", /phoneVerification:/],
   ["Prime checkout translations", /primeDescriptionLong:/],
   ["composer translations", /composerPlaceholder:/],
