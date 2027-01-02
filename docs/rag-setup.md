@@ -10,6 +10,7 @@ This runbook describes the tenant-scoped RAG service and staged release process.
 - D1 FTS5 supplies BM25 lexical retrieval. Reciprocal-rank fusion combines semantic and lexical candidates.
 - Workers AI @cf/baai/bge-reranker-base reranks the fused candidates when available.
 - Every returned chunk is reloaded from D1 with both user_id predicates and its document status checked. Vector metadata alone is never treated as authorization.
+- Private-document chat answers fail closed if any [KB n] citation is invalid, absent, or if any sentence lacks a valid citation. This checks citation presence and ID validity, not semantic entailment; the labelled human-reviewed benchmark remains required.
 - Documents are private to their uploader. The initial API does not fetch arbitrary URLs; source URLs are provenance metadata only. Uploaded content must be owned, public-domain, licensed, or explicitly attested by the uploader.
 
 ## Provision a non-production index first
