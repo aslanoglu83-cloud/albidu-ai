@@ -55,18 +55,22 @@ const env={
       assert.equal(form.get("prompt").length>=8,true);
       const imageKeys = [...form.keys()].filter(key => /^input_image_\d+$/.test(key)).sort();
       assert.ok(imageKeys.length >= 2 && imageKeys.length <= 4, "two to four image references should be sent");
-      assert.match(form.get("prompt"), /two distinct people/i);
+      assert.match(form.get("prompt"), /person 1 and person 2|two distinct people/i);
       assert.match(form.get("prompt"), /Identity continuity is more important/i);
-      assert.match(form.get("prompt"), /Preserve each person.s own facial structure/i);
+      assert.match(form.get("prompt"), /Do not beautify, de-age, stylize/i);
       assert.match(form.get("prompt"), /Create this requested scene/i);
       if (imageKeys.length === 2) {
         assert.match(form.get("prompt"), /Image 1 is person 1.s full\/context reference/);
         assert.match(form.get("prompt"), /Image 2 is person 2.s full\/context reference/);
+      } else if (imageKeys.length === 3) {
+        assert.match(form.get("prompt"), /Image 1 is the authoritative close-up facial identity reference for person 1/);
+        assert.match(form.get("prompt"), /Image 2 is person 1.s full\/context reference/);
+        assert.match(form.get("prompt"), /Image 3 is person 2.s full\/context reference/);
       } else {
-        assert.match(form.get("prompt"), /Image 3 is a close-up of person 1.s face/);
-        if (imageKeys.length === 4) {
-          assert.match(form.get("prompt"), /Image 4 is a close-up of person 2.s face/);
-        }
+        assert.match(form.get("prompt"), /Image 1 is the authoritative close-up facial identity reference for person 1/);
+        assert.match(form.get("prompt"), /Image 2 is the authoritative close-up facial identity reference for person 2/);
+        assert.match(form.get("prompt"), /Image 3 is person 1.s full\/context reference/);
+        assert.match(form.get("prompt"), /Image 4 is person 2.s full\/context reference/);
       }
       for (const key of imageKeys) assert.equal(form.get(key)?.type,"image/jpeg");
     } else {

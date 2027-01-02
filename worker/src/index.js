@@ -9,7 +9,7 @@ import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
 import { buildResearchSearchQuery, isResearchRequest } from "./research-intent.mjs";
 import { handleIyzicoInitialize, handleIyzicoCallback, handleIyzicoWebhook } from "./iyzico-payment-api.mjs";
-import { buildImageReferencePrompt } from "./image-prompt.mjs";
+import { buildImageReferencePrompt, orderImageReferences } from "./image-prompt.mjs";
 
 
 // ============================================================
@@ -921,7 +921,7 @@ export default {
             form.append("prompt", buildImageReferencePrompt(imagePrompt, referenceImages.length));
             form.append("width", "1024");
             form.append("height", "1024");
-            referenceImages.forEach((bytes, index) => {
+            orderImageReferences(referenceImages).forEach((bytes, index) => {
               form.append("input_image_" + index, new Blob([bytes], {type:"image/jpeg"}), "reference-" + index + ".jpg");
             });
             const formResponse = new Response(form);
