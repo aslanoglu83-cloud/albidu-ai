@@ -28,6 +28,12 @@ const PROVIDERS=Object.freeze({
       ["read_channel_history","Read recent messages from a Slack channel.",{channelId:{type:"string",minLength:8,maxLength:32},limit:{type:"integer",minimum:1,maximum:100}},["channelId"]]
     ]
   },
+  workspace:{
+    tools:[
+      ["list_workspace_items","List titles and IDs of the signed-in user’s saved projects, code, library items, assistants and visualizations.",{kind:{type:"string",enum:["projects","library","code","assistants","visualizations"]},limit:{type:"integer",minimum:1,maximum:50}}],
+      ["get_workspace_item","Read one item from the signed-in user’s own AlBiDu workspace.",{id:{type:"string",minLength:36,maxLength:36,pattern:"^[0-9a-f-]{36}$"},kind:{type:"string",enum:["projects","library","code","assistants","visualizations"]}},["id","kind"]]
+    ]
+  },
   pubmed:{
     tools:[
       ["search_literature","Search PubMed for scientific literature.",{term:{type:"string",minLength:1,maxLength:400},limit:{type:"integer",minimum:1,maximum:50}},["term"]],
@@ -69,12 +75,12 @@ export function buildAgentToolset({enabledProviders=[],connections=[]}={}) {
  const tools=[],toolMap={};
  for(const providerId of enabled){
   const provider=PROVIDERS[providerId];
-  const connection=providerId==="pubmed"?null:connections.find(row=>row?.provider_id===providerId&&row?.status==="connected"&&typeof row.id==="string");
-  if(providerId!=="pubmed"&&!connection)continue;
+  const connection=(providerId==="pubmed"||providerId==="workspace")?null:connections.find(row=>row?.provider_id===providerId&&row?.status==="connected"&&typeof row.id==="string");
+  if(providerId!=="pubmed"&&providerId!=="workspace"&&!connection)continue;
   const grants=new Set(Array.isArray(connection?.granted_permissions)?connection.granted_permissions:[]);
   for(const [toolName,description,properties,required] of provider.tools){
-   const permission=requiredPermission(providerId,toolName);
-   if(providerId!=="pubmed"&&!grants.has(permission))continue;
+   const permission=providerId==="pubmed"||providerId==="workspace"?null:requiredPermission(providerId,toolName);
+   if(permission&&!grants.has(permission))continue;
    const name=toolFunctionName(providerId,toolName);
    const parameters=schemaFor([toolName,description,properties,required]);
    tools.push({type:"function",function:{name,description,parameters}});
