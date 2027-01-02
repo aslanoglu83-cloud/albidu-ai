@@ -14,7 +14,7 @@ assert.equal(source.enabled,false);assert.equal(storedSource.enabled,0);
 await assert.rejects(()=>setSharedRagSourceEnabled(db,{admin:true,sourceId:source.id,enabled:true}),/identity/);
 await setSharedRagSourceEnabled(db,{admin:true,adminUserId:"admin-test-user",sourceId:source.id,enabled:true});assert.equal(storedSource.enabled,1);assert.equal(storedSource.reviewed_by,"admin-test-user");assert.ok(storedSource.reviewed_at);
 const ingested=await ingestSharedRagDocument(env,{admin:true,sourceId:source.id,title:"Example document",sourceDate:"2026-12-01",text:"This is a verified test document for shared retrieval. It contains enough content to exercise chunking and indexing."});
-assert.equal(ingested.chunkCount,1);assert.equal(vectorUpserts.length,1);assert.equal(vectorUpserts[0].metadata.scope,"shared");assert.equal(vectorUpserts[0].metadata.shared_document_id,ingested.documentId);
+assert.equal(ingested.chunkCount,1);assert.equal(vectorUpserts.length,1);assert.equal(vectorUpserts[0].metadata.scope,"shared");assert.equal(vectorUpserts[0].metadata.source_registry_id,source.id);assert.equal(vectorUpserts[0].metadata.shared_document_id,ingested.documentId);
 const search=await searchSharedRagKnowledge(env,{query:"verified test document",rerank:false});assert.equal(search.retrieval,"shared-hybrid");assert.deepEqual(vectorFilter,{scope:"shared"});
 chunkRows=[{id:vectorUpserts[0].id}];storedDocument={id:ingested.documentId,status:"indexed"};
 const deleted=await deleteSharedRagDocument(env,{admin:true,documentId:ingested.documentId});assert.equal(deleted.deleted,true);assert.equal(deleted.deletedChunks,1);assert.deepEqual(vectorDeletes,[vectorUpserts[0].id]);

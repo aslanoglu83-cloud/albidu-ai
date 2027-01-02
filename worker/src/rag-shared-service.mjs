@@ -57,7 +57,7 @@ export async function ingestSharedRagDocument(env,{admin=false,sourceId,title,so
  let databaseCommitted=false,staleVectorCleanup=true;
  try{
   // Stage new vectors first. Existing indexed chunks remain available until the D1 commit succeeds.
-  await env.RAG_VECTORIZE.upsert(rows.map(row=>({id:row.id,values:row.vector,metadata:{scope:"shared",shared_document_id:oldId,shared_chunk_id:row.id,language:source.language,source_type:source.source_type}})));
+  await env.RAG_VECTORIZE.upsert(rows.map(row=>({id:row.id,values:row.vector,metadata:{scope:"shared",source_registry_id:sourceId,shared_document_id:oldId,shared_chunk_id:row.id,language:source.language,source_type:source.source_type}})));
   const documentStatement=existing
    ? env.DB.prepare("UPDATE rag_shared_documents SET title=?,source_date=?,fetched_at=?,content_hash=?,embedding_model=?,chunking_version='rag-chunk-v1',chunk_count=?,status='indexed',updated_at=? WHERE id=?")
      .bind(documentTitle,sourceDate?new Date(sourceDate).toISOString():null,now,contentHash,EMBEDDING_MODEL,rows.length,now,oldId)
@@ -84,7 +84,7 @@ export async function searchSharedRagKnowledge(env,{query,limit=8,rerank=true}={
  const take=Math.max(1,Math.min(MAX_RESULTS,Number(limit)||8));
  const [embedded,lexical]=await Promise.all([
   env.AI.run(EMBEDDING_MODEL,{text:[text]}),
-  env.DB.prepare("SELECT c.id,c.content,d.title,d.source_name AS sourceName,d.source_url AS sourceUrl,d.source_date AS sourceDate,d.language,d.license_status AS licenseStatus,d.license_reference AS licenseReference,d.source_type AS sourceType,bm25(rag_shared_chunks_fts) AS lexicalScore FROM rag_shared_chunks_fts JOIN rag_shared_chunks c ON c.id=rag_shared_chunks_fts.chunk_id JOIN rag_shared_documents d ON d.id=c.document_id WHERE rag_shared_chunks_fts MATCH ? AND d.status='indexed' ORDER BY bm25(rag_shared_chunks_fts) LIMIT ?").bind(ftsQuery(text),take*3).all()
+  env.DB.prepare("SELECT c.id,c.content,d.title,d.source_name AS sourceName,d.source_url AS sourceUrl,d.source_date AS sourceDate,d.language,d.license_status AS licenseStatus,d.license_reference AS licenseReference,d.source_type AS sourceType,bm25(rag_shared_chunks_fts) AS lexicalScore FROM rag_shared_chunks_fts JOIN rag_shared_chunks c ON c.id=rag_shared_chunks_fts.chunk_id JOIN rag_shared_documents d ON d.id=c.document_id JOIN rag_source_registry sr ON sr.id=d.source_registry_id AND sr.enabled=1 WHERE rag_shared_chunks_fts MATCH ? AND d.status='indexed' ORDER BY bm25(rag_shared_chunks_fts) LIMIT ?").bind(ftsQuery(text),take*3).all()
  ]);
  const [queryVector]=vectorsFrom(embedded,1);
  const semantic=await env.RAG_VECTORIZE.query(queryVector,{topK:take*3,filter:{scope:"shared"},returnMetadata:"all"});
@@ -92,7 +92,7 @@ export async function searchSharedRagKnowledge(env,{query,limit=8,rerank=true}={
  const keywordMatches=(lexical?.results||[]).map(x=>({id:x.id,...x}));
  const fused=reciprocalRankFusion(vectorMatches,keywordMatches,{limit:take*3});if(!fused.length)return {results:[],retrieval:"shared-hybrid",reranked:false};
  const ids=fused.map(x=>x.id),marks=ids.map(()=>"?").join(",");
- const loaded=await env.DB.prepare("SELECT c.id,c.content,d.id AS documentId,d.title,d.source_name AS sourceName,d.source_url AS sourceUrl,d.source_date AS sourceDate,d.language,d.license_status AS licenseStatus,d.license_reference AS licenseReference,d.source_type AS sourceType FROM rag_shared_chunks c JOIN rag_shared_documents d ON d.id=c.document_id WHERE d.status='indexed' AND c.id IN ("+marks+")").bind(...ids).all();
+ const loaded=await env.DB.prepare("SELECT c.id,c.content,d.id AS documentId,d.title,d.source_name AS sourceName,d.source_url AS sourceUrl,d.source_date AS sourceDate,d.language,d.license_status AS licenseStatus,d.license_reference AS licenseReference,d.source_type AS sourceType FROM rag_shared_chunks c JOIN rag_shared_documents d ON d.id=c.document_id JOIN rag_source_registry sr ON sr.id=d.source_registry_id AND sr.enabled=1 WHERE d.status='indexed' AND c.id IN ("+marks+")").bind(...ids).all();
  let results=fused.map(x=>(loaded?.results||[]).find(row=>row.id===x.id)).filter(Boolean),reranked=false;
  if(rerank&&results.length>1){try{const ranked=await env.AI.run(RERANKER_MODEL,{query:text,top_k:Math.min(take,results.length),contexts:results.map(row=>({text:row.content}))});const scores=Array.isArray(ranked?.response)?ranked.response:[];if(scores.length){results=results.map((row,index)=>({...row,rerankScore:Number(scores.find(x=>x.id===index)?.score)||0})).sort((a,b)=>b.rerankScore-a.rerankScore);reranked=true;}}catch(error){console.warn("SHARED_RAG_RERANK_FALLBACK",clean(error?.message||"unknown",120));}}
  return {results:results.slice(0,take),retrieval:"shared-hybrid",reranked};

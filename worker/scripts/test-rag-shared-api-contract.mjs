@@ -11,6 +11,8 @@ assert.match(worker,/rag\.shared\.delete/);
 assert.match(worker,/ragAction\.startsWith\("rag\.shared\."\) && !isAdmin/);
 assert.match(worker,/adminUserId:authenticatedUser\.id/);
 assert.match(service,/scope:"shared"/);
+assert.match(service,/source_registry_id:sourceId/);
+assert.match(service,/rag_source_registry sr ON sr.id=d.source_registry_id AND sr.enabled=1/);
 assert.match(service,/filter:\{scope:"shared"\}/);
 assert.match(service,/license_reference/);
 assert.match(service,/reviewed_by/);
