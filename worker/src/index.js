@@ -925,17 +925,17 @@ export default {
               form.append("input_image_" + index, new Blob([bytes], {type:"image/jpeg"}), "reference-" + index + ".jpg");
             });
             const formResponse = new Response(form);
-            generated = await env.AI.run("@cf/black-forest-labs/flux-2-klein-9b", {
+            generated = await runAIWithRetry(env.AI, "@cf/black-forest-labs/flux-2-klein-9b", {
               multipart: {
                 body: formResponse.body,
                 contentType: formResponse.headers.get("content-type")
               }
-            });
+            }, { attempts: 2, delayMs: 500 });
           } else {
-            generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+            generated = await runAIWithRetry(env.AI, "@cf/black-forest-labs/flux-1-schnell", {
               prompt: imagePrompt,
               steps: 4
-            });
+            }, { attempts: 2, delayMs: 500 });
           }
           if (!generated || typeof generated.image !== "string" ||
               generated.image.length < 100 || !/^[A-Za-z0-9+/]+={0,2}$/.test(generated.image)) {
