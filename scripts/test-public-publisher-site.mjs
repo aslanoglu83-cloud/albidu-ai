@@ -20,7 +20,7 @@ for(const [i,p] of englishPages.entries()){
 }
 assert.match(englishPages[0],/how-to-write-effective-ai-prompts\.html/);
 assert.match(englishPages[0],/how-to-verify-ai-sources\.html/);
-assert.match(englishPages[1],/Source and uncertainty rules/);
+assert.match(englishPages[1],/source and uncertainty rules/);
 assert.match(englishPages[2],/Assess source independence/);
 const sitemap=read("../sitemap.xml"),robots=read("../robots.txt"),app=read("../index.html");
 for(const path of ["/rehber/","/rehber/dogru-prompt-yazma.html","/rehber/kaynak-dogrulama.html","/en/guide/","/en/guide/how-to-write-effective-ai-prompts.html","/en/guide/how-to-verify-ai-sources.html"])assert.ok(sitemap.includes("https://aslanoglu83-cloud.github.io/albidu-ai"+path));
