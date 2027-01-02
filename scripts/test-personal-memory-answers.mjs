@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { isSonNameQuestion, resolveSonNameAnswer } from "../worker/src/personal-memory-answers.mjs";
 
