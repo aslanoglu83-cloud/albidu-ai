@@ -1547,13 +1547,9 @@ Kurallar:
       const requestedTaskType = safeText(body.taskType || "general", 30);
       const isCodeTask = requestedTaskType === "code";
       const hasPrime = isAdmin || hasPrimeEntitlement(authenticatedUser);
-      if (isCodeTask && !hasPrime) {
-        return json({
-          error: "AlBiDu Code araçları için süresi geçmemiş aktif Prime aboneliği gerekir.",
-          code: "PRIME_REQUIRED",
-          upgradeAvailable: false
-        }, 403);
-      }
+      // Basic AI-assisted coding is available to every authenticated account.
+      // Free users consume the normal daily chat quota; Prime may add higher
+      // project, execution and collaboration limits when those services ship.
 
       // Araştırma ve hafıza çıkarımı yalnızca kullanıcının asıl
       // mesajına dayanır; eklenen dosya/metin bağlamı niyet sayılmaz.
