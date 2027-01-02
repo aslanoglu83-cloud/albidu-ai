@@ -2619,7 +2619,7 @@ async function sendMessage() {
           imageResult.quotaRestored === true ? "Kota iadesi: doğrulandı." :
             imageResult.quotaRestored === false ? "Kota iadesi: doğrulanamadı." : ""
         ].filter(Boolean);
-        throw new Error(details.join("\\n"));
+        throw new Error(details.join("\n"));
       }
       answerBubble.textContent = "Görselin hazır. Günlük kullanım: " +
         (imageResult.quota?.used ?? "?") + "/" + (imageResult.quota?.limit ?? "?");
