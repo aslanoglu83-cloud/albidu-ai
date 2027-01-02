@@ -39,6 +39,8 @@ jobs:
         run: node worker/scripts/test-integration-catalog-config.mjs
       - name: Test admin production readiness
         run: node worker/scripts/test-admin-readiness.mjs
+      - name: Test deterministic personal memory answers
+        run: node scripts/test-personal-memory-answers.mjs
       - name: Test account-scoped cloud workspace storage
         run: |
           node worker/scripts/test-workspace-store.mjs
