@@ -951,8 +951,28 @@ export default {
         } catch (error) {
           try { await releaseDailyUsage(env.DB, { id: imageReservation.id, userId: authenticatedUser.id }); }
           catch { console.error("IMAGE_QUOTA_RELEASE_ERROR"); }
-          console.error("IMAGE_GENERATION_ERROR", String(error?.message || error).slice(0, 180));
-          return json({ error: "Görsel üretilemedi. Kota hakkınız geri bırakıldı; lütfen farklı bir açıklamayla yeniden deneyin." }, 502);
+          const providerError = error && typeof error === "object" ? error : {};
+          const providerStatusValue = Number(providerError.status ?? providerError.statusCode ?? providerError.response?.status);
+          const providerStatus = Number.isInteger(providerStatusValue) && providerStatusValue >= 100 && providerStatusValue <= 599
+            ? providerStatusValue : null;
+          const providerCode = safeText(providerError.code ?? providerError.error?.code ?? providerError.cause?.code ?? "", 80)
+            .replace(/[^A-Za-z0-9_.-]/g, "");
+          const errorName = safeText(providerError.name || "Error", 60).replace(/[^A-Za-z0-9_.-]/g, "");
+          const diagnosticId = crypto.randomUUID();
+          const failureKind = String(providerError.message || "").includes("IMAGE_OUTPUT_INVALID")
+            ? "INVALID_MODEL_OUTPUT" : "PROVIDER_OR_RUNTIME_FAILURE";
+          console.error("IMAGE_GENERATION_ERROR", JSON.stringify({
+            diagnosticId, failureKind, errorName, providerStatus, providerCode,
+            referenceCount: referenceImages.length,
+            quotaReservationReleased: true
+          }));
+          return json({
+            error: "Görsel üretimi tamamlanamadı. Kota hakkınız geri bırakıldı. Destek için tanı kodunu paylaşın: " + diagnosticId,
+            code: "IMAGE_GENERATION_FAILED",
+            diagnosticId,
+            providerStatus,
+            providerCode: providerCode || null
+          }, 502);
         }
       }
 
