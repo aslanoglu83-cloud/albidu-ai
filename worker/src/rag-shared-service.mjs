@@ -32,7 +32,8 @@ export async function setSharedRagSourceEnabled(db,{admin=false,adminUserId=null
  const row=await db.prepare("SELECT id FROM rag_source_registry WHERE id=? LIMIT 1").bind(sourceId).first();
  if(!row)return {updated:false};
  const now=new Date().toISOString();
- await db.prepare("UPDATE rag_source_registry SET enabled=?,reviewed_by=?,reviewed_at=?,updated_at=? WHERE id=?").bind(enabled?1:0,clean(adminUserId,128),now,now,sourceId).run();
+ const nextCheckAt=enabled?new Date(Date.now()+7*24*60*60*1000).toISOString():null;
+ await db.prepare("UPDATE rag_source_registry SET enabled=?,reviewed_by=?,reviewed_at=?,next_check_at=?,updated_at=? WHERE id=?").bind(enabled?1:0,clean(adminUserId,128),now,nextCheckAt,now,sourceId).run();
  return {updated:true,enabled};
 }
 
