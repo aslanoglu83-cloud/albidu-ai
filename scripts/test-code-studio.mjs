@@ -22,7 +22,7 @@ assert.match(html, /window\.albiduPendingCodeTask = true/);
 assert.match(html, /String\.fromCharCode\(10\)/);
 assert.match(html, /HTML dosyasını indir/);
 assert.match(html, /const codeStudioTemplates/);
-for (const template of ["landing","todo","calculator","dashboard"]) assert.match(html,new RegExp(template+":\\{"));
+for (const template of ["landing","todo","calculator","dashboard"]) assert.ok(html.includes('"'+template+'":{'),template+" template must be present");
 assert.match(html, /Projeler hesabınıza bulutta kaydedilir; canlı web yayını ve özel sunucu çalıştırma henüz etkin değildir/);
 
 assert.match(worker, /const isCodeTask = requestedTaskType === "code"/);
