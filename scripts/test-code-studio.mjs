@@ -7,7 +7,7 @@ const worker = await readFile(new URL("../worker/src/index.js", import.meta.url)
 for (const id of [
   "codeStudioHtml", "codeStudioCss", "codeStudioJs",
   "codeStudioPreview", "codeStudioPreviewFrame",
-  "codeStudioSave", "codeStudioDownload", "codeStudioAI"
+  "codeStudioSave", "codeStudioDownload", "codeStudioAI", "codeStudioTemplate", "codeStudioLoadTemplate"
 ]) assert.match(html, new RegExp('id="' + id + '"'));
 
 assert.match(html, /sandbox="allow-scripts"/);
@@ -21,6 +21,8 @@ assert.match(html, /format: "albidu-web-project-v1"/);
 assert.match(html, /window\.albiduPendingCodeTask = true/);
 assert.match(html, /String\.fromCharCode\(10\)/);
 assert.match(html, /HTML dosyasını indir/);
+assert.match(html, /const codeStudioTemplates/);
+for (const template of ["landing","todo","calculator","dashboard"]) assert.match(html,new RegExp(template+":\\{"));
 assert.match(html, /Projeler hesabınıza bulutta kaydedilir; canlı web yayını ve özel sunucu çalıştırma henüz etkin değildir/);
 
 assert.match(worker, /const isCodeTask = requestedTaskType === "code"/);
