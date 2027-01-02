@@ -23,6 +23,12 @@ for (const [name, pattern] of [
   ["Prime checkout translations", /primeDescriptionLong:/],
   ["Prime one-time payment disclosure is localized", /primeRenewalNotice:/],
   ["Prime renewal disclosure is present in checkout", /id="primeRenewalNotice"/],
+  ["Prime payments remain disabled until explicitly enabled", /const PRIME_PAYMENTS_UI_ENABLED = false/],
+  ["Prime personal fields stay hidden while payments are disabled", /primeFields\.classList\.toggle\("hidden",!paymentsEnabled\)/],
+  ["Prime submit is blocked while payments are disabled", /window\.albiduPrimePaymentsEnabled !== true/],
+  ["Prime buyer email is not populated while disabled", /if\(paymentsEnabled\) form\.elements\.email\.value/],
+  ["Prime disabled checkout does not focus hidden PII fields", /else \$\("primeCancel"\)\.focus\(\)/],
+  ["Prime disabled state is localized", /primePaymentsUnavailable:/],
   ["Prime privacy notice remains independently targetable", /id="primePrivacy"/],
   ["composer translations", /composerPlaceholder:/],
   ["safe text-node translation helper", /function setFirstTextWithin/],
@@ -54,7 +60,7 @@ for (const [name, pattern] of [
   ["admin dashboard can refresh on language change", /window\.albiduRenderAdminDashboard\(\)/],
   ["admin conversation selection is retained", /window\.albiduAdminSelectedConversationId/]
 ]) {
-  const target = ["task workspace rerender is race guarded","admin refresh invalidates stale task render","admin conversation selection is retained","status bar uses the selected language","Prime renewal disclosure is present in checkout","Prime privacy notice remains independently targetable"].includes(name) ? html : source;
+  const target = ["task workspace rerender is race guarded","admin refresh invalidates stale task render","admin conversation selection is retained","status bar uses the selected language","Prime renewal disclosure is present in checkout","Prime privacy notice remains independently targetable","Prime payments remain disabled until explicitly enabled","Prime personal fields stay hidden while payments are disabled","Prime submit is blocked while payments are disabled","Prime buyer email is not populated while disabled","Prime disabled checkout does not focus hidden PII fields"].includes(name) ? html : source;
   assert.match(target, pattern, name + " must be present");
 }
 const adminStart = html.indexOf("async function renderAdminDashboard()");

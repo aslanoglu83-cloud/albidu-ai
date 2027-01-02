@@ -37,6 +37,8 @@
       upgradePlan:"Planını yükselt", save:"Kaydet",
       primeDescriptionLong:"Paketi seçin ve ödeme bilgilerinizi girin. Kart bilgileriniz AlBiDu AI tarafından alınmaz; güvenli ödeme sayfasında iyzico üzerinden tamamlanır.",
       primeRenewalNotice:"Bu ödeme tek seferliktir; otomatik yenileme yapılmaz. Paket süresi sonunda devam etmek için yeniden satın almanız gerekir.",
+      primePaymentsUnavailable:"Prime ödemeleri henüz etkin değil. Ödeme altyapısı doğrulanana kadar kişisel bilgi veya ödeme alınmayacak.",
+      paymentsUnavailableButton:"Ödemeler henüz etkin değil",
       monthly:"Aylık", quarterly:"3 Aylık", semiannual:"6 Aylık", annual:"Yıllık",
       firstName:"Ad", surname:"Soyad", phoneInternational:"Telefon (uluslararası format)", identityNumber:"Kimlik numarası",
       city:"Şehir", billingAddress:"Fatura adresi", country:"Ülke", primePrivacy:"Kimlik ve adres bilgileri yalnızca ödeme sağlayıcısının zorunlu alıcı doğrulaması için iletilir; bu form kart numarası veya CVV istemez. Ödeme sistemi şu anda kapalıysa işlem başlatılmaz.",
@@ -76,6 +78,8 @@
       upgradePlan:"Upgrade plan", save:"Save",
       primeDescriptionLong:"Choose a plan and enter your billing details. AlBiDu AI does not collect card details; payment is completed securely through iyzico.",
       primeRenewalNotice:"This is a one-time payment; it does not renew automatically. To continue after the plan period ends, you must purchase again.",
+      primePaymentsUnavailable:"Prime payments are not enabled yet. No personal or payment information will be collected until the payment infrastructure is verified.",
+      paymentsUnavailableButton:"Payments are not enabled yet",
       monthly:"Monthly", quarterly:"3 months", semiannual:"6 months", annual:"Annual",
       firstName:"First name", surname:"Last name", phoneInternational:"Phone (international format)", identityNumber:"National ID number",
       city:"City", billingAddress:"Billing address", country:"Country", primePrivacy:"Identity and address details are shared only for mandatory payment-provider recipient verification. This form does not request a card number or CVV. If payments are disabled, no transaction will be started.",
@@ -249,6 +253,12 @@
       set("#primeTitle",d.prime);
       set(".prime-dialog > p",d.primeDescriptionLong);
       set("#primeRenewalNotice",d.primeRenewalNotice);
+      set("#primeAvailabilityNotice",d.primePaymentsUnavailable);
+      set("#primePayButton",window.albiduPrimePaymentsEnabled === true ? d.securePayment : d.paymentsUnavailableButton);
+      const availabilityNotice=$("#primeAvailabilityNotice");
+      if(availabilityNotice) availabilityNotice.classList.toggle("hidden",window.albiduPrimePaymentsEnabled === true);
+      const payButton=$("#primePayButton");
+      if(payButton) payButton.disabled=window.albiduPrimePaymentsEnabled !== true;
       const planLabels=[d.monthly,d.quarterly,d.semiannual,d.annual];
       prime.querySelectorAll(".prime-plan strong").forEach((node,index)=>{if(planLabels[index])node.textContent=planLabels[index];});
       const fieldLabels=[d.firstName,d.surname,d.email,d.phoneInternational,d.identityNumber,d.city,d.billingAddress,d.country];
