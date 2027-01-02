@@ -84,6 +84,7 @@ jobs:
           node worker/scripts/test-workspace-store.mjs
           node worker/scripts/test-workspace-api-contract.mjs
           node worker/scripts/test-admin-readiness.mjs
+          node scripts/test-personal-memory-answers.mjs
           node worker/scripts/test-integration-catalog-config.mjs
           node --check integrations/ui.js
 
