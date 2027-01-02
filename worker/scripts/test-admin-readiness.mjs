@@ -34,7 +34,7 @@ const configuredEnv={
   SLACK_CLIENT_ID:"slack-id",SLACK_CLIENT_SECRET:"slack-secret",
   DROPBOX_CLIENT_ID:"dropbox-id",DROPBOX_CLIENT_SECRET:"dropbox-secret"
 };
-const urlSafeKey=btoa("\\xfb\\xff".repeat(16)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+const urlSafeKey=btoa(String.fromCharCode(251,255).repeat(16)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
 const urlSafe=buildAdminReadiness({...configuredEnv,INTEGRATION_ENCRYPTION_KEY:urlSafeKey},request,"en");
 assert.equal(statusMap(urlSafe.checks).get("integration_crypto").status,"ready","base64url encryption keys must be recognized like the credential keyring resolver");
 \nconst ready=buildAdminReadiness(configuredEnv,request,"en");
