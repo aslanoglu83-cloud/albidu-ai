@@ -20,6 +20,12 @@ assert.match(missingChecks.get("admin_rights").detail,/ham fotoğraf dosya boyut
 assert.equal(missingChecks.get("ai").status,"needs_configuration");
 assert.equal(missingChecks.get("payments").status,"needs_configuration");
 assert.equal(missingChecks.get("google").status,"needs_configuration");
+assert.match(missingChecks.get("google").detail,/GOOGLE_CLIENT_ID/);
+assert.match(missingChecks.get("google").detail,/GOOGLE_CLIENT_SECRET/);
+assert.match(missingChecks.get("google").detail,/https:\/\/api\.example\.com\/integrations\/oauth\/callback/);
+assert.match(missingChecks.get("slack").detail,/SLACK_CLIENT_ID/);
+assert.match(missingChecks.get("slack").detail,/SLACK_CLIENT_SECRET/);
+
 assert.equal(missingChecks.get("dropbox").status,"needs_configuration");
 assert.equal(missingChecks.get("sms_recovery").status,"needs_configuration");
 assert.equal(missingChecks.get("turnstile").status,"manual_check");

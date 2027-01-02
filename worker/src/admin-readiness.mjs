@@ -32,8 +32,13 @@ export function buildAdminReadiness(env,request,language="tr") {
     ["dropbox","DROPBOX","Dropbox"]
   ].map(([id,prefix,label]) => {
     const result = oauthStatus(prefix);
-    const detailTr = result.status === "ready" ? "OAuth bilgileri, callback, şifreleme ve hız sınırı hazır." : "Eksik: " + result.missing.join(", ");
-    const detailEn = result.status === "ready" ? "OAuth credentials, callback, encryption and rate limiter are configured." : "Missing: " + result.missing.join(", ");
+    const callbackUrl = new URL("/integrations/oauth/callback",new URL(request.url).origin).toString();
+    const detailTr = result.status === "ready"
+      ? "OAuth bilgileri, callback, şifreleme ve hız sınırı hazır."
+      : "Eksik: " + result.missing.join(", ") + ". Worker secrets: " + prefix + "_CLIENT_ID, " + prefix + "_CLIENT_SECRET. Redirect URI: " + callbackUrl;
+    const detailEn = result.status === "ready"
+      ? "OAuth credentials, callback, encryption and rate limiter are configured."
+      : "Missing: " + result.missing.join(", ") + ". Worker secrets: " + prefix + "_CLIENT_ID, " + prefix + "_CLIENT_SECRET. Redirect URI: " + callbackUrl;
     return check(id,label,label,result.status,detailTr,detailEn);
   });
   const tokenStatus = tokenConnectorStatus();
