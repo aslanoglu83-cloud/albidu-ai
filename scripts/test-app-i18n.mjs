@@ -9,6 +9,7 @@ for (const [name, pattern] of [
   ["English locale", /\ben:\s*\{/],
   ["persistent language preference", /localStorage\.setItem\(KEY/],
   ["browser language suggestion", /navigator\.language/],
+  ["non-Turkish browser languages fall back to English", /browserLanguage\.startsWith\("tr"\) \? "tr" : "en"/],
   ["document language metadata", /document\.documentElement\.lang\s*=\s*lang/],
   ["password recovery localization", /recoveryTitle:/],
   ["navigation localization", /newChat:/],
