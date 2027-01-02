@@ -41,6 +41,7 @@ export function buildImageReferencePrompt(scenePrompt, referenceCount) {
     );
   } else if (referenceCount === 3) {
     identity.push(
+      "There are exactly two distinct people in the scene.",
       "Image 1 is the authoritative close-up facial identity reference for person 1.",
       "Image 2 is person 1's full/context reference. Image 3 is person 2's full/context reference.",
       "For person 1, derive facial details from Image 1; use Image 2 only for body, proportions, hair silhouette, clothing and general context.",
@@ -48,6 +49,7 @@ export function buildImageReferencePrompt(scenePrompt, referenceCount) {
     );
   } else {
     identity.push(
+      "There are exactly two distinct people in the scene.",
       "Image 1 is the authoritative close-up facial identity reference for person 1.",
       "Image 2 is the authoritative close-up facial identity reference for person 2.",
       "Image 3 is person 1's full/context reference. Image 4 is person 2's full/context reference.",
