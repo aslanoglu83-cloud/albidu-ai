@@ -2944,7 +2944,7 @@ function writeWorkspaceData(data, cloudChange = null) {
         if (currentUser?.id !== ownerId) return;
         if (cloudChange.type === "save") {
           await callWorkspaceApi("workspace.save", {item:cloudChange.item});
-        } else if (cloudChange.type === "delete") {
+        } else if (cloudChange.type === "delete" && /^[0-9a-f-]{36}$/i.test(String(cloudChange.id || ""))) {
           await callWorkspaceApi("workspace.delete", {id:cloudChange.id,kind:cloudChange.kind});
         }
       }).then(() => {
@@ -2985,7 +2985,6 @@ async function loadWorkspaceFromCloud(section) {
       }
       merged[kind] = Array.from(byId.values()).sort((a,b)=>Date.parse(b.updatedAt||0)-Date.parse(a.updatedAt||0));
     }
-    workspaceCloudLoadedUsers.add(ownerId);
     writeWorkspaceData(merged,false);
     const localOnly = kinds.flatMap(kind => merged[kind]
       .filter(item => !cloudIds.has(item.id))
@@ -2997,6 +2996,7 @@ async function loadWorkspaceFromCloud(section) {
       });
     }
     await workspaceCloudSaveQueue;
+    workspaceCloudLoadedUsers.add(ownerId);
     if (currentUser?.id === ownerId && window.albiduActiveWorkspaceSection === section) {
       renderWorkspaceSection(section);
       setStatus("Projeler, kitaplık, kod ve AI asistanların bulutla eşitlendi.");
@@ -3555,7 +3555,7 @@ function renderWorkspaceSection(section) {
   panel.innerHTML = '<h3>'+workspaceEscape(cfg.title)+'</h3><p>'+workspaceEscape(cfg.description)+'</p>'+
     '<form class="workspace-form" id="workspaceForm"><input id="workspaceName" maxlength="100" required placeholder="'+t("Başlık / ad")+'" aria-label="'+t("Başlık")+'"><textarea id="workspaceBody" maxlength="30000" placeholder="'+workspaceEscape(cfg.placeholder)+'" aria-label="'+t("İçerik")+'"></textarea><button type="submit">'+workspaceEscape(cfg.button)+'</button></form>'+
     '<div class="workspace-items" id="workspaceItems"></div>'+
-    '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Saklama: Bu tarayıcı ve bu kullanıcı hesabı. Henüz bulut senkronizasyonu yoktur.")+'</p>';
+    '<p style="font-size:11px;color:var(--muted);margin-top:14px">'+t("Kayıtlar hesabınıza bulutta senkronize edilir; bu tarayıcıda da yedeklenir.")+'</p>';
   if(section==="AI Studio"){
     $("workspaceBody").maxLength=3000;
     const note=document.createElement("p");
@@ -3582,7 +3582,7 @@ function renderWorkspaceSection(section) {
         '<button type="button" id="codeStudioDownload">HTML dosyasını indir</button>' +
         '<button type="button" id="codeStudioAI">AI ile geliştir</button>' +
       '</div>' +
-      '<p class="code-studio-note">Önizleme izole iframe içinde çalışır. Ağ erişimi, üst pencereye erişim ve tarayıcı hesabı verileri kapalıdır. Kaydetme mevcut tarayıcı depolamasına yapılır; bulut senkronizasyonu ve canlı yayın henüz etkin değildir.</p>' +
+      '<p class="code-studio-note">Önizleme izole iframe içinde çalışır. Ağ erişimi, üst pencereye erişim ve tarayıcı hesabı verileri kapalıdır. Projeler hesabınıza bulutta kaydedilir; canlı web yayını ve özel sunucu çalıştırma henüz etkin değildir.</p>' +
       '<iframe id="codeStudioPreviewFrame" title="AlBiDu Code güvenli canlı önizleme" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>';
     $("workspaceForm").after(studio);
     const htmlEditor = $("codeStudioHtml");
