@@ -40,7 +40,7 @@ globalThis.fetch=async (url,init) => {
   return originalFetch(url,init);
 };
 const db=new FakeD1();
-let aiCalls=0, rateAllowed=true, aiFails=false, aiFailOnce=false;
+let aiCalls=0, rateAllowed=true, aiFails=false, aiFailOnce=false, aiFailWithInternalCode=null;
 const env={
   SUPABASE_URL:"https://unit-test.supabase.co",
   SUPABASE_PUBLISHABLE_KEY:"test-public-key",
@@ -77,6 +77,16 @@ const env={
     } else {
       assert.equal(model,"@cf/black-forest-labs/flux-1-schnell");
       assert.equal(input.steps,4);
+    }
+    if(aiFailWithInternalCode) {
+      const failure = aiFailWithInternalCode;
+      aiFailWithInternalCode = null;
+      const messages = {
+        "3040":"Capacity temporarily exceeded, please try again.",
+        "3036":"You have used up your daily free allocation of 10,000 neurons.",
+        "5007":"No such model or task."
+      };
+      throw {errors:[{code:Number(failure),message:messages[failure]}]};
     }
     if(aiFailOnce) {
       aiFailOnce=false;
@@ -204,6 +214,34 @@ try {
   assert.equal(primeBlocked.body.code,"IMAGE_QUOTA_REACHED");
   assert.equal(primeBlocked.body.limit,10);
   assert.equal(aiCalls,before + 11,"Prime quota must block the eleventh inference; the transient reference request uses one retry");
+
+  // Cloudflare Workers AI numeric internal codes: capacity is retryable; daily allocation exhaustion is not.
+  user.id = "33333333-3333-4333-8333-333333333333";
+  const beforeCapacityRetry = aiCalls;
+  aiFailWithInternalCode = "3040";
+  const capacityRecovered = await call({action:"image.generate",prompt:"A lighthouse above a quiet sea at dawn"});
+  assert.equal(capacityRecovered.status,200,"Workers AI 3040 capacity errors should retry once and recover");
+  assert.equal(aiCalls,beforeCapacityRetry+2,"numeric 3040 capacity errors should be retried exactly once");
+  assert.equal(capacityRecovered.body.quota.used,1,"a recovered capacity retry must charge only one image");
+
+  const beforeDailyLimit = aiCalls;
+  aiFailWithInternalCode = "3036";
+  const providerDailyLimit = await call({action:"image.generate",prompt:"A quiet forest under morning mist"});
+  assert.equal(providerDailyLimit.status,502,"Workers AI daily allocation exhaustion should be reported");
+  assert.equal(aiCalls,beforeDailyLimit+1,"numeric 3036 daily allocation exhaustion must not be retried");
+  assert.equal(providerDailyLimit.body.providerStatus,429,"numeric 3036 should map to HTTP 429");
+  assert.equal(providerDailyLimit.body.providerCode,"3036");
+  assert.equal(providerDailyLimit.body.diagnosticClass,"provider_quota_exhausted");
+  assert.equal(providerDailyLimit.body.quotaRestored,true);
+
+  const beforeUnknownModel = aiCalls;
+  aiFailWithInternalCode = "5007";
+  const unknownModel = await call({action:"image.generate",prompt:"A cabin in a snowy pine forest"});
+  assert.equal(unknownModel.status,502);
+  assert.equal(aiCalls,beforeUnknownModel+1,"numeric 5007 unknown-model errors must not be retried");
+  assert.equal(unknownModel.body.providerStatus,400);
+  assert.equal(unknownModel.body.diagnosticClass,"model_not_found");
+  assert.equal(unknownModel.body.quotaRestored,true);
 
   console.log("IMAGE_GENERATION_INTEGRATION_PASSED: auth, text generation, two/four-photo reference generation, Free quota 2, Prime quota 10, rollback, rate limit, validation");
 } finally {

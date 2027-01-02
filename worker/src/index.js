@@ -39,17 +39,32 @@ function getImageProviderErrorInfo(error) {
     error?.response?.data, error?.response?.data?.errors?.[0]
   ].filter(value => value && typeof value === "object");
   const first = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim() !== "");
-  const statusValue = Number(first(...candidates.flatMap(item => [item.status, item.statusCode, item.response?.status])));
-  const status = Number.isInteger(statusValue) && statusValue >= 100 && statusValue <= 599 ? statusValue : null;
-  const code = safeImageDiagnosticCode(first(...candidates.flatMap(item => [item.code, item.error_code, item.type])));
   const messages = candidates.map(item => String(item.message || item.detail || item.title || "")).filter(Boolean);
+  const embeddedCode = messages.map(message => message.match(/(?:^|\b)(\d{4})\s*:/)?.[1]).find(Boolean);
+  const code = safeImageDiagnosticCode(first(...candidates.flatMap(item => [item.code, item.error_code, item.type]), embeddedCode));
+  // Workers AI sometimes exposes its internal numeric code without an HTTP status.
+  // Map documented codes so capacity errors can be retried and account quota errors are not.
+  const internalHttpStatus = ({
+    "3003":400,"3006":413,"3007":408,"3008":408,"3023":403,
+    "3036":429,"3040":429,"3041":403,"3042":404,
+    "5004":400,"5007":400,"5016":403,"5018":403,"5028":410,"5035":403,
+    "7003":400
+  })[code] || null;
+  const explicitStatus = Number(first(...candidates.flatMap(item => [item.status, item.statusCode, item.response?.status])));
+  const status = Number.isInteger(explicitStatus) && explicitStatus >= 100 && explicitStatus <= 599
+    ? explicitStatus : internalHttpStatus;
   const message = messages.join(" ").toLowerCase();
   let failureClass = "unknown_provider_failure";
   if (/IMAGE_OUTPUT_INVALID/.test(messages.join(" "))) failureClass = "invalid_model_output";
-  else if (status === 401 || status === 403 || /unauthori[sz]ed|forbidden|authentication|billing|payment required/.test(message)) failureClass = "provider_auth_or_billing";
-  else if (status === 404 || /no route for that uri|unknown model|model not found/.test(message)) failureClass = "model_not_found";
-  else if (status === 400 || /user input error|invalid input|unsupported field|bad request/.test(message)) failureClass = "invalid_model_request";
-  else if (status === 429 || /rate.?limit|too many requests|capacity exceeded/.test(message)) failureClass = "provider_rate_limited";
+  else if (code === "3036") failureClass = "provider_quota_exhausted";
+  else if (code === "3040") failureClass = "provider_capacity";
+  else if (code === "3007" || code === "3008") failureClass = "provider_timeout";
+  else if (code === "5007" || code === "3042" || code === "5028" || status === 404) failureClass = "model_not_found";
+  else if (code === "3006") failureClass = "request_too_large";
+  else if (code === "5004" || code === "3003" || code === "7003" || status === 400) failureClass = "invalid_model_request";
+  else if (code === "3023" || code === "3041" || code === "5016" || code === "5018" || code === "5035" ||
+    status === 401 || status === 403 || /unauthori[sz]ed|forbidden|authentication|billing|payment required/.test(message)) failureClass = "provider_auth_or_billing";
+  else if (status === 429 || /rate.?limit|too many requests/.test(message)) failureClass = "provider_rate_limited";
   else if (status === 408 || /timed? ?out|timeout|aborterror/.test(message)) failureClass = "provider_timeout";
   else if ((status !== null && status >= 500) || /temporar|service unavailable|overload|upstream error|internal error/.test(message)) failureClass = "provider_unavailable";
   const name = safeImageDiagnosticCode(first(...candidates.map(item => item.name))) || "Error";
@@ -69,10 +84,11 @@ async function runImageInferenceWithRetry(infer, options = {}) {
       const status = providerInfo.status;
       const code = providerInfo.code;
       const message = String(error?.message || error?.error?.message || error?.errors?.[0]?.message || "");
-      const retryableStatus = status === 408 || status === 425 || status === 429 ||
+      const retryableStatus = status === 408 || status === 425 ||
+        (status === 429 && code !== "3036") ||
         (Number.isInteger(status) && status >= 500 && status <= 504);
       const retryableCode = code === "MODEL_UNAVAILABLE" || code === "SERVICE_UNAVAILABLE" ||
-        code === "CAPACITY_EXCEEDED";
+        code === "CAPACITY_EXCEEDED" || code === "3040" || code === "3007" || code === "3008";
       const retryableMessage = /temporar|service unavailable|capacity|overload|fetch failed|network error/i.test(message);
       if (!(retryableStatus || retryableCode || retryableMessage) || attempt + 1 >= attempts) break;
       await new Promise(resolve => setTimeout(resolve, delayMs * (attempt + 1)));
