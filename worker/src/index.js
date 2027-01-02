@@ -9,7 +9,7 @@ import { reserveDailyUsage, commitDailyUsage, releaseDailyUsage } from "./daily-
 import { listWorkspaceItems, listWorkspaceItemSummaries, getWorkspaceItem, saveWorkspaceItem, deleteWorkspaceItem } from "./workspace-store.mjs";
 import { publishSite, unpublishSite, listPublishedSites, getPublishedSiteBySlug, listPublishedSiteVersions, restorePublishedSiteVersion } from "./published-sites.mjs";
 import { buildAgentToolset, filterAgentToolset, runAgentToolLoop } from "./agent-tools.mjs";
-import { ingestRagDocument, searchRagKnowledge, saveRagFeedback } from "./rag-service.mjs";
+import { ingestRagDocument, searchRagKnowledge, listRagDocuments, deleteRagDocument, saveRagFeedback } from "./rag-service.mjs";
 import { isSensitiveMemoryValue } from "./memory-safety.mjs";
 import { resolveSonNameAnswer } from "./personal-memory-answers.mjs";
 import { buildNewsFollowupQueries, buildNewsSearchQueries, buildNewsFallbackEvidence, getNewsFallbackRejectionReason, fetchNewsArticle, getPublisherDomain, normalizeIstanbulDateKey, validateNewsAnswer } from "./news-verification.mjs";
@@ -997,6 +997,14 @@ export default {
           }
           if(ragAction==="rag.search"){
             const result=await searchRagKnowledge(env,{userId:authenticatedUser.id,query:body.query,limit:body.limit,rerank:body.rerank!==false});
+            return json({success:true,...result});
+          }
+          if(ragAction==="rag.list"){
+            const items=await listRagDocuments(env.DB,{userId:authenticatedUser.id,limit:body.limit});
+            return json({success:true,items});
+          }
+          if(ragAction==="rag.delete"){
+            const result=await deleteRagDocument(env,{userId:authenticatedUser.id,documentId:body.documentId});
             return json({success:true,...result});
           }
           if(ragAction==="rag.feedback"){

@@ -96,6 +96,29 @@ export async function searchRagKnowledge(env,{userId,query,limit=8,rerank=true}=
  }
  return {results:results.slice(0,safeLimit),retrieval:"hybrid",reranked};
 }
+export async function listRagDocuments(db,{userId,limit=50}={}){
+ requireDb(db);requireUser(userId);
+ const safeLimit=Math.max(1,Math.min(100,Number(limit)||50));
+ const result=await db.prepare("SELECT id,title,source_name AS sourceName,source_type AS sourceType,source_url AS sourceUrl,source_date AS sourceDate,language,license_status AS licenseStatus,chunk_count AS chunkCount,status,created_at AS createdAt,updated_at AS updatedAt FROM rag_documents WHERE user_id=? AND status<>'deleted' ORDER BY updated_at DESC LIMIT ?").bind(userId,safeLimit).all();
+ return Array.isArray(result?.results)?result.results:[];
+}
+export async function deleteRagDocument(env,{userId,documentId}={}){
+ requireDb(env?.DB);requireUser(userId);
+ if(typeof documentId!=="string"||!/^[0-9a-f-]{36}$/i.test(documentId))throw new TypeError("Valid document ID required");
+ const document=await env.DB.prepare("SELECT id FROM rag_documents WHERE id=? AND user_id=? AND status<>'deleted' LIMIT 1").bind(documentId,userId).first();
+ if(!document)return {deleted:false};
+ const chunks=await env.DB.prepare("SELECT id FROM rag_chunks WHERE document_id=? AND user_id=?").bind(documentId,userId).all();
+ const ids=(chunks?.results||[]).map(row=>row.id).filter(id=>typeof id==="string");
+ if(ids.length){
+  if(!env.RAG_VECTORIZE||typeof env.RAG_VECTORIZE.deleteByIds!=="function")throw new Error("RAG vector deletion is not configured");
+  await env.RAG_VECTORIZE.deleteByIds(ids);
+ }
+ await env.DB.batch([
+  env.DB.prepare("DELETE FROM rag_chunks_fts WHERE document_id=? AND user_id=?").bind(documentId,userId),
+  env.DB.prepare("DELETE FROM rag_documents WHERE id=? AND user_id=?").bind(documentId,userId)
+ ]);
+ return {deleted:true,deletedChunks:ids.length};
+}
 export async function saveRagFeedback(db,{userId,answerId,type,correction=null}={}){
  requireDb(db);requireUser(userId);
  if(typeof answerId!=="string"||!/^[0-9a-f-]{36}$/i.test(answerId))throw new TypeError("Valid answer ID required");

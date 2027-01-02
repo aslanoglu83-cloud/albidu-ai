@@ -42,6 +42,8 @@ jobs:
           node --check worker/src/rag-service.mjs
           node --check worker/src/rag-core.mjs
           node worker/scripts/test-rag-api-contract.mjs
+      - name: Test RAG document manager UI and tenant controls
+        run: node worker/scripts/test-rag-document-management.mjs
       - name: Test Data Studio charts
         run: node scripts/test-data-studio.mjs
       - name: Test integration provider configuration status
