@@ -36,9 +36,9 @@
     id:{name:"Bahasa Indonesia",title:"Pilihan privasi Anda",body:"Penyimpanan esensial hanya digunakan untuk menjalankan situs dan mengingat pilihan Anda. Analitik dan iklan tetap nonaktif sampai izin yang diperlukan tersedia.",accept:"Terima semua",reject:"Tolak opsional",manage:"Kelola pilihan",save:"Simpan pilihan",necessary:"Esensial",analytics:"Analitik",ads:"Iklan dan personalisasi",privacy:"Privasi",close:"Tutup",settings:"Pengaturan cookie"},
     ko:{name:"한국어",title:"개인정보 선택",body:"필수 저장소는 사이트 운영과 선택 기억에만 사용됩니다. 필요한 권한이 확보될 때까지 분석 및 광고 기술은 비활성화됩니다.",accept:"모두 수락",reject:"선택 항목 거부",manage:"선택 관리",save:"선택 저장",necessary:"필수",analytics:"분석",ads:"광고 및 개인화",privacy:"개인정보",close:"닫기",settings:"쿠키 설정"}
   };
-  const code = (navigator.languages || [navigator.language || "en"]).map(x => String(x).toLowerCase().split("-")[0]).find(x => LANGS[x]) || "en";
-  const t = LANGS[code] || LANGS.en;
-  const rtl = code === "ar";
+  let code = (() => { try { const saved=localStorage.getItem("albidu_locale"); if(saved && LANGS[saved]) return saved; } catch (_) {} return (navigator.languages || [navigator.language || "en"]).map(x => String(x).toLowerCase().split("-")[0]).find(x => LANGS[x]) || "en"; })();
+  let t = LANGS[code] || LANGS.en;
+  let rtl = code === "ar";
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && v.version === VERSION ? v : null; } catch (_) { return null; } };
   const write = (analytics, ads) => {
     const value = {version:VERSION, essential:true, analytics:!!analytics, advertising:!!ads, updatedAt:new Date().toISOString(), source:"user-choice"};
@@ -59,6 +59,13 @@
     const title=document.createElement("h2"); title.id="albidu-consent-title"; title.textContent=t.title;
     const body=document.createElement("p"); body.textContent=t.body;
     panel.append(title,body);
+    const language=document.createElement("label"); language.style.display="grid"; language.style.gap="5px"; language.style.margin="0 0 12px";
+    const languageLabel=document.createElement("span"); languageLabel.textContent="Language / Dil";
+    const languageSelect=document.createElement("select"); languageSelect.setAttribute("aria-label","Language");
+    languageSelect.style.cssText="width:100%;padding:9px;border-radius:8px;background:#142747;color:#fff;border:1px solid #496184";
+    Object.entries(LANGS).forEach(([key,value])=>{const option=document.createElement("option");option.value=key;option.textContent=value.name;option.selected=key===code;languageSelect.append(option);});
+    languageSelect.addEventListener("change",()=>{code=languageSelect.value;t=LANGS[code];rtl=code==="ar";try{localStorage.setItem("albidu_locale",code);}catch(_){}open(manage);});
+    language.append(languageLabel,languageSelect);panel.append(language);
     if(manage){
       const options=[["necessary",t.necessary,true],["analytics",t.analytics,!!current.analytics],["ads",t.ads,!!current.advertising]];
       options.forEach(([key,label,checked])=>{
