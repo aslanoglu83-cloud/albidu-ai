@@ -17,7 +17,10 @@ for (const [name, pattern] of [
   ["settings panel translations", /phoneVerification:/],
   ["Prime checkout translations", /primeDescriptionLong:/],
   ["composer translations", /composerPlaceholder:/],
-  ["safe text-node translation helper", /function setFirstTextWithin/ ]
+  ["safe text-node translation helper", /function setFirstTextWithin/],
+  ["settings translation is scoped to direct settings rows", /\.settings-content > \.setting-row \.setting-copy strong/],
+  ["phone verification status is translated by known state", /phoneStatusMap/],
+  ["phone verification messages preserve unknown dynamic errors", /if\(phoneHelpMap\[phoneHelp\.textContent\]\)/]
 ]) {
   assert.match(source, pattern, name + " must be present");
 }
