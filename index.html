@@ -1461,7 +1461,10 @@ async function loadConversations() {
       .limit(50);
 
     if (error) throw error;
-    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration) return;
+    if (!currentUser || currentUser.id !== ownerId || authSessionGeneration !== sessionGeneration ||
+      renderGeneration !== taskWorkspaceRenderGeneration ||
+      window.albiduActiveWorkspaceSection !== "Sohbetler ve görevler" ||
+      panel.classList.contains("admin-mode")) return;
 
     const remoteItems = Array.isArray(data) ? data : [];
     conversations = mergeConversationLists(remoteItems, localItems);
