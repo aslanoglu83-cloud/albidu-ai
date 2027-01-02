@@ -46,7 +46,7 @@ function getImageProviderErrorInfo(error) {
   // Map documented codes so capacity errors can be retried and account quota errors are not.
   const internalHttpStatus = ({
     "3003":400,"3006":413,"3007":408,"3008":408,"3023":403,
-    "3036":429,"3040":429,"3041":403,"3042":404,
+    "3036":429,"4006":429,"3040":429,"3041":403,"3042":404,
     "5004":400,"5007":400,"5016":403,"5018":403,"5028":410,"5035":403,
     "7003":400
   })[code] || null;
@@ -56,7 +56,7 @@ function getImageProviderErrorInfo(error) {
   const message = messages.join(" ").toLowerCase();
   let failureClass = "unknown_provider_failure";
   if (/IMAGE_OUTPUT_INVALID/.test(messages.join(" "))) failureClass = "invalid_model_output";
-  else if (code === "3036") failureClass = "provider_quota_exhausted";
+  else if (code === "3036" || code === "4006") failureClass = "provider_quota_exhausted";
   else if (code === "3040") failureClass = "provider_capacity";
   else if (code === "3007" || code === "3008") failureClass = "provider_timeout";
   else if (code === "5007" || code === "3042" || code === "5028" || status === 404) failureClass = "model_not_found";
@@ -85,7 +85,7 @@ async function runImageInferenceWithRetry(infer, options = {}) {
       const code = providerInfo.code;
       const message = String(error?.message || error?.error?.message || error?.errors?.[0]?.message || "");
       const retryableStatus = status === 408 || status === 425 ||
-        (status === 429 && code !== "3036") ||
+        (status === 429 && code !== "3036" && code !== "4006") ||
         (Number.isInteger(status) && status >= 500 && status <= 504);
       const retryableCode = code === "MODEL_UNAVAILABLE" || code === "SERVICE_UNAVAILABLE" ||
         code === "CAPACITY_EXCEEDED" || code === "3040" || code === "3007" || code === "3008";
